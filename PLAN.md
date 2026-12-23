@@ -50,7 +50,7 @@ Eine wiederverwendbare C++-Bibliothek, die normgerechte militärische Anzeigen u
 
 ## 2. Was die Normen wirklich verlangen
 
-Direkt in den Dokumenten nachgelesen ([Liste](README.md#normen-und-designguides), nicht im Repository). **Mehrere Werte in `Research.md` weichen davon ab.**
+Direkt in den Dokumenten nachgelesen ([Liste](README.md#normen-und-designguides), nicht im Repository). **Mehrere Werte der ersten Recherche (nicht im Repository) weichen davon ab.**
 
 ### 2.1 Regeln, die in die API eingehen
 
@@ -96,7 +96,7 @@ Direkt in den Dokumenten nachgelesen ([Liste](README.md#normen-und-designguides)
 | `BAR-01` | Abweichungsbalken: Null in der Mitte, Normalbereich höchstens 10 % der Gesamtspanne | NUREG-0700 1.2.4-6/-7 |
 | `NVIS-01` | Farborte: Green A (.088/.543), Green B (.131/.623), Yellow (.274/.622), Red (.450/.550), White (.190/.490) | 3009 Tab. II |
 
-### 2.2 Notwendige Korrekturen an `Research.md`
+### 2.2 Notwendige Korrekturen an der ersten Recherche
 
 | Dort steht | Richtig ist |
 | --- | --- |

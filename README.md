@@ -54,7 +54,6 @@ display.add(clusters::pfd_air, daten).place(0, 240, 0.8f);                      
 | [`tests/`](tests) | Unit-, Norm-, Bild- und Treibertests |
 | [`tools/`](tools) | Bauen, Testen, Bilder erzeugen |
 | [`PLAN.md`](PLAN.md) | Entwurf, Normregeln mit Fundstellen, offene Punkte |
-| [`Research.md`](Research.md) | Recherche zu Normen und Gestaltung. Mehrere Werte darin sind [im Plan korrigiert](PLAN.md#22-notwendige-korrekturen-an-researchmd) |
 
 ## Normen und Designguides
 
