@@ -1,7 +1,13 @@
+// The frame loop: places the instruments, checks them, draws strip by strip and sends what has changed.
+//
+// There is no frame buffer. The picture is cut into horizontal strips (e.g. 320 x 16 pixels). For each strip all instruments
+// draw the part that lies in it, and the strip goes to the panel only if its checksum differs from the last frame.
+// With two buffers the CPU draws one strip while DMA sends the other.
 #include "rmui/display.hpp"
 
 namespace rmui {
 
+// The arena replaces the heap: memory is only handed out, never returned one by one. clear_pages() frees everything at once.
 void* DisplayBase::allocate(size_t n, size_t align) {
     size_t at = (used_ + align - 1) / align * align;
     if (at + n > arena_bytes_) return nullptr;
@@ -31,19 +37,27 @@ bool DisplayBase::touch(int x, int y) {
     return used;
 }
 
+// How many rows fit into one strip buffer? Multiples of 8 where possible: monochrome panels store 8 rows in one byte.
 bool DisplayBase::begin() {
     const PanelDesc& d = panel_.desc();
     int work = d.format == PixelFormat::RGB666 ? 3 : is_color(d.format) ? 2 : 1;
     rows_ = int(strip_bytes_ / size_t(d.w * work));
     if (rows_ >= 8) rows_ -= rows_ % 8;
     if (rows_ < 1 || (d.page_layout && rows_ < 8)) return started_ = false;
-    if ((d.h + rows_ - 1) / rows_ > 128) return started_ = false;   // hash table
+    if ((d.h + rows_ - 1) / rows_ > 128) return started_ = false;   // one checksum per strip, see hash_
     rows_ = min(rows_, d.h);
     full_ = true;
     layout();
     return started_ = true;
 }
 
+// A block that holds only one of its elements is as large as this element.
+void Frame::shrink() {
+    Instrument* e = d_->pages_[root_].last_;
+    if (!e || e->frame_ != this || e->place_.how != Place::How::Rect) return;
+    w_ = max(1, e->place_.r.w); h_ = max(1, e->place_.r.h);
+    e->place_.r = {0, 0, w_, h_};
+}
 bool DisplayBase::visible(const Instrument& e) {
     int sub = e.sub_;
     for (const Frame* f = e.frame_; f->parent_; f = f->parent_) {
@@ -111,7 +125,7 @@ void DisplayBase::resolve(Instrument& e) {
         const Options& o = own ? f.opt_ : opt_;
         float pm = own ? f.px_mm_ : float(d.w) / d.mm_w, unit = 24 * o.viewing_mm * kMinute * pm;
         Vec n = e.size_units();
-        n = {max(1.0f, n.x), max(1.0f, n.y)};
+        n = {max(0.1f, n.x), max(0.1f, n.y)};
         Space q = spot(e.place_, n.x, n.y, unit, f.area());
         x0 = q.x * kx; y0 = q.y * ky; x1 = x0 + n.x * q.k * k; y1 = y0 + n.y * q.k * k;
         mine(make_style(o, pm * k * q.k / unit, d.format, true));
@@ -120,6 +134,8 @@ void DisplayBase::resolve(Instrument& e) {
     e.bounds.w = iround(x + x1) - e.bounds.x; e.bounds.h = iround(y + y1) - e.bounds.y;
 }
 
+// Runs in the first frame and whenever something was added or changed, not in every frame:
+// 1. scale and place blocks and instruments, 2. let each one lay itself out, 3. check it against the norms.
 void DisplayBase::layout() {
     dirty_ = false;
     full_ = true;
@@ -174,6 +190,8 @@ void DisplayBase::layout() {
     for (int k = 1; k < sizes; ++k) if (size[k] < size[k - 1] * 1.45f) report_.add(Rule::SizeRatio, size[k] / size[k - 1] * 100, 150);
 }
 
+// Recognises unchanged strips (FNV-1a, four bytes at a time). Strip buffers are aligned to 8 bytes, so the word access is safe.
+// Two different strips with the same checksum are possible but very rare; the full picture every 64 frames repairs that too.
 static uint32_t hash(const uint8_t* p, size_t n) {
     uint32_t h = 2166136261u;
     const uint32_t* w = reinterpret_cast<const uint32_t*>(p);
@@ -182,6 +200,7 @@ static uint32_t hash(const uint8_t* p, size_t n) {
     return h;
 }
 
+// One frame. Everything here runs in the caller's thread; only the transfer itself goes on in the background.
 void DisplayBase::render(uint32_t now) {
     if (follow_) show(*follow_);
     for (Frame* f = frames_; f; f = f->next_)
@@ -190,12 +209,12 @@ void DisplayBase::render(uint32_t now) {
     if (dirty_) layout();
     const PanelDesc& d = panel_.desc();
     uint32_t t0 = clock_ ? clock_() : 0, waited = 0;
-    auto wait = [&] {
+    auto wait = [&] {   // waits for the transfer and counts the time: high wait_us = the bus is the bottleneck, not the CPU
         uint32_t t = clock_ ? clock_() : 0;
         panel_.wait();
         if (clock_) waited += clock_() - t;
     };
-    panel_.begin_frame();
+    panel_.begin_frame();                                         // waits for the TE pulse, if connected
     Page& p = pages_[cur_];
     for (Instrument* e = p.first_; e; e = e->next_) if (visible(*e)) e->latch(now, *e->style_);   // as late as possible, all from one moment
     if (++stats_.frames % 64 == 0) full_ = true;                  // heal a panel that lost data
@@ -206,7 +225,7 @@ void DisplayBase::render(uint32_t now) {
         uint8_t* b = strips_ + size_t(buf) * strip_bytes_;
         // 18 bit output is wider than the working pixel: start at the end of the buffer and expand forward.
         uint8_t* work = d.format == PixelFormat::RGB666 ? b + size_t(rows) * size_t(d.w) / 2 * 2 : b;
-        if (buffers_ == 1) wait();
+        if (buffers_ == 1) wait();                                // the only buffer may still be on its way
         Canvas c(work, d.w, d.format, *opt_.theme);
         c.begin_strip(y, rows);
         for (const Instrument* at = p.first_; at; at = at->next_) {
@@ -223,20 +242,22 @@ void DisplayBase::render(uint32_t now) {
         panel_.write(y, rows, b, bytes);
         stats_.bytes += uint32_t(bytes);
         ++stats_.strips_sent;
-        if (buffers_ > 1) buf ^= 1;
+        if (buffers_ > 1) buf ^= 1;                               // b now belongs to the DMA; go on in the other buffer
     }
-    wait();
+    wait();                                                       // all buffers are free when render() returns
     full_ = false;
     if (clock_) { stats_.frame_us = clock_() - t0; stats_.wait_us = waited; }
 }
 
+// Call it as often as you like. It draws when the next frame is due and otherwise returns at once.
+// `now` may overflow: only differences are used, and ms_ counts on for the age of the signals.
 bool DisplayBase::poll(uint32_t now) {
     if (!stats_.frames) { ms_ = now / 1000; rest_us_ = now % 1000; }
     else { rest_us_ += now - last_us_; ms_ += rest_us_ / 1000; rest_us_ %= 1000; }
     last_us_ = now;
     uint32_t period = uint32_t(1000000.0f / max(1.0f, opt_.target_fps));
     if (stats_.frames && int32_t(now - next_us_) < 0) return false;
-    if (stats_.frames && now - next_us_ >= period) { ++stats_.missed; next_us_ = now; }
+    if (stats_.frames && now - next_us_ >= period) { ++stats_.missed; next_us_ = now; }   // too late: skip frames instead of hurrying after them
     if (!stats_.frames) next_us_ = now;
     next_us_ += period;
     render(ms_);

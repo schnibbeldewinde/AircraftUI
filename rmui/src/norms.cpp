@@ -1,3 +1,4 @@
+// The rules with their sources, and the sizes that follow from viewing distance and pixel pitch.
 #include "rmui/norms.hpp"
 
 namespace rmui {

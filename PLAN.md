@@ -16,6 +16,7 @@ Stand: 22.12.2026 · Kern, Treiber und Emulator gebaut, echte Hardware noch nich
 | Bausteine 23.12.2026 | Jede Anzeige und jede fertige Gruppe ist ein Baustein mit Ort und Zoom (`place`, `fit`), Gruppen lassen sich schachteln. Beliebig viele Instrumente je Seite. Arduino-Paket mit Beispielen für den UNO R4, **nicht auf dem Board gelaufen** |
 | M6 Baukasten | fertig: 119 Einzelinstrumente und Grafikelemente nach Typ, auch alle der Verkehrsflugzeuge, Ziehen, Rückgängig/Wiederholen, JSON, C++-Export |
 | Einstellbarkeit 23.12.2026 | Jedes Instrument nennt seine Eigenschaften (`edit.hpp`). Fertige Gruppen sind über `signal`, `range`, `set` … änderbar, im Baukasten ebenso. Rollende Ziffern je Anzeige: aus, einrastend, stufenlos. Freie Proportionen für Gruppen |
+| Designtool 23.12.2026 | Eigene Formen (`draw.hpp`) mit Bewegung nach Signal, Zerlegen von Tafeln, Tastenfeldern, Statuszeilen und Gruppen, Mehrfachauswahl, eigene Signale und Alarme, fertige Projekte als ZIP für vier Boards. **Projekte nur gegen Ersatz-Header übersetzt** |
 | Serielle Werte 23.12.2026 | `Link` liest Textzeilen, der Emulator sendet sie über WebSerial. **Nur auf dem PC geprüft, nicht mit einem Board** |
 | Board-Projekte 23.12.2026 | RP2350, ESP32-S3, STM32, dazu Arduino `SerialGauge`. Übersetzt gegen Ersatz-Header |
 | M7 v1.0 | Anleitung in `docs/USER_GUIDE.md`. API noch nicht eingefroren |

@@ -4,7 +4,15 @@
 #if defined(PORT_RP2350)
 #include "stubs/sdk_rp2350.h"
 #include <rmui/ports/rp2350.hpp>
+// The rates the SPI block of the RP2350 can really reach.
+static_assert(rmui::rp2350::spi_rate(150'000'000, 62'500'000) == 37'500'000);
+static_assert(rmui::rp2350::spi_rate(125'000'000, 62'500'000) == 62'500'000);
+static_assert(rmui::rp2350::spi_rate(150'000'000, 40'000'000) == 37'500'000);
+static_assert(rmui::rp2350::spi_rate(150'000'000, 10'000'000) == 9'375'000);
+static_assert(rmui::rp2350::spi_rate(150'000'000, 200'000'000) == 75'000'000);
 void use() {
+    (void)rmui::rp2350::tune_spi_clock(62'500'000);
+    rmui::rp2350::run_on_core1(+[] {});
     static rmui::rp2350::SpiIo io(spi0, {18, 19, 17, 20, 22, 21});
     static auto panel = rmui::panels::st7789_320x240(io, io.bus(), true);
     static rmui::rp2350::I2cIo io2(i2c0, 4, 5);

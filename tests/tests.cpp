@@ -522,7 +522,86 @@ static void keys_and_reasons() {
     d.clear_pages(); bad(); CHECK(d.report().violations() == 1);                     // reasons do not leak into the next layout
 }
 
+static void drawings() {   // own graphics: every form and motion follows its value, stays in its rectangle and comes to rest
+    Signal<Percent> v;
+    bool shown = true;
+    panel.configure(big());
+    static Disp d(panel);
+    Options o; o.viewing_mm = 300; d.options(o);
+    const Rect r{100, 100, 200, 160};
+    auto start = [&](auto shape) { d.clear_pages(); d.page(0).add(shape.at(r)); d.begin(); };
+    auto at = [&](float x) { v.set(x); d.render(1000); return fb_hash(panel); };
+    auto outside = [&] {
+        int n = 0;
+        for (int y = 0; y < 480; ++y) for (int x = 0; x < 480; ++x) if (x < r.x || y < r.y || x >= r.right() || y >= r.bottom()) { const uint8_t* p = panel.rgba() + (y * 480 + x) * 4; n += p[0] || p[1] || p[2]; }
+        return n;
+    };
+    d.clear_pages(); d.begin(); d.render(1000);
+    const uint32_t empty = fb_hash(panel);
+    static const Motion motions[] = {Motion::Up, Motion::Right, Motion::Turn, Motion::Sweep, Motion::MoveY, Motion::MoveX};
+    for (Motion m : motions) for (int form = 0; form < 4; ++form) {
+        auto put = [&](auto s) { start(s.fill(Role::Normal).line(Role::Primary, 2).size(500, 400).follow(v, 0, 100, m, 0, 200).zone(80, 100, Role::Warning).when(shown)); };
+        if (form == 0) put(Shape::rect(300)); else if (form == 1) put(Shape::oval()); else if (form == 2) put(Shape::arc(-90, 90)); else put(PathOf{0, 0, 1000, 500, 0, 1000}.closed());
+        shown = true;
+        uint32_t a = at(20), b = at(60);
+        CHECK(a != empty);
+        if (m != Motion::Sweep || form == 2) CHECK(a != b);
+        CHECK(at(20) == a);                                       // the way there leaves no traces
+        CHECK(at(90) != b);                                       // colour of the zone
+        if (m != Motion::Turn) CHECK(outside() == 0);
+        shown = false; CHECK(at(20) == empty);
+        shown = true; CHECK(at(20) == a);
+    }
+    static const float odd[] = {-1e9f, 1e9f, NAN, INFINITY, 0};
+    for (float x : odd) { start(PathOf{-3000, 4000, 1000, 500, 0, 1000}.closed().smooth().arrow().fill(Role::Normal).follow(v, 0, 0, Motion::Turn)); at(x); }
+    CHECK(true);
+}
+static void taken_apart() {   // the elements of a block, placed one by one, make up the block
+    static clusters::Data v;
+    clusters::define_alerts(v.alerts);
+    int n;
+    const clusters::Example* e = clusters::list(n);
+    for (int i = 0; i < n; ++i) {
+        if (strcmp(e[i].id, "mvp")) continue;
+        panel.configure(e[i].design);
+        static Disp d(panel);
+        const Block<clusters::Data> block{e[i].id, e[i].build, e[i].design, e[i].options};
+        d.clear_pages(); d.options(e[i].options); d.add(block, v); d.begin();
+        demo_flight(v, 3); d.render(1000);
+        CHECK(fb_hash(panel) != 0);
+        d.clear_pages(); d.add(only(block, 0), v); CHECK(d.begin());
+        d.render(2000); uint32_t one = fb_hash(panel);
+        d.clear_pages(); d.add(only(block, 1), v); CHECK(d.begin());
+        d.render(3000); CHECK(fb_hash(panel) != one);
+        d.clear_pages(); d.add(only(block, 200), v); d.begin(); d.render(4000);   // no such element: nothing drawn, no crash
+    }
+}
+
+static void flat_fields() {   // lettering shrinks in both directions and never leaves its field
+    static Alerts a;
+    a.define(1, Level::Warning, "ENG FIRE"); a.define(2, Level::Caution, "FUEL LOW"); a.define(3, Level::Advisory, "AUTOPILOT"); a.define(4, Level::Caution, "GEN OFF");
+    a.raise(1); a.raise(2); a.raise(3);
+    static int key = 0;
+    panel.configure(big());
+    static Disp d(panel);
+    auto lit = [](int y) { int n = 0; for (int x = 0; x < 480; ++x) { const uint8_t* p = panel.rgba() + (y * 480 + x) * 4; n += p[0] > 40 || p[1] > 40 || p[2] > 40; } return n; };
+    for (int h = 24; h <= 200; h += 8) for (int kind = 0; kind < 5; ++kind) {
+        d.clear_pages(); Options o; o.viewing_mm = 500; d.options(o);
+        const Rect r{20, 100, 440, h};
+        if (kind == 0) d.page(0).add(AlertPanel{a}.columns(2).at(r));
+        else if (kind == 1) d.page(0).add(AlertField{a, 2}.at(r));
+        else if (kind == 2) d.page(0).add(MasterLight{a, Level::Caution}.at(r));
+        else if (kind == 3) d.page(0).add(KeySymbol{"FUEL\nPUMP", key, 1}.at(r));
+        else d.page(0).add(TextField{"FUEL"}.framed().at(r));
+        d.begin(); d.render(1000);
+        CHECK(lit(99) == 0); CHECK(lit(100 + h) == 0);
+        if (kind == 0) CHECK(lit(100 + h / 2) == 0);      // the gap between the rows
+    }
+}
+
 int main(int argc, char** argv) {
+    flat_fields();
+    drawings(); taken_apart();
     drum_motion(); rolling_digits(); keys_and_reasons();
     clock_overflow(); numbers(); signals(); alerts(); rules(); single_parts(); settings(); link(); rendering(); blocks(); failure_flags();
     golden(argc > 1 && !strcmp(argv[1], "--update") ? argv[1] : nullptr);

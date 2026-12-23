@@ -56,7 +56,12 @@ struct Block {
     void (*build)(Frame&, Data&);
     PanelDesc design;     // size in pixels and millimetres; the build function works in these pixels
     Options options;      // context, viewing distance and scales count; theme and rates come from the display
+    int only = -1;        // see only()
 };
+
+// One element of a block for itself: display.add(only(clusters::pfd_air, 2), data).place(x, y). n = in the order in which the block adds them.
+template <class Data> constexpr Block<Data> only(Block<Data> b, int n) { b.only = n; return b; }
+namespace detail { template <class T> struct Same { using type = T; }; }
 
 class Page {
 public:
@@ -85,9 +90,10 @@ public:
         int i_;
     };
     Rect area() const;
+    Vec size() const { return {float(w_), float(h_)}; }     // of a finished block, in its own pixels
     PageRef page(int i) { return {*this, i}; }
     template <class T> T& add(const T& t) { return page(0).add(t); }
-    template <class Data> Frame& add(const Block<Data>& b, Data& data, int page = 0);   // blocks may contain blocks
+    template <class Data> Frame& add(const Block<Data>& b, typename detail::Same<Data>::type& data, int page = 0);   // blocks may contain blocks
     void follow(const int& page);                    // a variable selects the page shown inside this block
     void waive(Rule r, const char* reason);          // for the instruments of this block only
 
@@ -123,6 +129,8 @@ private:
     void limit(Role r, float from, int gauge);
     bool holds(const Instrument& e) const { for (const Frame* f = e.frame_; f; f = f->parent_) if (f == this) return true; return false; }
     template <class F> void each(F f) const;
+    void shrink();
+    int pick_ = -1, seen_ = 0;                       // only one element is wanted; elements offered so far
     uint8_t root_ = 0, sub_ = 0;                     // page of the display; page of the parent
     const int* follow_ = nullptr;
     uint64_t waived_ = 0;
@@ -136,7 +144,7 @@ public:
     static constexpr int kPages = 6;
     // One line per building block; without place(), fit() or at() it fills the display.
     template <class T> T& add(const T& t) { return page(0).add(t); }
-    template <class Data> Frame& add(const Block<Data>& b, Data& data, int page = 0) { return whole_.add(b, data, page); }
+    template <class Data> Frame& add(const Block<Data>& b, typename detail::Same<Data>::type& data, int page = 0) { return whole_.add(b, data, page); }
     Frame& whole() { return whole_; }     // the display itself as a block, for build functions
     Page& page(int i) { return pages_[clamp(i, 0, kPages - 1)]; }
     void show(int i) { i = clamp(i, 0, kPages - 1); if (i != cur_) { cur_ = i; dirty_ = true; } }
@@ -223,13 +231,15 @@ inline void Frame::changed(bool known) { d_->dirty_ = true; if (!known) d_->unkn
 inline Rect Frame::area() const { return parent_ ? Rect{0, 0, w_, h_} : d_->area(); }
 template <class T> T& Frame::PageRef::add(const T& t) {
     if (!f_.parent_) return f_.d_->page(i_).add(t);
+    if (f_.pick_ >= 0 && f_.seen_++ != f_.pick_) return const_cast<T&>(t);
     Page& p = f_.d_->pages_[f_.root_];
     int n = p.n_;
     T& e = p.add(t);
-    if (p.n_ > n) { e.frame_ = &f_; e.sub_ = uint8_t(i_); }
+    if (p.n_ > n) { e.frame_ = &f_; e.sub_ = f_.pick_ >= 0 ? uint8_t(0) : uint8_t(i_); }
     return e;
 }
-template <class Data> Frame& Frame::add(const Block<Data>& b, Data& data, int page) {
+template <class Data> Frame& Frame::add(const Block<Data>& b, typename detail::Same<Data>::type& data, int page) {
+    if (pick_ >= 0 && seen_++ != pick_) return *this;
     void* m = d_->allocate(sizeof(Frame), alignof(Frame));
     if (!m) { d_->overflow_ = true; return *this; }
     Frame* f = new (m) Frame;
@@ -241,7 +251,10 @@ template <class Data> Frame& Frame::add(const Block<Data>& b, Data& data, int pa
     (d_->last_frame_ ? d_->last_frame_->next_ : d_->frames_) = f;
     d_->last_frame_ = f;
     d_->dirty_ = true;
+    f->pick_ = b.only;
     b.build(*f, data);
+    if (f->pick_ >= 0) f->shrink();
+    f->pick_ = -1;
     return *f;
 }
 inline void Frame::follow(const int& page) { if (parent_) follow_ = &page; else d_->follow(page); }

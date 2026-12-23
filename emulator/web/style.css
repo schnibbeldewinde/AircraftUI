@@ -40,10 +40,18 @@ aside{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(
 .mark{position:absolute;border:2px solid var(--bad);pointer-events:none}
 .box{position:absolute;border:1px dashed #8a9492;cursor:move;touch-action:none}
 .box.sel{border:2px solid var(--on)}
-.box i{position:absolute;right:-6px;bottom:-6px;width:14px;height:14px;background:var(--on);cursor:nwse-resize;display:none;touch-action:none}
-.box.sel i{display:block}
-.box .x{position:absolute;right:-12px;top:-12px;width:24px;height:24px;min-height:0;padding:0;border-radius:50%;background:#7c2f26;border-color:var(--bad);color:#fff;line-height:1;display:none}
-.box.sel .x{display:block}
+.box i{position:absolute;width:12px;height:12px;background:var(--on);display:none;touch-action:none}
+.box i.se{right:-6px;bottom:-6px;cursor:nwse-resize}.box i.nw{left:-6px;top:-6px;cursor:nwse-resize}.box i.ne{right:-6px;top:-6px;cursor:nesw-resize}.box i.sw{left:-6px;bottom:-6px;cursor:nesw-resize}
+.box.lead i{display:block}
+.box.lock{pointer-events:none;border-color:transparent}.box.lock.sel{border:1px dotted var(--on)}
+.drawing .screen{cursor:crosshair;touch-action:none}.drawing .box,.drawing .pt{pointer-events:none}
+.band{position:absolute;border:1px solid var(--on);background:#d9b44a22;pointer-events:none;z-index:900}
+.grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,#ffffff1f 1px,transparent 1px),linear-gradient(to bottom,#ffffff1f 1px,transparent 1px)}
+.pt{position:absolute;z-index:800;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;border:2px solid #7a5c10;cursor:move;touch-action:none}
+.pt.mid{width:9px;height:9px;margin:-4px 0 0 -4px;opacity:.65}
+.box .x{position:absolute;right:-30px;top:-12px;width:24px;height:24px;min-height:0;padding:0;border-radius:50%;background:#7c2f26;border-color:var(--bad);color:#fff;line-height:1;display:none}
+.box.lead .x{display:block}
+.box.lock .x{display:none}
 .box.over{border-color:var(--bad)}
 .placing .screen{cursor:crosshair;touch-action:none}
 .placing .box{pointer-events:none}
@@ -62,7 +70,7 @@ nav .types button{margin:0;padding:4px 7px;font-size:13px;border-color:var(--lin
 nav .kinds button{margin:0;padding:4px;font-size:12px;line-height:1.25;text-align:center;display:flex;flex-direction:column;justify-content:flex-start;border-color:var(--line);user-select:none}
 nav .types button[aria-pressed=true],nav .kinds button[aria-pressed=true]{background:#4a4024;border-color:var(--on)}
 .kinds canvas{display:block;width:100%;background:#000;margin-bottom:4px;pointer-events:none}
-.placed{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:2px;max-height:24vh;overflow:auto;flex:none;padding:2px 12px 2px 0}
+.placed{display:grid;grid-template-columns:minmax(0,1fr) 28px 28px 28px;gap:2px;max-height:24vh;overflow:auto;flex:none;padding:2px 12px 2px 0}
 nav .placed button{margin:0;padding:3px 7px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav .placed .rm{text-align:center;color:var(--bad)}
 #hw{display:flex;flex-wrap:wrap;gap:4px 22px;padding:9px 16px;border-top:1px solid var(--line);background:var(--panel);font-variant-numeric:tabular-nums}
@@ -100,3 +108,17 @@ details.prop > .row { padding-left: 1.2em; }
 .pair > select, .pair > input[type=text] { min-width: 0; flex: 1; }
 .pair > .back { padding: 0 7px; flex: none; }
 .shelf { width: 100%; }
+.placed .ic,.placed .rm{padding:3px 0!important;text-align:center}
+nav .placed .ic{opacity:.55}
+nav .placed .ic[aria-pressed=true]{opacity:1}
+nav .placed .hid{opacity:.5;text-decoration:line-through}
+#tools{display:flex;flex-wrap:wrap;gap:4px;align-items:center;width:100%}
+#tools label{margin-left:6px}
+#tools input{width:64px}
+#tools select{width:104px}
+#tools label{white-space:nowrap}
+.ownrow{margin-bottom:5px}
+.ownrow input[type=text]{flex:2;min-width:0}
+.ownrow input[type=number]{flex:1;min-width:0;width:60px}
+.ownrow .back{flex:none;padding:0 8px}
+button.main{border-color:var(--on)}

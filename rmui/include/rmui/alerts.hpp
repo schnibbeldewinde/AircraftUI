@@ -15,6 +15,8 @@ struct Alert {
     uint32_t order;  // newest first within a level
 };
 
+// Two cores: define() everything before the drawing core starts. After that one core may raise and clear while the other draws;
+// at worst a change shows one frame later.
 class Alerts {
 public:
     static constexpr int kMax = 24;
@@ -26,7 +28,7 @@ public:
     }
     void raise(uint8_t id) {
         Alert* a = find(id);
-        if (a && !a->active) { a->active = true; a->acked = false; a->order = ++counter_; }
+        if (a && !a->active) { a->order = ++counter_; a->acked = false; a->active = true; }   // active last: another core may be reading
     }
     void clear(uint8_t id) { if (Alert* a = find(id)) a->active = a->acked = false; }
     void set(uint8_t id, bool on) { on ? raise(id) : clear(id); }

@@ -5,19 +5,30 @@ using namespace rmui;
 #define EXPORT(name) extern "C" __attribute__((export_name(#name)))
 
 namespace {
-constexpr int kSlots = 5;
+constexpr int kSlots = 5, kItems = 256, kProps = 3000;   // displays; places of the construction kit, the last one is for the thumbnails
+constexpr int place(int slot) { return clamp(slot, 0, kItems - 1); }
 clusters::Data data;
+// Signals, switches and numbers the user names himself. The generated code declares them.
+constexpr int kOwn = 16, kOwnInts = 4;
+struct Own : Signal<Scalar> { Own() : Signal<Scalar>(SignalOptions{-1e8f, 1e8f, 0}) { set(0); } } own[kOwn];
+bool own_flag[kOwn];
+int own_int[kOwnInts];
+char own_id[kOwn][4], own_flag_id[kOwn][4], own_int_id[kOwnInts][4];
 VirtualPanel panel[kSlots];
-using Disp = Display<1024 * 3 * 16, 65536>;
+using Disp = Display<1024 * 3 * 16, 262144>;
 alignas(Disp) uint8_t disp_mem[kSlots][sizeof(Disp)];
 Disp* disp[kSlots];
 Options opt[kSlots];
 int cur = 0;
-char text_buf[64][24];
-Vec natural_px[64];   // size at zoom 1, for the construction kit
-const char* text_ptr[64];
-char key_buf[64][24], id_upper[128][12];   // soft-key legends cut at the commas; signal names for tables
+char text_buf[kItems][64];
+Vec natural_px[kItems];   // size at zoom 1, for the construction kit
+const char* text_ptr[kItems];
+char key_buf[kItems][64], id_upper[128 + kOwn][12];   // soft-key legends cut at the commas; signal names for tables
 int more_sig[2], more_n = 0;               // third and fourth signal of the next kit_add()
+struct { int only = -1, points = 0; float w = 0, h = 0, scale = 0; } next;   // further settings of the next kit_add()
+int16_t path[128];
+using Drawing = PathOf<64>;
+char alert_buf[Alerts::kMax][32];
 const Theme* const kThemes[] = {&themes::ColorMfd, &themes::HudGreen, &themes::Classic, &themes::NvisA, &themes::NvisB,
                                 &themes::MonoGreen, &themes::MonoYellow, &themes::MonoOrange, &themes::MonoRed, &themes::MonoWhite, &themes::MonoBlue, &themes::Airliner};
 constexpr int kThemeCount = int(sizeof kThemes / sizeof kThemes[0]);
@@ -61,7 +72,8 @@ template <class U> constexpr int unit_of() {
 }
 struct SigMeta { SignalBase* s; const char* id; const char* name; float lo, hi; const char* unit; int u; };
 #define META(id, label, lo, hi) {&data.id, #id, label, lo, hi, decltype(data.id)::unit::name, unit_of<decltype(data.id)::unit>()},
-SigMeta sig[] = {SIGNALS(META)};
+#define OWN(i) {&own[i], own_id[i], "", 0, 100, "", 0},
+SigMeta sig[] = {SIGNALS(META) OWN(0) OWN(1) OWN(2) OWN(3) OWN(4) OWN(5) OWN(6) OWN(7) OWN(8) OWN(9) OWN(10) OWN(11) OWN(12) OWN(13) OWN(14) OWN(15)};
 constexpr int kSig = int(sizeof sig / sizeof sig[0]);
 
 // Calls f with the typed signal, so that units stay part of the type.
@@ -76,16 +88,21 @@ bool feet(const SignalBase&) { return false; }
 bool feet(const Signal<Feet>&) { return true; }
 struct FlagMeta { bool* f; const char *id, *name; };
 #define META_FLAG(id, label) {&data.id, #id, label},
-FlagMeta flags[] = {FLAGS(META_FLAG)};
+#define OWN_FLAG(i) {&own_flag[i], own_flag_id[i], ""},
+FlagMeta flags[] = {FLAGS(META_FLAG) OWN_FLAG(0) OWN_FLAG(1) OWN_FLAG(2) OWN_FLAG(3) OWN_FLAG(4) OWN_FLAG(5) OWN_FLAG(6) OWN_FLAG(7) OWN_FLAG(8) OWN_FLAG(9) OWN_FLAG(10) OWN_FLAG(11) OWN_FLAG(12) OWN_FLAG(13) OWN_FLAG(14) OWN_FLAG(15)};
+struct IntMeta { int* v; const char *id, *name; };
+IntMeta ints[] = {{&data.sys_page, "sys_page", "Systemseite"}, {&data.baro_key, "baro_key", "Baro-Taste"}, {&data.softkey, "softkey", "Softkey"},
+                  {&own_int[0], own_int_id[0], ""}, {&own_int[1], own_int_id[1], ""}, {&own_int[2], own_int_id[2], ""}, {&own_int[3], own_int_id[3], ""}};
+constexpr int kInts = int(sizeof ints / sizeof ints[0]);
 constexpr int kFlags = int(sizeof flags / sizeof flags[0]);
 bool* flag(int i) { return i >= 0 && i < kFlags ? flags[i].f : nullptr; }
 // What stands in a place of the kit, for the settings made afterwards.
-Frame* kit_frame[64];
-Instrument* kit_inst[64];
-char pool[6000];       // texts set by the user; instruments keep the pointer
+Frame* kit_frame[kItems];
+Instrument* kit_inst[kItems];
+char pool[40000];       // texts set by the user; instruments keep the pointer
 int pool_n = 0;
-struct PropRow { Prop p; Group g; int n, group_no; PropType type; float v; const char* t; };
-PropRow props[900];
+struct PropRow { Prop p; Group g; int n, group_no; PropType type; float v; const char* t; int inst, nth; };   // nth: counted within the instrument
+PropRow props[kProps];
 int prop_n = 0;
 #define TYPE(name, type) PropType::type,
 constexpr PropType kPropType[] = {RMUI_PROPS(TYPE)};
@@ -94,17 +111,19 @@ constexpr const char* kPropName[] = {RMUI_PROPS(NAME)};
 #define GROUP(name) #name,
 constexpr const char* kGroupName[] = {RMUI_GROUPS(GROUP)};
 struct Lister final : Editor {   // copies all properties to a table for the page
-    int seen[int(Prop::Count)] = {}, groups = -1;
+    int seen[int(Prop::Count)] = {}, own[int(Prop::Count)] = {}, groups = -1, inst = -1;
     Group g = Group::Gauge;
     void group(Group x) override { g = x; ++groups; }
-    void put(Prop p, float v, const char* t = nullptr) { if (prop_n < 900) props[prop_n++] = {p, g, seen[int(p)]++, groups, kPropType[int(p)], v, t}; }
+    void instrument(const Instrument&) override { ++inst; for (int& i : own) i = 0; }
+    void variable(Prop p, const int*& v) override { int i = kInts; while (--i >= 0 && ints[i].v != v) {} put(p, float(i)); }
+    void put(Prop p, float v, const char* t = nullptr) { if (prop_n < kProps) props[prop_n++] = {p, g, seen[int(p)]++, groups, kPropType[int(p)], v, t, max(0, inst), own[int(p)]++}; }
     bool number(Prop p, float& v) override { put(p, v); return false; }
     void text(Prop p, const char*& t) override { put(p, 0, t ? t : ""); }
     void input(Prop p, Input& in) override { int i = kSig; while (--i >= 0 && sig[i].s != in.s) {} put(p, float(i)); }
     void flag(Prop p, const bool*& f) override { int i = kFlags; while (--i >= 0 && flags[i].f != f) {} put(p, float(i)); }
 };
 bool change(int slot, Change c) {
-    slot = clamp(slot, 0, 63);
+    slot = place(slot);
     return kit_frame[slot] ? kit_frame[slot]->change(c) : kit_inst[slot] && kit_inst[slot]->change(c);
 }
 DisplayBase& d() { return *disp[cur]; }
@@ -122,9 +141,12 @@ EXPORT(init) void init() {
     if (done) return;
     done = true;
     clusters::define_alerts(data.alerts);
+    auto name = [](char* t, char c, int i) { *t++ = c; if (i > 8) *t++ = '1'; *t++ = char('0' + (i + 1) % 10); *t = 0; };
+    for (int i = 0; i < kOwn; ++i) { name(own_id[i], 'u', i); name(own_flag_id[i], 'f', i); }
+    for (int i = 0; i < kOwnInts; ++i) name(own_int_id[i], 'n', i);
     for (int i = 0; i < kSlots; ++i) { panel[i].configure({}); disp[i] = new (disp_mem[i]) Disp(panel[i], opt[i]); }
-    for (int i = 0; i < 64; ++i) text_ptr[i] = text_buf[i];
-    static_assert(kSig <= 128);
+    for (int i = 0; i < kItems; ++i) text_ptr[i] = text_buf[i];
+    static_assert(kSig <= 128 + kOwn);
     for (int i = 0; i < kSig; ++i)
         for (int k = 0; k < 11 && sig[i].id[k]; ++k) id_upper[i][k] = sig[i].id[k] == '_' ? ' ' : char(sig[i].id[k] >= 'a' ? sig[i].id[k] - 32 : sig[i].id[k]);
 }
@@ -194,6 +216,14 @@ EXPORT(signal_set) void signal_set(int i, float v) { if (i >= 0 && i < kSig) sig
 EXPORT(signal_invalidate) void signal_invalidate(int i) { if (i >= 0 && i < kSig) sig[i].s->invalidate(); }
 EXPORT(signal_value) float signal_value(int i, float now_ms) { return sig[clamp(i, 0, kSig - 1)].s->read(uint32_t(now_ms)).value; }
 EXPORT(signal_state) int signal_state(int i, float now_ms) { return int(sig[clamp(i, 0, kSig - 1)].s->read(uint32_t(now_ms)).state); }
+EXPORT(signal_range) void signal_range(int i, float lo, float hi) { if (i >= 0 && i < kSig) { sig[i].lo = lo; sig[i].hi = hi; } }
+EXPORT(own_first) int own_first() { return kSig - kOwn; }          // place of the first own signal, switch, number
+EXPORT(own_first_flag) int own_first_flag() { return kFlags - kOwn; }
+EXPORT(own_first_int) int own_first_int() { return kInts - kOwnInts; }
+EXPORT(int_count) int int_count() { return kInts; }
+EXPORT(int_text) const char* int_text(int i, int k) { return k ? ints[clamp(i, 0, kInts - 1)].name : ints[clamp(i, 0, kInts - 1)].id; }
+EXPORT(int_get) int int_get(int i) { return *ints[clamp(i, 0, kInts - 1)].v; }
+EXPORT(int_set) void int_set(int i, int v) { *ints[clamp(i, 0, kInts - 1)].v = v; }
 EXPORT(demo) void demo(float seconds) { demo_flight(data, seconds); }
 EXPORT(flag_get) int flag_get(int i) { bool* f = flag(i); return f && *f; }
 EXPORT(flag_set) void flag_set(int i, int v) { if (bool* f = flag(i)) *f = v; }
@@ -209,6 +239,10 @@ EXPORT(alert_name) const char* alert_name(int i) { return data.alerts[i].text; }
 EXPORT(alert_level) int alert_level(int i) { return int(data.alerts[i].level); }
 EXPORT(alert_active) int alert_active(int i) { return data.alerts[i].active; }
 EXPORT(alert_set) void alert_set(int i, int on) { data.alerts.set(data.alerts[i].id, on); }
+EXPORT(alert_id) int alert_id(int i) { return data.alerts[i].id; }
+EXPORT(alert_text) char* alert_text(int i) { return alert_buf[clamp(i, 0, Alerts::kMax - 1)]; }     // room for the name of alert_define()
+EXPORT(alert_clear) void alert_clear() { data.alerts = Alerts{}; }
+EXPORT(alert_define) int alert_define(int i, int id, int level) { return data.alerts.define(uint8_t(id), Level(clamp(level, 0, 2)), alert_text(i)); }
 EXPORT(alert_ack) void alert_ack() { data.alerts.acknowledge(); }
 
 // ---- output ---------------------------------------------------------------------------------
@@ -243,13 +277,14 @@ EXPORT(instrument_rect) int instrument_rect(int i, int k) {
 // ---- construction kit --------------------------------------------------------------------------
 EXPORT(kit_clear) void kit_clear() {
     d().clear_pages();
-    for (int i = 0; i < 64; ++i) { kit_frame[i] = nullptr; kit_inst[i] = nullptr; }
+    for (int i = 0; i < kItems; ++i) { kit_frame[i] = nullptr; kit_inst[i] = nullptr; }
     pool_n = 0;
 }
 // Settings of the instrument in a place, made after kit_add(). Each returns 0 when there is no such property.
 EXPORT(kit_number) int kit_number(int slot, int p, int n, float v) { return change(slot, Change{Prop(p), n, v}); }
 EXPORT(kit_signal) int kit_signal(int slot, int p, int n, int s) { return s >= 0 && s < kSig && change(slot, Change{Prop(p), n, *sig[s].s}); }
 EXPORT(kit_flag) int kit_flag(int slot, int p, int n, int f) { const bool* b = flag(f); return b && change(slot, Change{Prop(p), n, *b}); }
+EXPORT(kit_variable) int kit_variable(int slot, int p, int n, int i) { return i >= 0 && i < kInts && change(slot, Change{Prop(p), n, ints[i].v}); }
 EXPORT(kit_string) int kit_string(int slot, int p, int n) {   // the text was written to kit_scratch()
     int len = text_length(pool + pool_n);
     const char* t = pool + pool_n;
@@ -258,13 +293,13 @@ EXPORT(kit_string) int kit_string(int slot, int p, int n) {   // the text was wr
 }
 EXPORT(kit_scratch) char* kit_scratch() { return pool + pool_n; }   // room for 199 characters
 EXPORT(kit_roll) void kit_roll(int slot, int mode) {
-    slot = clamp(slot, 0, 63);
+    slot = place(slot);
     Roll r = Roll(clamp(mode, 0, 3));
     if (kit_frame[slot]) kit_frame[slot]->rolling(r);
     if (kit_inst[slot]) kit_inst[slot]->rolls(r);
 }
 EXPORT(kit_props) int kit_props(int slot) {
-    slot = clamp(slot, 0, 63);
+    slot = place(slot);
     prop_n = 0;
     Lister l;
     if (kit_frame[slot]) kit_frame[slot]->edit(l);
@@ -272,28 +307,55 @@ EXPORT(kit_props) int kit_props(int slot) {
     return prop_n;
 }
 EXPORT(kit_prop) float kit_prop(int i, int k) {
-    const PropRow& r = props[clamp(i, 0, 899)];
-    const float v[] = {float(int(r.p)), float(r.n), float(int(r.g)), float(r.group_no), r.v};
-    return v[clamp(k, 0, 4)];
+    const PropRow& r = props[clamp(i, 0, kProps - 1)];
+    const float v[] = {float(int(r.p)), float(r.n), float(int(r.g)), float(r.group_no), r.v, float(r.inst), float(r.nth)};
+    return v[clamp(k, 0, 6)];
 }
-EXPORT(kit_prop_text) const char* kit_prop_text(int i) { const char* t = props[clamp(i, 0, 899)].t; return t ? t : ""; }
+EXPORT(kit_prop_text) const char* kit_prop_text(int i) { const char* t = props[clamp(i, 0, kProps - 1)].t; return t ? t : ""; }
 EXPORT(prop_count) int prop_count() { return int(Prop::Count); }
 EXPORT(prop_name) const char* prop_name(int p) { return kPropName[clamp(p, 0, int(Prop::Count) - 1)]; }
 EXPORT(prop_type) int prop_type(int p) { return int(kPropType[clamp(p, 0, int(Prop::Count) - 1)]); }
 EXPORT(group_count) int group_count() { return int(Group::Count); }
 EXPORT(group_name) const char* group_name(int g) { return kGroupName[clamp(g, 0, int(Group::Count) - 1)]; }
-EXPORT(kit_natural) float kit_natural(int i, int k) { const Vec& n = natural_px[clamp(i, 0, 63)]; return k ? n.y : n.x; }
-EXPORT(kit_text) char* kit_text(int i) { return text_buf[clamp(i, 0, 63)]; }
+EXPORT(kit_natural) float kit_natural(int i, int k) { const Vec& n = natural_px[place(i)]; return k ? n.y : n.x; }
+EXPORT(kit_text) char* kit_text(int i) { return text_buf[place(i)]; }
 EXPORT(part_index) int part_index(int slot) {   // number of the part whose id was written to kit_text(slot), -1 = unknown
     int n;
     const clusters::Example* e = clusters::parts::list(n);
-    const char* t = text_buf[clamp(slot, 0, 63)];
+    const char* t = text_buf[place(slot)];
     for (int i = 0; i < n; ++i) {
         int k = 0;
         while (e[i].id[k] && e[i].id[k] == t[k]) ++k;
         if (!e[i].id[k] && !t[k]) return i;
     }
     return -1;
+}
+// Settings for the next kit_add(): one element of a block; a free size with its own scale (see Instrument::shape); points written to kit_path().
+EXPORT(kit_only) void kit_only(int n) { next.only = n; }
+EXPORT(kit_shape) void kit_shape(float w, float h, float scale) { next.w = w; next.h = h; next.scale = scale; }
+EXPORT(kit_path) int16_t* kit_path(int n) { next.points = clamp(n, 0, 64); return path; }
+static float unit_px() { return 24 * kMinute * opt[cur].viewing_mm * float(panel[cur].desc().w) / panel[cur].desc().mm_w; }
+EXPORT(kit_unit) float kit_unit() { return unit_px(); }                       // pixels of a length of 1 at zoom 1
+EXPORT(kit_width) float kit_width() { return Canvas::text_width(kit_scratch(), 1); }   // of the text in kit_scratch(), in text heights
+// What stands in a place, one instrument after the other: x, y, w, h, scale, lettering relative to this scale, page of the block, height of the lettering
+static int part_count, part_wanted;
+static Instrument* part_found;
+struct Finder final : Editor { void instrument(const Instrument& i) override { if (part_count++ == part_wanted) part_found = const_cast<Instrument*>(&i); } };
+static Instrument* part(int slot, int n) {
+    slot = place(slot);
+    part_count = 0; part_wanted = n; part_found = nullptr;
+    if (kit_frame[slot]) { Finder f; kit_frame[slot]->edit(f); return part_found; }
+    part_count = kit_inst[slot] != nullptr;
+    return n ? nullptr : kit_inst[slot];
+}
+EXPORT(kit_parts) int kit_parts(int slot) { part(slot, -1); return part_count; }
+EXPORT(kit_part) float kit_part(int slot, int n, int k) {
+    const Instrument* e = part(slot, n);
+    if (!e || !e->style_used()) return 0;
+    const Style &s = *e->style_used(), norm = make_style(opt[cur], float(panel[cur].desc().w) / panel[cur].desc().mm_w, panel[cur].desc().format, true);
+    float scale = s.ppa / norm.ppa;
+    const float v[] = {float(e->bounds.x), float(e->bounds.y), float(e->bounds.w), float(e->bounds.h), scale, e->text_px(s) / (norm.text * scale), float(e->block_page()), e->text_px(s)};
+    return v[clamp(k, 0, 7)];
 }
 EXPORT(kit_more) void kit_more(int s) { if (more_n < 2) more_sig[more_n++] = s; }
 // Kinds must match KINDS in app.js. `aux` is a second signal (command value), -1 = none.
@@ -309,7 +371,7 @@ EXPORT(kit_add) int kit_add(int kind, int slot, int x, int y, int w, int h, int 
     Page& p = d().page(0);
     int before = p.size();
     Rect r{x, y, w, h};
-    const char* label = text_buf[clamp(slot, 0, 63)][0] ? text_buf[clamp(slot, 0, 63)] : nullptr;
+    const char* label = text_buf[place(slot)][0] ? text_buf[place(slot)] : nullptr;
     bool ro = opts & 1;
     int count = 0;
     const clusters::Example* blocks = kind >= kParts ? clusters::parts::list(count) : clusters::list(count);
@@ -317,20 +379,27 @@ EXPORT(kit_add) int kit_add(int kind, int slot, int x, int y, int w, int h, int 
     int all[4] = {s, aux, more_n > 0 ? more_sig[0] : -1, more_n > 1 ? more_sig[1] : -1};
     more_n = 0;
     if (kind >= kGroups) {   // whole clusters
-        const clusters::Example& b = blocks[clamp(kind - (kind >= kParts ? kParts : kGroups), 0, count - 1)];
+        clusters::Example b = blocks[clamp(kind - (kind >= kParts ? kParts : kGroups), 0, count - 1)];
         float k = mm * pm / (b.options.viewing_mm * float(b.design.w) / b.design.mm_w);
-        natural_px[clamp(slot, 0, 63)] = {float(b.design.w) * k, float(b.design.h) * k};
+        b.only = next.only; next = {};
         Frame& f = d().add(b, data);
-        if (opts & 4096) f.at(r); else f.place(float(x), float(y), kit_zoom(r, natural_px[clamp(slot, 0, 63)]));
+        natural_px[place(slot)] = {f.size().x * k, f.size().y * k};
+        if (opts & 4096) f.at(r); else f.place(float(x), float(y), kit_zoom(r, natural_px[place(slot)]));
         if (text != 1) f.text(text);
-        kit_frame[clamp(slot, 0, 63)] = p.size() > before ? &f : nullptr;
+        kit_frame[place(slot)] = p.size() > before ? &f : nullptr;
         return p.size() > before;
     }
+    auto own = next;
+    next = {};
     auto spot = [&](auto& e) -> auto& {
+        if (own.scale > 0) {
+            natural_px[place(slot)] = {own.w * unit_px(), own.h * unit_px()};
+            return e.shape(own.w, own.h).place(float(x), float(y), own.scale);
+        }
         Vec n = e.size_units();
         float em = 24 * kMinute * mm * pm;
-        natural_px[clamp(slot, 0, 63)] = {n.x * em, n.y * em};
-        return opts & 256 ? e.place(float(x), float(y), kit_zoom(r, natural_px[clamp(slot, 0, 63)])) : e.at(r);
+        natural_px[place(slot)] = {n.x * em, n.y * em};
+        return opts & 256 ? e.place(float(x), float(y), kit_zoom(r, natural_px[place(slot)])) : e.at(r);
     };
     auto finish = [&](auto& e) { spot(e).text(text); if (label) e.named(label); };
     auto zones = [&](auto& e) {
@@ -400,7 +469,7 @@ EXPORT(kit_add) int kit_add(int kind, int slot, int x, int y, int w, int h, int 
     else if (kind == 21 || kind == 22) { MasterLight e{data.alerts, kind == 21 ? Level::Warning : Level::Caution}; finish(e); p.add(e); }
     else if (kind == 23) { HoverDisplay e{data.vx, data.vy}; e.acceleration(data.ax, data.ay).position(data.px, data.py); finish(e); p.add(e); }
     else if (kind == 24) { TacticalMap e{data.tracks, 6}; e.range(6000).heading_up(data.hdg); finish(e); p.add(e); }
-    else if (kind == 25) { TextField e{text_ptr[clamp(slot, 0, 63)]}; if (opts & 32) e.framed(); spot(e).text(text); p.add(e); }
+    else if (kind == 25) { TextField e{text_ptr[place(slot)]}; if (opts & 32) e.framed(); spot(e).text(text); p.add(e); }
     else if (kind == 26) with_signal(s, [&](auto& v) {
         EngineDial e{v};
         e.range(lo, hi);
@@ -446,10 +515,10 @@ EXPORT(kit_add) int kit_add(int kind, int slot, int x, int y, int w, int h, int 
     }
     else if (kind == 42) {
         SoftKeys e{opts & 2048 ? SoftKeys::Edge::Left : SoftKeys::Edge::Top};
-        char* t = key_buf[clamp(slot, 0, 63)];
+        char* t = key_buf[place(slot)];
         int from = 0;
-        for (int i = 0; i < 24; ++i) {
-            char c = i < 23 ? text_buf[clamp(slot, 0, 63)][i] : '\0';
+        for (int i = 0; i < 64; ++i) {
+            char c = i < 63 ? text_buf[place(slot)][i] : '\0';
             t[i] = c == ',' ? '\0' : c;
             if (t[i]) continue;
             if (i > from) e.key(t + from);
@@ -475,10 +544,10 @@ EXPORT(kit_add) int kit_add(int kind, int slot, int x, int y, int w, int h, int 
     }
     else if (kind <= 55) {   // single graphic elements: hi = colour, lo = switch (0 = always on), step = direction or decimals
         const Role roles[] = {Role::Primary, Role::Secondary, Role::Normal, Role::Advisory, Role::Command, Role::Caution, Role::Warning};
-        const Role role = roles[clamp(int(hi), 0, 6)];
+        const Role role = hi >= 10 ? Role(clamp(int(hi) - 10, 0, int(Role::Count) - 1)) : roles[clamp(int(hi), 0, 6)];   // from 10 on: any role
         const bool& on = lo > 0 ? *flag(clamp(int(lo) - 1, 0, kFlags - 1)) : data.yes;
-        char* two = key_buf[clamp(slot, 0, 63)];   // a comma starts a second line
-        for (int i = 0; i < 24; ++i) { char c = text_buf[clamp(slot, 0, 63)][i]; two[i] = c == ',' ? '\n' : c; }
+        char* two = key_buf[place(slot)];   // a comma starts a second line
+        for (int i = 0; i < 64; ++i) { char c = text_buf[place(slot)][i]; two[i] = c == ',' ? '\n' : c; }
         const char* t = label ? label : "";
         auto put = [&](auto e) { spot(e).text(text); p.add(e); };
         switch (kind) {
@@ -491,9 +560,15 @@ EXPORT(kit_add) int kit_add(int kind, int slot, int x, int y, int w, int h, int 
             case 52: put(ValveSymbol{step > 0, on, role}); break;
             case 53: put(TileSymbol{two, role, on}); break;
             case 54: with_signal(s, [&](auto& v) { put(ClockField{v, role}); }); break;
-            case 55: put(KeySymbol{two, data.sys_page, int(step), hi == 6 ? Role::Warning : Role::Background}); break;
+            case 55: put(KeySymbol{two, data.sys_page, int(step), hi >= 10 ? role : hi == 6 ? Role::Warning : Role::Background}); break;
         }
     }
-    if (p.size() > before) kit_inst[clamp(slot, 0, 63)] = &p[p.size() - 1];
+    else if (kind <= 58) {    // own graphics; colours, motion and so on are properties
+        Shape e = kind == 56 ? Shape::rect() : kind == 57 ? Shape::oval() : Shape::arc(lo, hi);
+        spot(e).text(text); p.add(e);
+    }
+    else if (kind == 59) { Drawing e; for (int i = 0; i < own.points; ++i) e.point(path[i * 2], path[i * 2 + 1]); spot(e).text(text); p.add(e); }
+    else if (kind == 60) { AlertField e{data.alerts, uint8_t(clamp(int(hi), 0, 255)), label}; spot(e).text(text); p.add(e); }
+    if (p.size() > before) kit_inst[place(slot)] = &p[p.size() - 1];
     return p.size() > before;
 }

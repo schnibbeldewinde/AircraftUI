@@ -1,23 +1,31 @@
 // Writes a C++ program from the code that the construction kit generates, for tools/build.py kitcode.
-// Every kind stands alone in the display, first as it is, then with many properties changed. The program draws
-// each one and compares its checksum with the one of the emulator. usage: node kitcode.js emulator.html > kitcode.cpp
+// Every kind stands alone in the display, first as it is, then with many properties changed; after that come whole
+// designs: blocks and examples taken apart, own drawings, own signals. The program draws each one and compares its
+// checksum with the one of the emulator. The exported projects are written to build/projects for tools/build.py projects.
+// usage: node kitcode.js emulator.html > kitcode.cpp
 const fs = require("fs"), html = fs.readFileSync(process.argv[2], "utf8");
 const code = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join("\n").replace(/boot\(\)\.catch[^\n]*/, "");
-global.document = { querySelector: () => ({}), querySelectorAll: () => [], createElement: () => ({ append() {}, setAttribute() {} }) }; global.location = { hash: "" };
+const node = () => ({ append() {}, setAttribute() {}, replaceChildren() {}, classList: { toggle() {}, add() {}, remove() {} }, querySelectorAll: () => [], querySelector: () => null, style: {} });
+global.document = { querySelector: node, querySelectorAll: () => [], createElement: node }; global.location = { hash: "" };
 eval(code + `
 (async () => {
   await start();
   slot(0);
-  W.panel_set(480, 320, 100, 67, 0, 0, 0, 3, 2e7, 1); W.options_set(1, 11); W.options_set(2, 400);
-  const out = [], sums = [];
-  const other = (q, k) => q.type === T.Signal ? sigIds[(k * 7 + 3) % sigIds.length] : q.type === T.Flag ? FLAG_CPP[k % 7] : q.type === T.Text ? "T" + k : q.type === T.Switch ? +!q.v : q.type === T.Color ? 1 + k % 7
-    : q.type === T.Choice ? k % CHOICES[q.name][0].length : q.name === "Decimals" ? k % 3 : q.type === T.Whole ? Math.round(q.v * .9) + 1 : q.v * 1.25 + (q.name === "Low" ? 0 : 1);
-  const one = e => {
-    state.kit = { items: [e] };
+  const PANEL = [480, 320, 100, 67, 0, 0, 0, 3, 2e7, 1], OPTIONS = [0, 11, 400, 1, 1, 30, 1, 4, 0, 3.75, 1.25];
+  const setup = (panel, options) => { W.panel_set(...panel); options.forEach((v, i) => W.options_set(i, v)); screens = [{ w: panel[0], h: panel[1], k: 1, d: node() }]; };
+  setup(PANEL, OPTIONS);
+  kitChanged = () => applyKit();
+  const out = [], sums = [], kinds = [], plain = setupCode();
+  const other = (q, k) => q.type === T.Signal ? sigIds[(k * 7 + 3) % own.sig] : q.type === T.Flag ? FLAG_CPP[k % 7] : q.type === T.Variable ? INTS[k % own.num] : q.type === T.Text ? "T" + k : q.type === T.Switch ? +!q.v : q.type === T.Color ? 1 + k % 7
+    : q.type === T.Choice ? k % CHOICES[q.name][0].length : q.name === "Decimals" ? k % 3 : q.name === "Items" ? Math.min(q.v + 1, 8) : q.type === T.Whole ? Math.round(q.v * .9) + 1 : q.v * 1.25 + (q.name === "Low" ? 0 : 1);
+  const pixels = () => new Uint8Array(W.memory.buffer, W.framebuffer(), W.panel_get(0) * W.panel_get(1) * 4).slice();
+  const shot = (own = "") => {
     applyKit(); W.demo(7); W.render(7000);
-    if (!W.page_size(0)) throw new Error("nothing drawn: " + KINDS[e.kind][0]);
-    out.push(kitCode().replace("void cluster(", "static void c" + out.length + "(")); sums.push(W.checksum());
+    const c = kitCode(), n = out.length;
+    out.push((own ? own + "\\n" : "") + (setupCode() === plain ? "" : "namespace s" + n + " { " + setupCode() + " }\\n") + c.replace("void cluster(", "static void c" + n + "(")); sums.push(W.checksum()); kinds.push([c.includes("struct Design"), c.includes("design_alerts"), setupCode() !== plain]);
+    return pixels();
   };
+  const one = e => { state.kit = { items: [e] }; shot(); if (!W.page_size(0)) throw new Error("nothing drawn: " + KINDS[e.kind][0]); };
   for (let kind = 0; kind < GROUPS_AT; kind++) for (let side = KINDS[kind][6] ? 1 : 0; side <= (KINDS[kind][6] || 0); side++) {
     const e = { ...newItem(kind), x: 10, y: 10 }; if (KINDS[kind][6]) e.side = side;
     e.w = 300; e.h = 200;
@@ -26,21 +34,72 @@ eval(code + `
     e.w = Math.round(n[0] * z); e.h = Math.round(n[1] * z);
     one({ ...e });
     if (kind === 18 || kind === 35) continue;   // curves depend on what was drawn before
-    const list = readProps(0);
-    for (const part of [0, 1, 2]) one({ ...e, roll: part + 1, ...(kind >= SINGLES ? { opts: 4096, w: 300, h: 220, text: .8 } : {}), props: list.filter((q, k) => k % 3 === part).map((q, k) => [q.name, q.n, other(q, k)]) });
+    const list = readProps(0).filter(q => q.g !== "Point");
+    for (const part of [0, 1, 2]) {
+      const big = { ...e, roll: part + 1, ...(kind >= SINGLES ? { opts: 4096, w: 300, h: 220, text: .8 } : {}) };
+      delete big.props;
+      list.filter((q, k) => k % 3 === part).forEach((q, k) => putProp(big, q.name, q.n, other(q, k)));
+      one(big);
+    }
   }
-  const calls = sums.map((s, i) => "    ok += same(" + i + ", c" + i + ", " + s + ");").join("\\n");
-  process.stdout.write(['#include <cstdio>', '#include "../emulator/wasm/virtual_panel.hpp"', '#include <rmui/clusters_link.hpp>', 'using namespace rmui;', 'using clusters::Data;', setupCode(), out.join("\\n"),
-    'static bool same(int i, void (*f)(Frame&, Data&), unsigned want) {',
-    '    static VirtualPanel panel; static Data data; static Display<1024 * 3 * 16, 65536> d(panel);',
-    '    if (!i) clusters::define_alerts(data.alerts);',
-    '    panel.configure(panel_desc()); d.clear_pages(); d.options(options()); f(d.whole(), data); d.begin(); demo_flight(data, 7); d.render(7000);',
+  // Taken apart: the instruments of a block draw what the block drew; the single elements come close to it.
+  const differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) n++; return n; };
+  const lit = a => { let n = 0; for (let i = 0; i < a.length; i += 4) if (a[i] + a[i + 1] + a[i + 2] > 90) n++; return n; };
+  const taken = [];
+  const save = (id, p, a, b) => { if (!process.env.SHOW) return; const w = p[0], h = p[1], o = Buffer.alloc(w * 2 * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w * 2; x++) for (let c = 0; c < 3; c++) o[(y * w * 2 + x) * 3 + c] = (x < w ? a : b)[(y * w + x % w) * 4 + c]; fs.writeFileSync("build/apart_" + id + ".ppm", Buffer.concat([Buffer.from("P6 " + w * 2 + " " + h + " 255\\n"), o])); };
+  for (let i = 0; i < W.example_count(); i++) {
+    const id = str(W.example_id(i)); if (id === "collage" || id === "charts" || id === "charts2" || id === "negative") continue;
+    W.example_load(i, 0); const panel = panelNow(), options = Array.from({ length: 11 }, (_, k) => W.options_get(k));
+    setup(panel, options);
+    state.kit = { items: [{ ...newItem(KINDS.findIndex(k => k[5] === id && k[1] === "B")), block: id, x: 0, y: 0, w: panel[0], h: panel[1], text: 1, opts: 0 }] };
+    applyKit(); W.demo(7); W.render(7000);
+    const before = pixels(), parts = W.kit_parts(0);
+    if (parts > 1) { explode([0]); const a = shot(); taken.push([id, "instruments", differ(before, a), lit(before), state.kit.items.length]); }
+    const can = state.kit.items.map((_, k) => k).filter(splittable);
+    if (can.length) { explode(can); const a = shot(); save(id, panel, before, a); taken.push([id, "elements", differ(before, a), lit(before), state.kit.items.length]); }
+  }
+  let rough = 0;
+  for (const [id, what, d, n, count] of taken) { const limit = what === "instruments" ? .02 : .12; if (d > n * limit) { rough++; console.error("taken apart, " + id + " as " + what + " (" + count + "): " + d + " of " + n + " pixels differ"); } }
+  console.error("taken apart: " + (taken.length - rough) + " of " + taken.length + " displays look like the original");
+  // A design with own values, own alerts and drawings.
+  setup(PANEL, OPTIONS);
+  state.mode = "kit";
+  state.kit = { panel: PANEL, options: OPTIONS, signals: [{ u: "u1", id: "pressure", lo: 0, hi: 12 }, { u: "u2", id: "depth", lo: 0, hi: 300 }], flags: [{ u: "f2", id: "hatch" }], ints: [{ u: "n1", id: "dial" }], alerts: [{ id: 0, level: 0, text: "FLOOD" }, { id: 100, level: 1, text: "BATTERY LOW" }, { id: 101, level: 2, text: "PUMP ON" }], items: [
+    { ...newItem(0), x: 5, y: 5, w: 150, h: 150, s: "u1", lo: 0, hi: 12, caution: 8, warning: 10, label: "BAR" }, { ...newItem(47), x: 170, y: 10, w: 140, h: 24, opts: 32, s: "u2", label: "DEPTH", caution: 3, name: "Tiefe" },
+    { ...newItem(56), x: 170, y: 45, w: 60, h: 100, props: [["Corner", 0, 200], ["Signal", 0, "u2"], ["Motion", 0, 1], ["High", 0, 300], ["Filled", 0, 1], ["FillColor", 0, 7], ["ZoneFrom", 0, 200], ["ZoneTo", 0, 300], ["ZoneColor", 0, 6]] },
+    { ...newItem(59), x: 250, y: 45, w: 100, h: 100, props: [["Closed", 0, 1], ["Smooth", 0, 1], ["Filled", 0, 1], ["Size", 0, 3], ["Signal", 0, "u1"], ["Motion", 0, 3], ["High", 0, 12], ["AngleTo", 0, 90]] },
+    { ...newItem(20), x: 5, y: 170, w: 300, h: 40, opts: 0, hi: 3 }, { ...newItem(60), x: 320, y: 170, w: 120, h: 30, opts: 0, hi: 100 }, { ...newItem(53), x: 320, y: 210, w: 120, h: 40, opts: 0, label: "HATCH", props: [["Flag", 0, "f2"]] },
+    { ...newItem(55), x: 5, y: 230, w: 70, h: 50, opts: 0, label: "DIVE", step: 1, props: [["Target", 0, "n1"]] }, { ...newItem(48), x: 90, y: 230, w: 100, h: 10, props: [["Flag", 0, "f2"]], hide: true }] };
+  if (!validKit(state.kit)) throw new Error("the test design is not valid");
+  applyOwn(); W.signal_set(sigIds.indexOf("u1"), 7.5); W.signal_set(sigIds.indexOf("u2"), 137); W.flag_set(FLAG_CPP.indexOf("f2"), 1); W.int_set(INTS.indexOf("n1"), 1); W.alert_set(1, 1);
+  shot();
+  const calls = sums.map((s, i) => "    ok += same" + (kinds[i][0] ? "<Design>" : "<Data>") + "(" + i + ", c" + i + ", " + s + ", " + (kinds[i][2] ? "s" + i + "::panel_desc(), s" + i + "::options()" : "panel_desc(), options()") + ", " + (kinds[i][1] ? "design_alerts" : "clusters::define_alerts") + ");").join("\\n");
+  process.stdout.write(['#include <cstdio>', '#include "../emulator/wasm/virtual_panel.hpp"', '#include <rmui/clusters_link.hpp>', 'using namespace rmui;', 'using clusters::Data;', plain, out.join("\\n"),
+    'static void own_values(Data&) {}', 'static void own_values(Design& v) { v.pressure.set(7.5f); v.depth.set(137); v.hatch = true; v.dial = 1; v.alerts.raise(100); }',
+    'template <class D> static bool same(int i, void (*f)(Frame&, D&), unsigned want, const PanelDesc& desc, const Options& opt, void (*alerts)(Alerts&)) {',
+    '    static VirtualPanel panel; static D data; static Display<1024 * 3 * 16, 262144> d(panel); static bool first = true;',
+    '    if (first) alerts(data.alerts);', '    first = false;',
+    '    panel.configure(desc); panel.tint(is_color(desc.format) ? 0xFFFFFF : opt.theme->rgb[int(Role::Primary)]); d.clear_pages(); d.options(opt); f(d.whole(), data); d.begin(); demo_flight(data, 7); own_values(data); d.render(7000);',
     '    unsigned h = 2166136261u; for (int k = 0; k < panel.desc().w * panel.desc().h * 4; ++k) h = (h ^ panel.rgba()[k]) * 16777619u;',
     '    if ((h & 0xFFFFFF) != want) printf("generated code draws another picture: c%d\\\\n", i);',
     '    return (h & 0xFFFFFF) == want;', '}',
     'int main() {', '    int ok = 0;', calls,
     '    static Data sent; static Link<clusters::kLinkSize> link; clusters::connect(link, sent);',
-    '    for (const char* c = ' + JSON.stringify(linkText()) + '; *c; ++c) link.feed(*c);',
+    '    for (const char* c = ' + JSON.stringify((state.mode = "examples", linkText())) + '; *c; ++c) link.feed(*c);',
     '    bool line = link.lines() > 3 && !link.errors() && !link.unknown() && absf(sent.egt.read(0).value - ' + W.signal_value(sigIds.indexOf("egt"), 7000) + 'f) < 1;',
     '    printf("serial values of the emulator: %s\\\\n", line ? "understood" : "NOT understood"); if (!line) return 1;', '    printf("generated code: %d of ' + sums.length + ' pictures are the same as in the emulator\\\\n", ok);', '    return ok != ' + sums.length + ';', '}', ''].join("\\n"));
+  // One project per board and bus, with the library as the page packs it.
+  const path = require("path"), root = "build/projects", lib = JSON.parse(require("zlib").inflateSync(Buffer.from(LIB_B64, "base64")));
+  fs.rmSync(root, { recursive: true, force: true });
+  state.mode = "kit";
+  const mixed = state.kit.items, sets = [mixed, [...mixed, { ...newItem(KINDS.findIndex(k => k[5] === "baro_keys")), x: 5, y: 285, w: 100, h: 30 }], mixed.slice(1, 3)];
+  for (let k = 0; k <= PANELS.length; k++) for (const [b, [, buses]] of Object.entries(BOARDS)) {
+    const v = k < PANELS.length ? PANELS[k].slice(1) : [400, 300, 80, 60, 0, 0, 0, 0, 4e7, 0];
+    if (!buses.includes(v[7])) continue;
+    setup(v, OPTIONS); state.kit.panel = v; state.kit.items = sets[k % 3]; applyKit(); W.render(7000);
+    const { files, lib: to } = projectFiles(b);
+    if (k === 0) for (const [f, t] of Object.entries(lib)) if (to(f)) files[to(f)] = t;
+    for (const [f, t] of Object.entries(files)) { const full = path.join(root, b + "_" + k, f); fs.mkdirSync(path.dirname(full), { recursive: true }); fs.writeFileSync(full, t); }
+    if (k === 0) fs.writeFileSync(path.join(root, b + ".zip"), Buffer.from(await zip(files).arrayBuffer()));
+  }
 })().catch(e => { console.error(e); process.exit(1); });`);

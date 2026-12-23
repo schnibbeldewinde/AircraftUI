@@ -1,5 +1,5 @@
 # Plain CMake, Pico SDK (add_subdirectory) and ESP-IDF (as a component).
-set(RMUI_SOURCES src/airliner.cpp src/canvas.cpp src/core.cpp src/display.cpp src/edit.cpp src/flight.cpp src/link.cpp src/norms.cpp src/pictures.cpp src/scales.cpp src/status.cpp)
+set(RMUI_SOURCES src/airliner.cpp src/canvas.cpp src/core.cpp src/display.cpp src/draw.cpp src/edit.cpp src/flight.cpp src/link.cpp src/norms.cpp src/pictures.cpp src/scales.cpp src/status.cpp)
 
 if(ESP_PLATFORM)
     idf_component_register(SRCS ${RMUI_SOURCES} INCLUDE_DIRS include REQUIRES esp_lcd esp_timer driver)

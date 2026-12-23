@@ -1,6 +1,7 @@
 // The adjustable properties of every instrument, in the order in which set() counts them.
 #include "rmui/display.hpp"
 #include "rmui/airliner.hpp"
+#include "rmui/draw.hpp"
 
 namespace rmui {
 
@@ -15,7 +16,7 @@ bool Instrument::change(Change c) {
 // ---- finished blocks -----------------------------------------------------------------
 
 template <class F> void Frame::each(F f) const { for (Instrument* e = d_->pages_[root_].first_; e; e = e->next_) if (holds(*e)) f(*e); }
-void Frame::edit(Editor& e) { each([&](Instrument& i) { i.edit(e); }); }
+void Frame::edit(Editor& e) { each([&](Instrument& i) { e.instrument(i); i.edit(e); }); }
 bool Frame::change(Change c) {
     edit(c);
     changed(c.done);
@@ -126,8 +127,18 @@ void Readout::edit(Editor& e) {
     e.group(Group::Number);
     e(Prop::Signal, in_); e(Prop::Label, label); edit_decimals(e, dec_); e(Prop::Thousands, thousands_); e(Prop::Framed, framed_);
 }
+// Number of rows, keys or parts: more ones are filled with `fresh`. A negative or too large number is limited.
+template <class F> static void edit_items(Editor& e, int& n, int most, F fresh) {
+    int old = n;
+    e(Prop::Items, n);
+    n = clamp(n, 0, most);
+    for (int i = old; i < n; ++i) fresh(i);
+}
+static const bool kNever = false;
 void Table::edit(Editor& e) {
-    for (int i = 0; i < n_; ++i) { e.group(Group::Row); e(Prop::Signal, row_[i].in); e(Prop::Text, row_[i].name); edit_decimals(e, row_[i].dec); }
+    e.group(Group::List);
+    edit_items(e, n_, kRows, [&](int i) { row_[i] = {"NAME", "", {}, {}, 0}; });
+    for (int i = 0; i < n_; ++i) { e.group(Group::Row); e(Prop::Signal, row_[i].in); e(Prop::Text, row_[i].name); e(Prop::Text, row_[i].unit); edit_decimals(e, row_[i].dec); if (!row_[i].name) row_[i].name = ""; if (!row_[i].unit) row_[i].unit = ""; }   // name, unit
 }
 
 // ---- attitude and navigation ------------------------------------------------------------
@@ -226,8 +237,13 @@ void SketchCore::edit(Editor& e) {
         if (q.k == Kind::Arrow) { int d = q.w; e(Prop::Direction, d); q.w = int16_t(d & 3); }
         if (q.k == Kind::Valve) { bool up = q.w != 0; e(Prop::Upright, up); q.w = up; }
         e(Prop::Color, q.role);
-        if (q.k == Kind::Valve ? true : !q.cond) e(Prop::Flag, q.on);
+        e(Prop::Flag, q.on);
         if (text || value) { e(Prop::Align, q.al); e(Prop::Size, q.size); q.size = clamp(q.size, 0.1f, 10.0f); }
+        if (!value && q.k != Kind::Clock && q.k != Kind::Valve) {   // visible while a signal lies below a limit
+            const SignalBase* s = q.in.s;
+            e(Prop::ShownBy, q.in); e(Prop::ShownBelow, q.limit);
+            if (s != q.in.s) q.cond = true;
+        }
         e(Prop::X, q.x); e(Prop::Y, q.y);
         if (area) { e(Prop::W, q.w); e(Prop::H, q.h); }
         if (line) { e(Prop::X2, q.w); e(Prop::Y2, q.h); }
@@ -238,6 +254,7 @@ void ActionList::edit(Editor& e) {
     e(Prop::Label, title_); e(Prop::Label, prefix_); e(Prop::Color, trole_); e(Prop::Color, what_);   // title, word on the left; colour of the title, of open steps
     if (title_ && !*title_) title_ = nullptr;
     if (prefix_ && !*prefix_) prefix_ = nullptr;
+    edit_items(e, n_, kRows, [&](int i) { row_[i] = {"STEP", "ACTION", nullptr, &kNever, false}; });
     for (int i = 0; i < n_; ++i) {
         Row& r = row_[i];
         e.group(Group::Row);
@@ -249,13 +266,167 @@ void ActionList::edit(Editor& e) {
 }
 void KeyPanel::edit(Editor& e) {
     e.group(Group::Keys);
-    e(Prop::Lamps, lamps_);
+    edit_items(e, n_, kKeys, [&](int i) {       // like the last key, in the next free place
+        K k = i ? k_[i - 1] : K{"", 0, 0, 200, 400, 0, Role::Background};
+        k.t = "KEY"; k.v = int16_t(k.v + 1); k.role = Role::Background;
+        if (i) k.x = int16_t(k.x + k.w + 10);
+        if (k.x + k.w > 1001) { k.x = 0; k.y = int16_t(k.y + k.h + 20); }
+        if (k.y + k.h > 1001) k.y = int16_t(max(0, 1000 - k.h));
+        k_[i] = k;
+    });
+    const int* t = target_;
+    e(Prop::Lamps, lamps_); e(Prop::Target, t);
+    target_ = const_cast<int*>(t);
     for (int i = 0; i < n_; ++i) {
         K& k = k_[i];
         e.group(Group::Key);
         e(Prop::Text, k.t); e(Prop::Value, k.v); e(Prop::Color, k.role); e(Prop::X, k.x); e(Prop::Y, k.y); e(Prop::W, k.w); e(Prop::H, k.h);
         if (!k.t) k.t = "";
     }
+}
+
+void ValueField::edit(Editor& e) {
+    e.group(Group::Number);
+    e(Prop::Signal, in_); e(Prop::Text, name_); e(Prop::Text, unit_); edit_decimals(e, dec_);     // name, unit
+    e(Prop::Places, places_); places_ = int8_t(clamp(int(places_), 1, 9));
+    e(Prop::Framed, framed_); e(Prop::Plus, plus_); e(Prop::Thousands, thousands_);
+    float below = below_;
+    e(Prop::Below, below_);
+    if (below != below_) low_ = true;
+    e(Prop::Color, namer_); e(Prop::Color, value_); e(Prop::Color, unitr_); e(Prop::Color, frame_role_);      // name, number, unit, frame
+    e(Prop::Flag, on_); e(Prop::Align, al_);
+}
+
+// ---- alerts, lights, texts ------------------------------------------------------------------
+
+void MasterLight::edit(Editor& e) {
+    e.group(Group::Lamp);
+    e(Prop::Text, text_); e(Prop::Level, level_); e(Prop::Color, role_); e(Prop::Look, look_);
+    if (text_ && !*text_) text_ = nullptr;
+}
+void AlertList::edit(Editor& e) { e.group(Group::Alerts); e(Prop::Items, most_); }
+void AlertPanel::edit(Editor& e) {
+    e.group(Group::Alerts);
+    int n = count(), was = n;
+    e(Prop::Items, n); n = clamp(n, 1, Alerts::kMax);
+    e(Prop::Columns, cols_); cols_ = clamp(cols_, 1, 24);
+    e(Prop::Look, look_); e(Prop::Unlit, unlit_);
+    Own q[Alerts::kMax];
+    bool other = was && n != was;
+    for (int i = 0; i < n; ++i) {
+        const Alert* a = i < was ? find(i) : nullptr;
+        q[i] = shown_ && i < shown_ ? pick_[i] : Own{nullptr, a ? a->id : a_->count() ? (*a_)[i % a_->count()].id : uint8_t(0), Role::Background};
+        Own old = q[i];
+        const char *t = i < was ? words(i) : "", *shown = t;
+        int id = q[i].id;
+        e.group(Group::Alert);
+        e(Prop::Text, t); e(Prop::Alert, id); e(Prop::Color, q[i].role);
+        q[i].id = uint8_t(clamp(id, 0, 255));
+        if (t != shown) q[i].text = t && *t ? t : nullptr;         // empty: the text of the alert again
+        other = other || q[i].text != old.text || q[i].id != old.id || q[i].role != old.role;
+    }
+    if (!other) return;
+    for (int i = 0; i < n; ++i) pick_[i] = q[i];
+    shown_ = n;
+}
+void IndicatorLight::edit(Editor& e) { e.group(Group::Lamp); e(Prop::Label, label); e(Prop::Flag, src_); e(Prop::Color, role_); }
+void TextField::edit(Editor& e) {
+    e.group(Group::Caption);
+    const char *t = now(), *old = t;
+    e(Prop::Text, t);
+    if (t != old) fixed_ = t ? t : "";
+    e(Prop::Framed, framed_); e(Prop::Color, role_); e(Prop::Align, al_); e(Prop::Segments, seg_);
+}
+void SoftKeys::edit(Editor& e) {
+    e.group(Group::Keys);
+    edit_items(e, n_, kKeys, [&](int i) { t_[i] = "KEY"; });
+    e(Prop::Edge, edge_); e(Prop::Target, act_);
+    for (int i = 0; i < n_; ++i) { e.group(Group::Key); e(Prop::Text, t_[i]); if (!t_[i]) t_[i] = ""; }
+}
+void Checklist::edit(Editor& e) {
+    e.group(Group::List);
+    edit_items(e, n_, kRows, [&](int i) { t_[i] = "ITEM"; d_[i] = &kNever; });
+    e(Prop::Label, label);
+    for (int i = 0; i < n_; ++i) { e.group(Group::Row); e(Prop::Text, t_[i]); e(Prop::Flag, d_[i]); if (!t_[i]) t_[i] = ""; }
+}
+
+// ---- charts, maps, schematics ---------------------------------------------------------------
+
+void BarChart::edit(Editor& e) {
+    e.group(Group::Chart);
+    edit_items(e, n_, kBars, [&](int i) { name_[i] = "BAR"; in_[i] = {}; });
+    e(Prop::Label, label); edit_scale(e, sc_); e(Prop::Stacked, stacked_); e(Prop::Histogram, joined_); e(Prop::Normal, normal_);
+    for (int i = 0; i < n_; ++i) { e.group(Group::Row); e(Prop::Signal, in_[i]); e(Prop::Text, name_[i]); if (!name_[i]) name_[i] = ""; }
+    e.zones(sc_.zone, sc_.zones, 6, sc_.lo, sc_.hi);
+}
+void TrendGraph::edit(Editor& e) {
+    e.group(Group::Chart);
+    e(Prop::Signal, in_); e(Prop::Label, label); edit_scale(e, sc_); e(Prop::Seconds, span_); span_ = clamp(span_, 1.0f, 86400.0f);
+    e(Prop::Filled, filled_);
+    float old = limit_;
+    e(Prop::LimitAt, limit_);
+    if (old != limit_) has_limit_ = true;
+}
+void ScatterPlot::edit(Editor& e) {      // the horizontal axis comes first
+    e.group(Group::Chart);
+    e(Prop::Signal, x_); edit_scale(e, sx_); e(Prop::Signal, y_); edit_scale(e, sy_); e(Prop::Label, label); e(Prop::Seconds, period_);
+    period_ = clamp(period_, 0.05f, 3600.0f);
+}
+void PieChart::edit(Editor& e) {
+    e.group(Group::Chart);
+    edit_items(e, n_, kParts, [&](int i) { name_[i] = "PART"; in_[i] = {}; });
+    e(Prop::Label, label);
+    for (int i = 0; i < n_; ++i) { e.group(Group::Row); e(Prop::Signal, in_[i]); e(Prop::Text, name_[i]); if (!name_[i]) name_[i] = ""; }
+}
+void PolarProfile::edit(Editor& e) {
+    e.group(Group::Chart);
+    edit_items(e, n_, kAxes, [&](int i) { name_[i] = "AXIS"; norm_[i] = 100; in_[i] = {}; });
+    for (int i = 0; i < n_; ++i) {
+        e.group(Group::Row);
+        e(Prop::Signal, in_[i]); e(Prop::Text, name_[i]); e(Prop::Normal, norm_[i]);
+        if (!name_[i]) name_[i] = "";
+        if (!(absf(norm_[i]) > 1e-6f)) norm_[i] = 1;
+    }
+}
+void HoverDisplay::edit(Editor& e) {     // speed ahead and right, then the full scales in knots and metres
+    e.group(Group::Map);
+    e(Prop::Signal, vx_); e(Prop::Signal, vy_); e(Prop::Range, kt_); e(Prop::Range, m_);
+    kt_ = max(kt_, 0.1f); m_ = max(m_, 0.1f);
+}
+void TacticalMap::edit(Editor& e) { e.group(Group::Map); e(Prop::Signal, h_); e(Prop::Range, range_); e(Prop::Grid, grid_); range_ = max(range_, 1.0f); }
+void SensorScope::edit(Editor& e) { e.group(Group::Map); e(Prop::Sweep, sw_); e(Prop::Range, range_); e(Prop::Degrees, az_); range_ = max(range_, 1.0f); az_ = clamp(az_, 5.0f, 90.0f); }
+void Mimic::edit(Editor& e) {
+    for (int i = 0; i < n_; ++i) {
+        Part& p = p_[i];
+        e.group(p.k == Kind::Valve ? Group::Valve : p.k == Kind::Pipe ? Group::Line : Group::Part);
+        if (p.k == Kind::Tank) { e(Prop::Signal, p.in); e(Prop::High, p.full); p.full = max(p.full, 1e-3f); } else e(Prop::Flag, p.on);
+        if (p.k != Kind::Pipe) e(Prop::Text, p.name);
+        e(Prop::X, p.x); e(Prop::Y, p.y);
+        if (p.k == Kind::Tank) { e(Prop::W, p.w); e(Prop::H, p.h); }
+        if (p.k == Kind::Pipe) { e(Prop::X2, p.w); e(Prop::Y2, p.h); }
+        if (p.k == Kind::Valve) { bool up = p.w != 0; e(Prop::Upright, up); p.w = up; }
+    }
+}
+
+// ---- own graphics ---------------------------------------------------------------------------
+
+void DrawCore::edit(Editor& e) {
+    e.group(Group::Shape);
+    e(Prop::Filled, filled_); e(Prop::FillColor, fill_); e(Prop::Lined, lined_); e(Prop::Color, line_); e(Prop::Size, weight_); weight_ = clamp(weight_, 0.1f, 200.0f);
+    if (form_ == Form::Rect || form_ == Form::Path) e(Prop::Dashed, dashed_);
+    if (form_ == Form::Rect) { e(Prop::Corner, corner_); corner_ = int16_t(clamp(int(corner_), 0, 1000)); }
+    if (form_ == Form::Path) { e(Prop::Closed, closed_); e(Prop::Smooth, smooth_); e(Prop::Head, arrow_); }
+    e(Prop::Angle, turn_); e(Prop::Flag, on_);
+    e.group(Group::Scale);
+    e(Prop::Signal, in_); e(Prop::Motion, motion_);
+    float lo = lo_, hi = hi_;
+    e(Prop::Low, lo_); e(Prop::High, hi_);
+    if (lo != lo_ || hi != hi_) stretch(zone_, zones_, lo, hi, lo_, hi_);
+    e(Prop::AngleFrom, a0_); e(Prop::AngleTo, a1_); e(Prop::CenterX, cx_); e(Prop::CenterY, cy_);
+    if (form_ != Form::Path) { e(Prop::W, w_); e(Prop::H, h_); }
+    e.zones(zone_, zones_, 3, lo_, hi_);
+    int16_t* p = points();
+    for (int i = 0; p && i < n_; ++i) { e.group(Group::Point); e(Prop::X, p[i * 2]); e(Prop::Y, p[i * 2 + 1]); }
 }
 
 }  // namespace rmui

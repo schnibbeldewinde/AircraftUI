@@ -42,6 +42,7 @@ public:
 private:
     struct Limit { Input in; float at = 0; Role role = Role::Background; Mark m = Mark::Tick; };
     int box() const { return hidden_ ? 0 : bw_; }
+    Rect value_box(const Style& s, float& th, bool& grown) const;    // at least as large as given, larger when the number needs it
     void numeral(float v) { if (nums_ < kNumerals) num_[nums_++] = v; }
     float angle(float v) const { return d0_ + (clamp(v, min(lo_, hi_), max(lo_, hi_)) - lo_) / (hi_ - lo_) * (d1_ - d0_); }
     Role state_role(Role normal) const;
@@ -162,17 +163,35 @@ using Symbol = SketchOf<4>;    // a single graphic element
 struct Caption : Symbol {
     explicit Caption(const char* t, Role r = Role::Primary) { text(500, 500, t, r).shape(Canvas::text_width(t, 1) + 0.6f, 1.6f); }
 };
-// Name, value and unit in one row. `places`: digits to leave room for.
-struct ValueField : Symbol {
-    template <class U> ValueField(const char* name, Signal<U>& v, int places = 4, int decimals = 0, Role r = Role::Normal, bool framed = false) {
-        float a = name && *name ? Canvas::text_width(name, 1) + 0.8f : 0, b = float(places + decimals) * 0.8f + (decimals ? 0.4f : 0), u = *U::name ? Canvas::text_width(U::name, 1) + 0.4f : 0, w = 0.4f + a + b + u + 0.4f;
-        auto x = [&](float at) { return int(at / w * 1000); };
-        if (framed) box(0, 0, 1000, 1000);
-        if (a > 0) text(x(0.4f), 500, name, Role::Primary, HAlign::Left);
-        value(x(0.4f + a + b), 500, v, decimals, r);
-        if (u > 0) text(x(0.8f + a + b), 500, U::name, Role::Advisory, HAlign::Left);
-        shape(w, 2.2f);
-    }
+// Name, value and unit in one row. `places`: digits to leave room for. The frame follows the contents.
+class ValueField : public Base<ValueField> {
+public:
+    template <class U> ValueField(const char* name, Signal<U>& v, int places = 4, int decimals = 0, Role r = Role::Normal, bool framed = false)
+        : name_(name), unit_(U::name), places_(int8_t(clamp(places, 1, 9))), dec_(int8_t(clamp(decimals, 0, 3))), value_(r), framed_(framed) { in_.s = &v; }
+    ValueField& unit(const char* t) { unit_ = t; return *this; }
+    ValueField& plus() { plus_ = true; return *this; }                          // "+15"
+    ValueField& thousands() { thousands_ = true; return *this; }
+    ValueField& align(HAlign a) { al_ = a; return *this; }                      // of the whole row in its field
+    ValueField& caution_below(float v) { below_ = v; low_ = true; return *this; }   // amber number below this value
+    ValueField& when(const bool& shown) { on_ = &shown; return *this; }
+    Vec natural() const override { return {parts(1).all, 2.2f}; }
+    void layout(const Style&, Report&) override;
+    void latch(uint32_t, const Style&) override;
+    void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
+    bool overlay() const override { return true; }
+private:
+    struct Parts { float name, number, unit, all; };
+    Parts parts(float th) const;
+    Input in_;
+    Digits digits_;
+    const char *name_, *unit_;
+    const bool* on_ = nullptr;
+    float below_ = 0;
+    int8_t places_, dec_;
+    Role namer_ = Role::Primary, value_, unitr_ = Role::Advisory, frame_role_ = Role::Primary;
+    HAlign al_ = HAlign::Center;
+    bool framed_, plus_ = false, thousands_ = false, low_ = false, state_ = true;
 };
 struct ClockField : Symbol {   // hh:mm:ss from seconds
     template <class U> explicit ClockField(Signal<U>& seconds, Role r = Role::Normal) { clock(960, 500, seconds, r).shape(7, 1.8f); }

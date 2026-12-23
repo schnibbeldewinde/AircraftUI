@@ -15,6 +15,8 @@ int spi_write_blocking(spi_inst_t*, const uint8_t*, size_t); spi_hw_t* spi_get_h
 void gpio_set_function(uint, gpio_function_t); void gpio_init(uint); void gpio_put(uint, bool); bool gpio_get(uint); void gpio_set_dir(uint, bool); void gpio_pull_up(uint);
 int dma_claim_unused_channel(bool); dma_channel_config dma_channel_get_default_config(uint); void channel_config_set_transfer_data_size(dma_channel_config*, dma_channel_transfer_size); void channel_config_set_dreq(dma_channel_config*, uint);
 void dma_channel_configure(uint, const dma_channel_config*, volatile void*, const volatile void*, uint32_t, bool); void dma_channel_wait_for_finish_blocking(uint);
-uint i2c_init(i2c_inst_t*, uint); int i2c_write_blocking(i2c_inst_t*, uint8_t, const uint8_t*, size_t, bool);
+uint i2c_init(i2c_inst_t*, uint); int i2c_write_timeout_us(i2c_inst_t*, uint8_t, const uint8_t*, size_t, bool, uint);
+enum clock_handle_t { clk_sys, clk_peri }; constexpr uint32_t CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLK_SYS = 0;
+uint32_t clock_get_hz(clock_handle_t); bool clock_configure(clock_handle_t, uint32_t, uint32_t, uint32_t, uint32_t); bool set_sys_clock_khz(uint32_t, bool);
 void sleep_ms(uint32_t); uint32_t time_us_32(); void tight_loop_contents();
-int stdio_init_all(); int getchar_timeout_us(uint32_t); void multicore_launch_core1(void (*)()); constexpr int PICO_ERROR_TIMEOUT = -1;
+int stdio_init_all(); int getchar_timeout_us(uint32_t); void multicore_launch_core1_with_stack(void (*)(), uint32_t*, size_t); bool stdio_usb_connected(); constexpr int PICO_ERROR_TIMEOUT = -1;

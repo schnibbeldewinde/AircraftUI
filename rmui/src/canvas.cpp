@@ -1,3 +1,7 @@
+// Drawing with smoothed edges into one strip. Every function calculates, for each pixel, how much of it is covered (0 ... 1),
+// and blend() mixes the colour accordingly. Whole runs of covered pixels take the fast way through span().
+//
+// Single precision only: the FPU of the Cortex-M33 has no double. A literal without "f" would be calculated in software.
 #include "rmui/canvas.hpp"
 
 #include <cstring>
@@ -93,6 +97,7 @@ void Canvas::span(int y, int x0, int x1, Role role) {
     memset(p + x0, v, size_t(x1 - x0));
 }
 
+// cov = covered part of the pixel. The RGB565 way spreads the three colours over 32 bits, so that one multiplication mixes all of them.
 void Canvas::blend(int x, int y, float cov, Role role) {
     if (cov <= 0) return;
     if (cov >= 1) { span(y, x, x + 1, role); return; }
@@ -251,6 +256,79 @@ void Canvas::ring(Vec c, float r0, float r1, float d0, float d1, Role role) {
             blend(x, y, cov, role);
         }
     }
+}
+
+// One pixel row of a free shape, sampled on four lines with exact horizontal coverage.
+void Canvas::area_row(int y, const float (*x)[kCross], const int* n, Role role) {
+    float lo = 1e6f, hi = -1e6f;
+    bool even = true;
+    for (int k = 0; k < 4; ++k) {
+        if (n[k]) { lo = min(lo, x[k][0]); hi = max(hi, x[k][n[k] - 1]); }
+        even = even && n[k] == n[0];
+    }
+    if (!(hi > lo)) return;
+    int x0 = ifloor(max(lo, -4000.0f)), x1 = iceil(min(hi, 8000.0f));
+    if (!row_span(y, x0, x1)) return;
+    auto edge = [&](int a, int b) {
+        for (int i = max(a, x0); i < min(b, x1); ++i) {
+            float cov = 0;
+            for (int k = 0; k < 4; ++k)
+                for (int j = 0; j < n[k]; j += 2) cov += max(0.0f, min(x[k][j + 1], float(i + 1)) - max(x[k][j], float(i)));
+            blend(i, y, cov / 4, role);
+        }
+    };
+    if (!even) { edge(x0, x1); return; }
+    int at = x0;   // everything left of it is done
+    for (int j = 0; j < n[0]; ++j) {
+        float a = x[0][j], b = a;
+        for (int k = 1; k < 4; ++k) { a = min(a, x[k][j]); b = max(b, x[k][j]); }
+        int e0 = clamp(ifloor(max(a, -4000.0f)), at, max(at, x1)), e1 = clamp(iceil(min(b, 8000.0f)), e0, max(e0, x1));
+        if (j & 1) span(y, at, e0, role);
+        edge(e0, e1);
+        at = e1;
+    }
+}
+void Canvas::round_rect(Rect r, float radius, float width, Role role) {
+    if (r.w <= 0 || r.h <= 0) return;
+    radius = clamp(radius, 0.0f, float(min(r.w, r.h)) / 2);
+    if (radius < 0.5f) { if (width > 0) frame(r, max(1, iround(width)), role); else fill(r, role); return; }
+    if (mono() && width > 0) width = max(width, 1.2f);
+    auto inset = [](float y, float top, float bottom, float q) {   // how far the rounded corner lies inside at this height
+        float d = y < top + q ? top + q - y : y > bottom - q ? y - bottom + q : 0;
+        return d <= 0 ? 0.0f : q - root(max(0.0f, q * q - d * d));
+    };
+    float x0 = float(r.x), x1 = float(r.right()), y0 = float(r.y), y1 = float(r.bottom()), w = width;
+    area(y0, y1, role, [&](float y, float* x) {
+        float i = inset(y, y0, y1, radius);
+        x[0] = x0 + i;
+        if (w <= 0 || y < y0 + w || y > y1 - w) { x[1] = x1 - i; return 2; }
+        float k = inset(y, y0 + w, y1 - w, max(0.0f, radius - w));
+        x[1] = x0 + w + k; x[2] = x1 - w - k; x[3] = x1 - i;
+        if (x[1] >= x[2]) { x[1] = x[3]; return 2; }
+        return 4;
+    });
+}
+void Canvas::oval(Vec c, float a, float b, float rot, float width, Role role) {
+    if (a < 0.5f || b < 0.5f || !finite(c.x) || !finite(c.y)) return;
+    if (absf(a - b) < 0.01f) { ring(c, width > 0 ? max(0.0f, a - width) : -1, a, 0, 360, role); return; }
+    if (mono() && width > 0) width = max(width, 1.2f);
+    float cs = cos_deg(rot), sn = sin_deg(rot), h = root(a * a * sn * sn + b * b * cs * cs);
+    auto cut = [&](float p, float q, float y, float& x0, float& x1) {
+        if (p < 0.2f || q < 0.2f) return false;
+        float A = cs * cs / (p * p) + sn * sn / (q * q), B = y * cs * sn * (1 / (p * p) - 1 / (q * q)), D = B * B - A * (y * y * (sn * sn / (p * p) + cs * cs / (q * q)) - 1);
+        if (D <= 0) return false;
+        D = root(D);
+        x0 = c.x + (-B - D) / A; x1 = c.x + (-B + D) / A;
+        return true;
+    };
+    area(c.y - h, c.y + h, role, [&](float y, float* x) {
+        float l, r, m, n;
+        if (!cut(a, b, y - c.y, l, r)) return 0;
+        x[0] = l; x[1] = r;
+        if (width <= 0 || !cut(a - width, b - width, y - c.y, m, n)) return 2;
+        x[1] = max(l, m); x[2] = min(n, r); x[3] = r;
+        return 4;
+    });
 }
 
 // ---- Text ----------------------------------------------------------------
@@ -452,6 +530,8 @@ void Canvas::segments14(Vec pos, const char* s, float h, Role role, HAlign al) {
 }
 
 // ---- Output formats --------------------------------------------------------
+// In place: the output is never longer than what has been read so far. RGB666 (3 bytes from 2) therefore gets its
+// working pixels at the end of the buffer, see DisplayBase::render().
 size_t Canvas::pack(uint8_t* out, bool page_layout) const {
     size_t n = size_t(w_) * size_t(rows_), o = 0;
     const uint16_t* c = static_cast<const uint16_t*>(buf_);

@@ -33,6 +33,8 @@ public:
     virtual bool overlay() const { return false; }            // lettering on top of other instruments
     virtual bool rigid() const { return false; }              // keeps its proportions when the block around it is stretched
     virtual bool touch(Vec) { return false; }                  // position in pixels; true = used
+    const Style* style_used() const { return style_; }         // after layout
+    int block_page() const { return sub_; }                    // page inside its block
     virtual void edit(Editor&) {}                              // hands over all adjustable properties, see edit.hpp
     // Changes one property at any time: set(Prop::High, 120), set(Prop::ZoneColor, Role::Warning, 1). n = which one of its kind.
     // Texts, signals and flags are not copied, they have to stay alive. false = there is no such property.
@@ -66,7 +68,7 @@ public:
     D& place(float x, float y, float zoom = 1) { this->place_.how = Place::How::Zoom; this->place_.x = x; this->place_.y = y; this->place_.zoom = clamp(zoom, 0.05f, 20.0f); return self(); }
     D& fit(Rect r) { this->place_.how = Place::How::Fit; this->place_.r = r; return self(); }
     D& at(Rect r) { this->place_.how = Place::How::Rect; this->place_.r = r; return self(); }
-    D& shape(float w, float h) { this->shape_ = {max(1.0f, w), max(1.0f, h)}; return self(); }   // other proportions for place() and fit(), see natural()
+    D& shape(float w, float h) { this->shape_ = {max(0.1f, w), max(0.1f, h)}; return self(); }   // other proportions for place() and fit(), see natural()
 
     // The same words for every block with a scale. Graduation and numerals follow the range by themselves.
     D& range(float lo, float hi, float step = 0) { return self().scale(lo, hi, step); }
@@ -143,6 +145,11 @@ private:
     float v_ = 0, f_ = 1;
 };
 
+// Lettering in a fixed field: too long a text gets smaller instead of running over the edge (reported as Rule::DoesNotFit).
+inline float fit_text(float th, float width, float room) { return width > room && width > 0 ? th * max(0.05f, room / width) : th; }
+inline float text_block(int lines) { return 1.2f + 1.35f * float(lines - 1); }                    // height of so many lines, in text heights
+inline float fit_text(float th, float width, float room, float high, int lines = 1) { return max(1.0f, min(fit_text(th, width, room), high / text_block(lines))); }   // in both directions
+float widest_number(float lo, float hi, const Digits& d, int decimals, bool thousands, float th);   // of a range and the number shown
 void check_digit_rate(const Style& s, Report& r, bool gross);
 void draw_failure(Canvas& c, const Style& s, Rect r, State st, float text_h);
 void draw_zone_shape(Canvas& c, Vec centre, float r, float width, float d0, float d1, Role role);
@@ -347,6 +354,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override {}
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     const char* t_[kRows];
     const bool* d_[kRows];
@@ -369,6 +377,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     const char* name_[kBars];
     Input in_[kBars];
@@ -391,6 +400,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input in_;
     const char* unit_;
@@ -416,6 +426,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input x_, y_;
     Scale sx_, sy_;
@@ -434,6 +445,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     const char* name_[kParts];
     Input in_[kParts];
@@ -452,6 +464,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     const char* name_[kAxes];
     float norm_[kAxes];
@@ -518,6 +531,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input vx_, vy_, ax_, ay_, px_, py_;
     float kt_ = 20, m_ = 20;
@@ -537,16 +551,24 @@ private:
 
 // ---- E. Status and alerts ---------------------------------------------------
 
+enum class Look : uint8_t { Level, Filled, Framed, Plain };   // Level: warnings filled, cautions framed, advisories as plain text
 inline float widest_alert(const Alerts& a) { float w = 4; for (int i = 0; i < a.count(); ++i) w = max(w, Canvas::text_width(a[i].text, 1)); return w; }   // in text heights
 class MasterLight : public Base<MasterLight> {
 public:
     MasterLight(Alerts& a, Level l) : a_(&a), level_(l) {}
+    MasterLight& look(Look l) { look_ = l; return *this; }
+    MasterLight& reads(const char* text) { text_ = text; return *this; }      // instead of MASTER WARN, MASTER CAUT
     Vec natural() const override { return {15, 4}; }
     void layout(const Style&, Report&) override;
     void latch(uint32_t now, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
+    const char* words() const;
     Alerts* a_;
+    const char* text_ = nullptr;
+    Role role_ = Role::Background;
+    Look look_ = Look::Level;
     Level level_;
     bool on_ = false, phase_ = true;
 };
@@ -558,26 +580,44 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t now, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     static constexpr int kRows = 10;
     Alerts* a_;
     Alert row_[kRows];
-    int n_ = 0, rows_ = 1, active_ = 0;
+    int n_ = 0, rows_ = 1, active_ = 0, most_ = kRows;
     float th_ = 0, rh_ = 0;
 };
-// Fixed places for every defined alert; unlit ones show a dim frame.
+// Fixed places for alerts; unlit ones show a dim frame. Without show() every defined alert has one.
 class AlertPanel : public Base<AlertPanel> {
 public:
     explicit AlertPanel(Alerts& a) : a_(&a) {}
     AlertPanel& columns(int n) { cols_ = max(1, n); return *this; }
-    Vec natural() const override { return {(widest_alert(*a_) + 2) * float(cols_), 2.4f * float((max(1, a_->count()) + cols_ - 1) / cols_)}; }
+    // Only these alerts, in this order. A text or a colour of its own replaces the one of the alert.
+    AlertPanel& show(uint8_t id, const char* text = nullptr, Role r = Role::Background) { if (shown_ < Alerts::kMax) pick_[shown_++] = {text, id, r}; return *this; }
+    AlertPanel& look(Look l) { look_ = l; return *this; }
+    AlertPanel& unlit(bool shown) { unlit_ = shown; return *this; }     // false: dark places stay empty
+    Vec natural() const override { return {(widest(1) + 2) * float(cols_), 2.4f * float((max(1, count()) + cols_ - 1) / cols_)}; }
     void layout(const Style&, Report&) override;
     void latch(uint32_t now, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
+    struct Own { const char* text; uint8_t id; Role role; };
+    int count() const { return shown_ ? shown_ : a_->count(); }
+    const Alert* find(int cell) const;
+    const char* words(int cell) const;
+    float widest(float th) const;
     Alerts* a_;
     Alert cell_[Alerts::kMax];
-    int n_ = 0, cols_ = 3;
+    Own pick_[Alerts::kMax];
+    int n_ = 0, cols_ = 3, shown_ = 0;
+    Look look_ = Look::Level;
+    bool unlit_ = true;
+};
+// One alert in a field of its own, to be placed anywhere: AlertField{alerts, ENG_FIRE}
+struct AlertField : AlertPanel {
+    AlertField(Alerts& a, uint8_t id, const char* text = nullptr) : AlertPanel(a) { columns(1).show(id, text); }
 };
 // Simple indicator light with a legend beside it (1472H 5.2.3.3).
 class IndicatorLight : public Base<IndicatorLight> {
@@ -587,6 +627,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override { on_ = *src_; }
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     const bool* src_;
     Role role_;
@@ -600,12 +641,15 @@ public:
     TextField& role(Role r) { role_ = r; return *this; }
     TextField& segment14() { seg_ = true; return *this; }   // look of a 14-segment display, capitals only
     TextField& align(HAlign a) { al_ = a; return *this; }
-    Vec natural() const override { return {(*src_ ? Canvas::text_width(*src_, 1) : 4) + 2, 2.2f}; }
+    Vec natural() const override { return {(now() ? Canvas::text_width(now(), 1) : 4) + 2, 2.2f}; }
     void layout(const Style&, Report&) override;
-    void latch(uint32_t, const Style&) override { cur_ = *src_; }
+    void latch(uint32_t, const Style&) override { cur_ = now(); }
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
+    const char* now() const { return fixed_ ? fixed_ : *src_; }
     const char* const* src_;
+    const char* fixed_ = nullptr;     // set by edit(): instead of the variable
     const char* cur_ = nullptr;
     bool framed_ = false, seg_ = false;
     Role role_ = Role::Primary;
@@ -623,6 +667,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override { cur_ = act_ ? *act_ : -1; }
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Edge edge_;
     const char* t_[kKeys];
@@ -647,6 +692,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     enum class Kind : uint8_t { Tank, Pipe, Valve, Pump };
     struct Part { Kind k; const char* name; int16_t x, y, w, h; Input in; float full; const bool* on; bool state; };
@@ -678,6 +724,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     static constexpr int kMax = 24;
     const Track* t_;
@@ -702,6 +749,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     static constexpr int kMax = 16;
     Scope kind_;

@@ -1,3 +1,4 @@
+// Reading signals safely, and numbers to text without printf.
 #include "rmui/core.hpp"
 
 namespace rmui {
@@ -9,6 +10,7 @@ Sample SignalBase::read(uint32_t now) const {
         v = *src_;
         ok = !src_ok_ || *src_ok_;
     } else {
+        // Sequence lock: odd = the writer is busy, changed = it was busy meanwhile. Then read again. The writer never waits.
         uint32_t a, b;
         do {
             a = seq_.load(std::memory_order_acquire);
@@ -18,6 +20,7 @@ Sample SignalBase::read(uint32_t now) const {
             b = seq_.load(std::memory_order_relaxed);
         } while (a != b || (a & 1));
         if (a == 0) return {0, State::NoData};
+        // Age counts from the first frame that saw this value, so the writer needs no clock.
         if (seen_seq_.load(std::memory_order_relaxed) != a) {
             seen_ms_.store(now, std::memory_order_relaxed);
             seen_seq_.store(a, std::memory_order_relaxed);

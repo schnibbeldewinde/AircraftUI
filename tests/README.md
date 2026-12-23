@@ -7,8 +7,8 @@
 | `tests.cpp` | Zahlen, Signale, Alarme, Normregeln, Bausteine, Ausfallflaggen und die Bilder aller Beispiele |
 | `golden.txt` | Prüfsummen der abgenommenen Bilder |
 | `drivers.cpp` | Displaytreiber gegen simulierte Controller |
-| `collide.cpp` | Rollende Ziffern berühren nichts anderes |
-| `kitcode.js` | Der Code des Baukastens zeichnet dasselbe Bild wie der Emulator, und `Link` versteht dessen Werte. Braucht Node.js, `tools/build.py kitcode` |
+| `collide.cpp` | Rollende Ziffern berühren nichts anderes, auch bei wachsenden Rahmen mit verschiedenen Bereichen und Schriftgrößen |
+| `kitcode.js` | Der Code des Baukastens zeichnet dasselbe Bild wie der Emulator, zerlegte Anzeigen sehen aus wie das Original, und `Link` versteht dessen Werte. Schreibt Projekte nach `build/projects`. Braucht Node.js, `tools/build.py kitcode` |
 | `ports.cpp` | Ports übersetzen gegen Ersatz-Header |
 | `partsdoc.cpp` | Kein Test: schreibt [`docs/PARTS.md`](../docs/PARTS.md) |
 | `ppm.cpp` | Kein Test: schreibt alle Beispiele als Bild nach `build/img` |

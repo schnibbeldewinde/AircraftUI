@@ -1,5 +1,6 @@
 // STM32 with the Cube HAL: SPI with DMA and 8080 parallel through FMC/FSMC.
 // Include your family header first, e.g. #include "stm32h7xx_hal.h".
+// Drawing needs 4 to 8 KB of stack: set _Min_Stack_Size in the linker script to 0x4000. The default of CubeMX, 0x400, overflows.
 // Written against the HAL documentation; not yet compiled with a Cube project and not yet run on a board.
 #pragma once
 #include "../drivers.hpp"
@@ -18,6 +19,7 @@ inline uint32_t micros() {   // must be called at least once per counter overflo
 
 struct Pin { GPIO_TypeDef* port = nullptr; uint16_t pin = 0; void set(bool v) const { if (port) HAL_GPIO_WritePin(port, pin, v ? GPIO_PIN_SET : GPIO_PIN_RESET); } bool get() const { return port && HAL_GPIO_ReadPin(port, pin) == GPIO_PIN_SET; } };
 
+// Start of the next TE pulse, at most 25 ms.
 inline void wait_edge(const Pin& te) {
     if (!te.port) return;
     uint32_t t = HAL_GetTick();

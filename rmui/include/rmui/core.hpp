@@ -75,7 +75,8 @@ struct SignalOptions {
 };
 
 // Latest-value mailbox. set() is safe from an interrupt or the other core;
-// each signal must have a single writer.
+// each signal must have a single writer. Never read (= draw) in an interrupt that may cut into a set() on the same core:
+// the reader waits until the writer is done.
 class SignalBase {
 public:
     explicit SignalBase(SignalOptions o = {}) : opt_(o) {}

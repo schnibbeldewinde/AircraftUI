@@ -6,8 +6,8 @@ namespace rmui {
 static const char kLost[] = "XX";   // value without a valid source
 
 
-// Centred text, '\n' separates two lines. Returns the width; draws only with a canvas.
-static float split_text(Canvas* c, Vec p, const char* t, float th, Role role) {
+// Centred text, '\n' separates two lines. Returns the width; draws only with a canvas. Too long a text gets smaller to fit into `room`.
+static float split_text(Canvas* c, Vec p, const char* t, float th, Role role, float room = 0, float high = 0) {
     char buf[2][24];
     int n = 0, k = 0;
     for (; *t; ++t) {
@@ -16,12 +16,15 @@ static float split_text(Canvas* c, Vec p, const char* t, float th, Role role) {
     }
     buf[n][k] = 0;
     float w = 0;
+    if (room > 0) th = fit_text(th, max(Canvas::text_width(buf[0], th), n ? Canvas::text_width(buf[1], th) : 0.0f), room, high, n + 1);
     for (int i = 0; i <= n; ++i) {
         w = max(w, Canvas::text_width(buf[i], th));
         if (c) c->text({p.x, p.y + (float(i) - float(n) / 2) * th * 1.35f}, buf[i], th, role);
     }
     return w;
 }
+
+static int lines_of(const char* t) { for (; *t; ++t) if (*t == '\n') return 2; return 1; }
 
 // ---- EngineGauge ----------------------------------------------------------------
 
@@ -75,8 +78,12 @@ void EngineGauge::layout(const Style& s, Report& r) {
         cut = max(cut, max(max(float(bounds.x) - p.x, p.x - float(bounds.right())), max(float(bounds.y) - p.y, p.y - float(bounds.bottom()))));
     }
     if (cut > 1) r.add(Rule::DoesNotFit, cut / s.ppa, 0);
-    float box = float(bounds.w) * float(bw_) / 1000;
-    if (has_drum_ && !hidden_ && drum_.width(th) > box) r.add(Rule::DoesNotFit, drum_.width(th) / s.ppa, box / s.ppa);
+    if (box()) {
+        float small = th;
+        bool grown;
+        value_box(s, small, grown);
+        if (small < th * 0.99f) r.add(Rule::DoesNotFit, th / small * 100, 100);
+    }
 }
 void EngineGauge::latch(uint32_t now, const Style& s) {
     in_.latch(now);
@@ -90,10 +97,35 @@ Role EngineGauge::state_role(Role normal) const {
         if ((zone_[i].role == Role::Warning || zone_[i].role == Role::Caution) && in_.value() >= zone_[i].from && in_.value() <= zone_[i].to) return zone_[i].role;
     return normal;
 }
+// The field given by readout() is the smallest one. A longer number, larger lettering or a greater range widen it to the left,
+// then it moves back into the gauge; only a number wider than the whole gauge gets smaller.
+Rect EngineGauge::value_box(const Style& s, float& th, bool& grown) const {
+    Rect b{iround(float(bounds.x) + float(bounds.w) * float(bx_) / 1000), iround(float(bounds.y) + float(bounds.h) * float(by_) / 1000), bounds.w * bw_ / 1000, bounds.h * bh_ / 1000};
+    int fw = boxed_ ? iround(max(1.0f, s.arc(3))) : 0;
+    bool drums = has_drum_ && s.roll == Roll::Off && !s.roll_set;
+    float need = (drums ? drum_.width(th) : widest_number(lo_, hi_, digits_, has_drum_ ? drum_.decimals() : dec_, false, th)) + th * 0.5f + float(2 * fw);
+    grown = false;
+    if (need > float(b.w) + 1) {
+        grown = true;
+        if (need > float(bounds.w)) { th *= float(bounds.w) / need; need = float(bounds.w); }
+        int w = iceil(need), x = b.right() - w;
+        b.x = clamp(x, bounds.x, max(bounds.x, bounds.right() - w)); b.w = w;
+    }
+    int high = iceil(th * 1.3f) + 2 * fw;
+    if (boxed_ && high > b.h + 1) {
+        grown = true;
+        high = min(high, bounds.h);
+        b.y = clamp(b.y - (high - b.h) / 2, bounds.y, bounds.bottom() - high); b.h = high;
+    }
+    return b;
+}
 void EngineGauge::draw(Canvas& c, const Style& s) const {
     if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
     float th = text_px(s), rw = max(1.5f, s.arc(4)), len = min(R_ * 0.2f, s.major_len);
-    bool ok = in_.ok();
+    bool ok = in_.ok(), grown = false;
+    float bth = th;
+    Rect b{0, 0, 0, 0};
+    if (box()) b = value_box(s, bth, grown);
     c.clip(bounds);
     if (ok && wedge_) {
         float a = angle(in_.value());
@@ -122,7 +154,10 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         float v = num_[i] / div_;
         format(t, v, absf(v - float(iround(v))) < 0.01f ? 0 : ndec_);
         float a = angle(num_[i]), e = Canvas::text_width(t, th) / 2 * absf(sin_deg(a)) + th / 2 * absf(cos_deg(a));
-        c.text(polar(c_, R_ - (step_ > 0 ? len : rw) - s.gap - e, a), t, th, Role::Primary);
+        Vec p = polar(c_, R_ - (step_ > 0 ? len : rw) - s.gap - e, a);
+        float hw = Canvas::text_width(t, th) / 2;
+        if (grown && p.x + hw > float(b.x) && p.x - hw < float(b.right()) && p.y + th / 2 > float(b.y) && p.y - th / 2 < float(b.bottom())) continue;   // no half-hidden numerals behind the field
+        c.text(p, t, th, Role::Primary);
     }
     for (int i = 0; i < marks_; ++i) {
         const Limit& m = mark_[i];
@@ -143,18 +178,16 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         c.line(polar(c_, R_ * float(p0_) / 1000, a), polar(c_, R_ * float(p1_) / 1000, a), max(2.0f, rw * 1.2f), state_role(prole_));
     }
     if (box()) {
-        Vec a{float(bounds.x) + float(bounds.w) * float(bx_) / 1000, float(bounds.y) + float(bounds.h) * float(by_) / 1000};
-        Rect b{iround(a.x), iround(a.y), bounds.w * bw_ / 1000, bounds.h * bh_ / 1000};
         int fw = iround(max(1.0f, s.arc(3)));
         if (boxed_) { c.fill(b, Role::Background); c.frame(b, fw, vrole_ == Role::Primary ? Role::Primary : Role::Secondary); }
-        float xr = float(b.right()) - th * 0.35f;
-        if (!ok) c.text({xr, b.cy()}, kLost, th, Role::Caution, HAlign::Right);
-        else if (has_drum_ && s.roll == Roll::Off && !s.roll_set) drum_.draw(c, s, xr, b.cy(), th, state_role(vrole_), boxed_ ? b.inset(fw) : bounds);
+        float xr = float(b.right()) - (grown ? bth * 0.25f + float(boxed_ ? fw : 0) : bth * 0.35f);
+        if (!ok) c.text({xr, b.cy()}, kLost, bth, Role::Caution, HAlign::Right);
+        else if (has_drum_ && s.roll == Roll::Off && !s.roll_set) drum_.draw(c, s, xr, b.cy(), bth, state_role(vrole_), boxed_ ? b.inset(fw) : bounds);
         else if (digits_.init) {
             Number f;
             f.dec = has_drum_ ? drum_.decimals() : dec_;
-            f.room = clamp((float(b.h) / 2 - (boxed_ ? float(fw) + 1 : 1)) / th, 0.54f, 0.85f);
-            draw_number(c, s, {xr, float(b.cy())}, digits_, th, state_role(vrole_), HAlign::Right, f);
+            f.room = clamp((float(b.h) / 2 - (boxed_ ? float(fw) + 1 : 1)) / bth, 0.54f, 0.85f);
+            draw_number(c, s, {xr, float(b.cy())}, digits_, bth, state_role(vrole_), HAlign::Right, f);
         }
     } else if (!ok) {
         draw_failure(c, s, bounds, in_.v.state, th);
@@ -164,7 +197,7 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         // Below the dial; if the number is there, beside it on the side with more room.
         Vec p{bounds.cx(), float(bounds.bottom()) - th * 0.6f};
         float half = Canvas::text_width(label, th) / 2, W = float(bounds.w), H = float(bounds.h);
-        float x0 = W * float(bx_) / 1000, x1 = x0 + W * float(bw_) / 1000, y0 = H * float(by_) / 1000, y1 = y0 + H * float(bh_) / 1000;
+        float x0 = float(b.x - bounds.x), x1 = float(b.right() - bounds.x), y0 = float(b.y - bounds.y), y1 = float(b.bottom() - bounds.y);
         if (box() && W / 2 + half > x0 && W / 2 - half < x1 && H - th * 1.1f < y1 && H - th * 0.1f > y0 && max(x0, W - x1) >= half * 2 + s.gap)
             p = {float(bounds.x) + (x0 >= W - x1 ? x0 - s.gap - half : x1 + s.gap + half), float(bounds.y) + (y0 + y1) / 2};
         c.text(p, label, th, Role::Primary);
@@ -218,12 +251,14 @@ void StripGauge::draw(Canvas& c, const Style& s) const {
         if (in_.ok()) draw_number(c, s, p, digits_, th, ro, al, f);
         else c.text(p, kLost, th, Role::Caution, al);
     };
-    if (where_ == Value::Below) { f.room = 0.8f; value({bounds.cx(), float(bounds.bottom()) - th * 0.6f}, HAlign::Center); return; }
-    float bw = float(bounds.w) - q * 2.6f - w;
+    float need = widest_number(lo_, hi_, digits_, dec_, false, th);
+    if (where_ == Value::Below) { th = fit_text(th, need, float(bounds.w)); f.room = 0.8f; value({bounds.cx(), float(bounds.bottom()) - th * 0.6f}, HAlign::Center); return; }
+    float bw = float(bounds.w) - q * 2.6f - w, full = th;
+    th = fit_text(th, need + th * 0.5f, bw);     // the number has to stay inside its field
     f.room = 0.9f - (max(1.0f, s.arc(3)) + 1) / th;
-    Rect b{where_ == Value::Left ? bounds.x : iround(float(bounds.right()) - bw), iround(bounds.cy() - th * 0.9f), iround(bw), iround(th * 1.8f)};
+    Rect b{where_ == Value::Left ? bounds.x : iround(float(bounds.right()) - bw), iround(bounds.cy() - full * 0.9f), iround(bw), iround(full * 1.8f)};
     c.frame(b, iround(max(1.0f, s.arc(3))), Role::Primary);
-    value({float(b.right()) - th * 0.4f, float(b.cy())}, HAlign::Right);
+    value({float(b.right()) - (th < full ? th * 0.25f : th * 0.4f), float(b.cy())}, HAlign::Right);
 }
 
 // ---- Sketch --------------------------------------------------------------------------
@@ -249,7 +284,8 @@ void SketchCore::layout(const Style& s, Report& r) {
         if (e.size > 1.01f && e.size < 1.45f) r.add(Rule::SizeRatio, e.size * 100, 150);
         if (e.k == Kind::Tile) {
             float w = split_text(nullptr, {0, 0}, e.t, base, e.role), room = float(bounds.w) * float(e.w) / 1000;
-            if (w > room) r.add(Rule::DoesNotFit, w / s.ppa, room / s.ppa);
+            float h = base * text_block(lines_of(e.t)), high = float(bounds.h) * float(e.h) / 1000;
+            if (w > room) r.add(Rule::DoesNotFit, w / s.ppa, room / s.ppa); else if (h > high) r.add(Rule::DoesNotFit, h / s.ppa, high / s.ppa);
         } else if (e.k == Kind::Text) {
             float w = Canvas::text_width(e.t, base * e.size), x = pt(e.x, 0).x - (e.al == HAlign::Left ? 0 : e.al == HAlign::Center ? w / 2 : w);
             if (x < float(bounds.x) - 1 || x + w > float(bounds.right()) + 1) r.add(Rule::DoesNotFit, w / s.ppa, float(bounds.w) / s.ppa);
@@ -294,7 +330,7 @@ void SketchCore::latch(uint32_t now, const Style& s) {
         E& e = e_[i];
         e.in.latch(now);
         e.d.update(e.in.v, now, e.k == Kind::Clock ? 0 : s.hz(false));
-        e.state = e.on ? *e.on : !e.cond || (e.in.ok() && e.in.value() < e.limit);
+        e.state = e.k == Kind::Valve ? !e.on || *e.on : (!e.on || *e.on) && (!e.cond || (e.in.ok() && e.in.value() < e.limit));
     }
 }
 void SketchCore::draw(Canvas& c, const Style& s) const {
@@ -315,7 +351,7 @@ void SketchCore::draw(Canvas& c, const Style& s) const {
                 draw_number(c, s, p, e.d, th, e.low && e.in.value() < e.limit ? Role::Caution : e.role, e.al, f);
                 break;
             }
-            case Kind::Line: c.line(p, pt(e.w, e.h), hair * float(e.dec), e.role); break;
+            case Kind::Line: if (e.dec > 0) c.line(p, pt(e.w, e.h), hair * float(e.dec), e.role); break;
             case Kind::Box:
                 c.frame(b, iround(hair), e.role);
                 if (e.t) {   // the title interrupts the upper edge
@@ -327,7 +363,7 @@ void SketchCore::draw(Canvas& c, const Style& s) const {
             case Kind::Fill: c.fill(b, e.role); break;
             case Kind::Tile:
                 c.fill(b, e.role);
-                split_text(&c, {b.cx(), b.cy()}, e.t, base, Role::OnAlert);
+                split_text(&c, {b.cx(), b.cy()}, e.t, base, Role::OnAlert, float(b.w) - 2, float(b.h));
                 break;
             case Kind::Arrow: {
                 Vec d = polar({0, 0}, q * 0.5f, float(e.w) * 90), n{-d.y, d.x};
@@ -346,6 +382,55 @@ void SketchCore::draw(Canvas& c, const Style& s) const {
             }
         }
     }
+}
+
+// ---- ValueField ------------------------------------------------------------------------
+
+ValueField::Parts ValueField::parts(float th) const {
+    char t[24];
+    int n = min(places_ + (dec_ ? dec_ + 1 : 0), 20);
+    for (int i = 0; i < n; ++i) t[i] = dec_ && i == places_ ? '.' : '0';
+    t[n] = 0;
+    float num = Canvas::text_width(t, th);
+    if (thousands_ && places_ > 3) num += th * 0.4f;
+    // One step further out, so that there is room for a digit that is just rolling in: 9 becomes 10.
+    float next = digits_.live + (digits_.live < 0 ? -1.0f : 1.0f) * (dec_ == 0 ? 1.0f : dec_ == 1 ? 0.1f : dec_ == 2 ? 0.01f : 0.001f);
+    if (digits_.init) num = max(num, widest_number(next, next, digits_, dec_, thousands_, th) + (plus_ && digits_.shown > 0 ? th * 0.8f : 0));
+    Parts p{name_ && *name_ ? Canvas::text_width(name_, th) + th * 0.8f : 0, num, unit_ && *unit_ ? Canvas::text_width(unit_, th) + th * 0.4f : 0, 0};
+    p.all = p.name + p.number + p.unit + th * 0.8f;
+    return p;
+}
+void ValueField::layout(const Style& s, Report& r) {
+    common_checks(s, r);
+    in_.check(r);
+    check_digit_rate(s, r, false);
+    float w = parts(text_px(s)).all;
+    if (w > float(bounds.w) + 2) r.add(Rule::DoesNotFit, w / float(bounds.w) * 100, 100);
+}
+void ValueField::latch(uint32_t now, const Style& s) {
+    in_.latch(now);
+    digits_.update(in_.v, now, s.hz(false));
+    state_ = !on_ || *on_;
+}
+void ValueField::draw(Canvas& c, const Style& s) const {
+    if (!state_ || !c.visible(float(bounds.y), float(bounds.bottom()))) return;
+    float th = text_px(s);
+    Parts p = parts(th);
+    if (p.all > float(bounds.w) + 1) { th = fit_text(th, p.all, float(bounds.w)); p = parts(th); }
+    if (float top = float(bounds.h) / (framed_ ? 1.4f : 1.0f); th > top) { th = top; p = parts(th); }
+    float x = al_ == HAlign::Left ? float(bounds.x) : al_ == HAlign::Right ? float(bounds.right()) - p.all : bounds.cx() - p.all / 2, y = bounds.cy(), h = min(float(bounds.h), th * 2.2f);
+    if (framed_) c.frame({iround(x), iround(y - h / 2), iround(p.all), iround(h)}, iround(max(1.0f, s.arc(2))), frame_role_);
+    x += th * 0.4f;
+    if (p.name > 0) c.text({x, y}, name_, th, namer_, HAlign::Left);
+    float xr = x + p.name + p.number;
+    if (!in_.ok()) c.text({xr, y}, kLost, th, Role::Caution, HAlign::Right);
+    else {
+        Number f;
+        f.dec = dec_; f.plus = plus_; f.thousands = thousands_;
+        f.room = clamp((h / 2 - (framed_ ? max(1.0f, s.arc(2)) + 1 : 0)) / th, 0.54f, 0.85f);
+        draw_number(c, s, {xr, y}, digits_, th, low_ && in_.value() < below_ ? Role::Caution : value_, HAlign::Right, f);
+    }
+    if (p.unit > 0) c.text({xr + th * 0.4f, y}, unit_, th, unitr_, HAlign::Left);
 }
 
 // ---- ActionList ------------------------------------------------------------------------
@@ -514,7 +599,8 @@ void KeyPanel::layout(const Style& s, Report& r) {
     common_checks(s, r);
     for (int i = 0; i < n_; ++i) {
         float w = split_text(nullptr, {0, 0}, k_[i].t, text_px(s), Role::Primary), room = float(cap(k_[i]).w);
-        if (w > room) r.add(Rule::DoesNotFit, w / max(1.0f, room) * 100, 100);
+        float k = max(w / max(1.0f, room), text_px(s) * text_block(lines_of(k_[i].t)) / max(1.0f, float(cap(k_[i]).h)));
+        if (k > 1) r.add(Rule::DoesNotFit, k * 100, 100);
     }
 }
 void KeyPanel::draw(Canvas& c, const Style& s) const {
@@ -530,7 +616,7 @@ void KeyPanel::draw(Canvas& c, const Style& s) const {
             Rect l{b.x + b.w * 3 / 10, b.y + hair * 2, b.w * 4 / 10, max(2, b.h / 12)};
             if (k.v >= 0 && k.v == cur_) c.fill(l, Role::Primary); else c.frame(l, 1, Role::Secondary);
         }
-        split_text(&c, {b.cx(), b.cy() + (lamps_ ? float(b.h) * 0.06f : 0)}, k.t, th, k.role == Role::Background ? Role::Primary : Role::OnAlert);
+        split_text(&c, {b.cx(), b.cy() + (lamps_ ? float(b.h) * 0.06f : 0)}, k.t, th, k.role == Role::Background ? Role::Primary : Role::OnAlert, float(b.w - 2 * hair), float(b.h) * (lamps_ ? 0.88f : 1.0f) - 2 * float(hair));
     }
 }
 bool KeyPanel::touch(Vec p) {

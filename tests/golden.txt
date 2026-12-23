@@ -17,10 +17,10 @@ numbers 78815e
 charts 443476
 charts2 9a4ded
 drums 99fb46
-ecam_fire ca3645
-ecam_ldg bc08f4
-ecam_ewd 40cc0b
-ecam_to cc85c5
+ecam_fire 4b11ef
+ecam_ldg 43d93a
+ecam_ewd 4d39a1
+ecam_to 83a163
 elec 3f1939
 bleed 900fba
 ecam_keys b52dc6
@@ -29,8 +29,8 @@ eicas_upper 628c44
 eicas_lower bc888f
 fuel_air d9e9b5
 standby af2c15
-mvp 6ae24c
+mvp 806dd7
 b737 0a6ad2
 collage 70c81f
 single 8b3ac1
-negative f2b73b
+negative 8f9626

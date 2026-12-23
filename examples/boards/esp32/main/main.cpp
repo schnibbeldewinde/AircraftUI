@@ -50,7 +50,7 @@ static void draw(void*) {
 }
 
 extern "C" void app_main() {
-    xTaskCreatePinnedToCore(draw, "draw", 8192, nullptr, 5, nullptr, 1);
+    xTaskCreatePinnedToCore(draw, "draw", 16384, nullptr, 5, nullptr, 1);
     for (;;) {                                   // put your sensors here
         float t = float(esp32::micros()) * 1e-6f;
         data.rpm1.set(80 + 15 * sin_deg(t * 25));

@@ -10,6 +10,7 @@
 | `flight.cpp` | Horizont, Pitch-Leiter, HSI, Schwebeanzeige |
 | `status.cpp` | Alarme, Text, Tabellen, Tasten |
 | `pictures.cpp` | Systembild, Karte, Sensoransichten |
+| `draw.cpp` | Eigene Formen, die einem Signal folgen |
 | `edit.cpp` | Einstellbare Eigenschaften aller Instrumente |
 | `link.cpp` | Werte aus Textzeilen |
 | `airliner.cpp` | Triebwerksanzeigen, `Sketch`, Handlungslisten, Klappen |

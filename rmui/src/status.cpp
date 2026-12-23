@@ -5,22 +5,24 @@ namespace rmui {
 
 // Warning: dark text on a lit field. Caution: framed. Advisory: plain text.
 // The three stay distinguishable without colour.
-static void alert_cell(Canvas& c, const Style& s, Rect b, const Alert& a, float th, bool phase) {
+static void alert_cell(Canvas& c, const Style& s, Rect b, const Alert& a, float th, bool phase, Role own = Role::Background, Look look = Look::Level, bool unlit = true) {
     int f = iround(max(1.0f, s.arc(4)));
+    if (look == Look::Level) look = a.level == Level::Warning ? Look::Filled : a.level == Level::Caution ? Look::Framed : Look::Plain;
+    th = fit_text(th, Canvas::text_width(a.text, th), float(b.w - 2 * f), look == Look::Framed ? float(b.h - 2 * f) * 1.1f : float(b.h));   // the frame itself keeps the letters apart from the neighbours
     if (!a.active) {
+        if (!unlit) return;
         if (!s.mono) c.frame(b, 1, Role::Secondary);   // a 1 bit panel has no dim level: dark means off
         if (!s.shape) c.text({b.cx(), b.cy()}, a.text, th, Role::Secondary);
         return;
     }
-    if (a.level == Level::Warning) {
-        if (phase) { c.fill(b, Role::Warning); c.text({b.cx(), b.cy()}, a.text, th, Role::OnAlert); }
-        else { c.frame(b, f, Role::Warning); c.text({b.cx(), b.cy()}, a.text, th, Role::Warning); }
-    } else if (a.level == Level::Caution) {
-        if (phase) c.frame(b, f, Role::Caution);
-        c.text({b.cx(), b.cy()}, a.text, th, Role::Caution);
-    } else {
-        c.text({b.cx(), b.cy()}, a.text, th, Role::Advisory);
+    Role r = own != Role::Background ? own : a.level == Level::Warning ? Role::Warning : a.level == Level::Caution ? Role::Caution : Role::Advisory;
+    if (look == Look::Filled) {
+        if (phase) c.fill(b, r); else c.frame(b, f, r);
+        c.text({b.cx(), b.cy()}, a.text, th, phase ? Role::OnAlert : r);
+        return;
     }
+    if (look == Look::Framed && phase) c.frame(b, f, r);
+    c.text({b.cx(), b.cy()}, a.text, th, r);
 }
 static bool flash_phase(uint32_t now, float hz) {  // on-time = off-time, all displays share the clock
     uint64_t mhz = uint64_t(hz * 1000);
@@ -45,11 +47,13 @@ static float widest(const Alerts& a, float th) {
 }
 
 static const char* master_text(Level l) { return l == Level::Warning ? "MASTER WARN" : l == Level::Caution ? "MASTER CAUT" : "ADVISORY"; }
+const char* MasterLight::words() const { return text_ ? text_ : master_text(level_); }
 void MasterLight::layout(const Style& s, Report& r) {
     common_checks(s, r);
     check_flash(s, r);
-    float w = Canvas::text_width(master_text(level_), text_px(s)) + s.arc(12);
-    if (w > float(bounds.w)) r.add(Rule::DoesNotFit, w / float(bounds.w) * 100, 100);
+    float w = Canvas::text_width(words(), text_px(s)) + s.arc(12);
+    float h = text_px(s) * text_block(1);
+    if (w > float(bounds.w) || h > float(bounds.h)) r.add(Rule::DoesNotFit, max(w / float(bounds.w), h / float(bounds.h)) * 100, 100);
 }
 void MasterLight::latch(uint32_t now, const Style& s) {
     on_ = a_->master(level_);
@@ -57,13 +61,13 @@ void MasterLight::latch(uint32_t now, const Style& s) {
 }
 void MasterLight::draw(Canvas& c, const Style& s) const {
     if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
-    Alert a{0, level_, master_text(level_), on_, false, 0};
-    if (on_ && level_ == Level::Caution && !s.shape) {   // master lights are filled in both colours
+    Alert a{0, level_, words(), on_, false, 0};
+    if (on_ && level_ == Level::Caution && !s.shape && look_ == Look::Level && role_ == Role::Background) {   // master lights are filled in both colours
         c.fill(bounds, Role::Caution);
-        c.text({bounds.cx(), bounds.cy()}, a.text, text_px(s), Role::OnAlert);
+        c.text({bounds.cx(), bounds.cy()}, a.text, fit_text(text_px(s), Canvas::text_width(a.text, text_px(s)), float(bounds.w), float(bounds.h)), Role::OnAlert);
         return;
     }
-    alert_cell(c, s, bounds, a, text_px(s), phase_);
+    alert_cell(c, s, bounds, a, text_px(s), phase_, role_, look_);
 }
 
 void AlertList::layout(const Style& s, Report& r) {
@@ -71,7 +75,7 @@ void AlertList::layout(const Style& s, Report& r) {
     check_flash(s, r);
     th_ = text_px(s);
     rh_ = th_ * 1.6f;
-    rows_ = clamp(ifloor(float(bounds.h) / rh_), 1, kRows);
+    rows_ = clamp(ifloor(float(bounds.h) / rh_), 1, clamp(most_, 1, kRows));
     float w = widest(*a_, th_) + th_;
     if (w > float(bounds.w)) r.add(Rule::DoesNotFit, w / float(bounds.w) * 100, 100);
 }
@@ -97,24 +101,42 @@ void AlertList::draw(Canvas& c, const Style& s) const {
     }
 }
 
+const Alert* AlertPanel::find(int i) const {
+    if (!shown_) return i < a_->count() ? &(*a_)[i] : nullptr;
+    for (int k = 0; k < a_->count(); ++k) if ((*a_)[k].id == pick_[i].id) return &(*a_)[k];
+    return nullptr;
+}
+const char* AlertPanel::words(int i) const {
+    const Alert* a = find(i);
+    return shown_ && pick_[i].text ? pick_[i].text : a && a->text ? a->text : "?";
+}
+float AlertPanel::widest(float th) const {
+    float w = shown_ ? 0 : 4 * th;
+    for (int i = 0; i < count(); ++i) w = max(w, Canvas::text_width(words(i), th));
+    return w;
+}
 void AlertPanel::layout(const Style& s, Report& r) {
     common_checks(s, r);
     check_flash(s, r);
-    int n = max(1, a_->count()), rows = (n + cols_ - 1) / cols_;
-    float w = (widest(*a_, text_px(s)) + s.arc(12)) * float(cols_), h = text_px(s) * 1.6f * float(rows);
+    int n = max(1, count()), rows = (n + cols_ - 1) / cols_;
+    float w = (widest(text_px(s)) + s.arc(12)) * float(cols_), h = text_px(s) * 1.6f * float(rows);
     if (w > float(bounds.w) || h > float(bounds.h)) r.add(Rule::DoesNotFit, max(w / float(bounds.w), h / float(bounds.h)) * 100, 100);
 }
 void AlertPanel::latch(uint32_t now, const Style& s) {
-    n_ = a_->count();
+    n_ = count();
     for (int i = 0; i < n_; ++i) {
-        cell_[i] = (*a_)[i];
+        const Alert* a = find(i);
+        cell_[i] = a ? *a : Alert{0, Level::Advisory, nullptr, false, false, 0};
+        cell_[i].text = words(i);
         // Reuse `acked` as "draw steady": acknowledged alerts stop flashing.
         cell_[i].acked = cell_[i].acked || phase_for(s, now, cell_[i].level);
     }
 }
 void AlertPanel::draw(Canvas& c, const Style& s) const {
     int rows = max(1, (n_ + cols_ - 1) / cols_);
-    for (int i = 0; i < n_; ++i) alert_cell(c, s, bounds.cell(cols_, rows, i % cols_, i / cols_).inset(2), cell_[i], text_px(s), cell_[i].acked);
+    float th = text_px(s), f = float(2 * iround(max(1.0f, s.arc(4))));   // the same lettering in all cells, as small as the tightest one needs it
+    for (int i = 0; i < n_; ++i) { Rect b = bounds.cell(cols_, rows, i % cols_, i / cols_).inset(2); th = min(th, fit_text(text_px(s), Canvas::text_width(cell_[i].text, text_px(s)), float(b.w) - f, (float(b.h) - f) * 1.1f)); }
+    for (int i = 0; i < n_; ++i) alert_cell(c, s, bounds.cell(cols_, rows, i % cols_, i / cols_).inset(2), cell_[i], th, cell_[i].acked, shown_ ? pick_[i].role : Role::Background, look_, unlit_);
 }
 
 void IndicatorLight::layout(const Style& s, Report& r) { common_checks(s, r); }
@@ -130,13 +152,15 @@ void IndicatorLight::draw(Canvas& c, const Style& s) const {
 void TextField::layout(const Style& s, Report& r) {
     common_checks(s, r);
     if (seg_ && text_px(s) / s.ppa < 15.9f) r.add(Rule::SegmentSize, text_px(s) / s.ppa, 16);
-    if (*src_ && Canvas::text_width(*src_, text_px(s)) > float(bounds.w)) r.add(Rule::DoesNotFit, Canvas::text_width(*src_, text_px(s)) / float(bounds.w) * 100, 100);
+    if (now() && Canvas::text_width(now(), text_px(s)) > float(bounds.w)) r.add(Rule::DoesNotFit, Canvas::text_width(now(), text_px(s)) / float(bounds.w) * 100, 100);
 }
 void TextField::draw(Canvas& c, const Style& s) const {
     if (!cur_ || !*cur_ || !c.visible(float(bounds.y), float(bounds.bottom()))) return;
     if (framed_) c.frame(bounds, iround(max(1.0f, s.hair)), role_);
     float x = al_ == HAlign::Left ? float(bounds.x) + 2 : al_ == HAlign::Right ? float(bounds.right()) - 2 : bounds.cx();
-    if (seg_) c.segments14({x, bounds.cy()}, cur_, text_px(s), role_, al_); else c.text({x, bounds.cy()}, cur_, text_px(s), role_, al_);
+    float th = text_px(s);
+    th = fit_text(th, Canvas::text_width(cur_, th), float(bounds.w) - (framed_ ? 2 * s.hair + 2 : 0), float(bounds.h) * (framed_ ? 1.0f : 1.2f));   // without a frame the letters may fill the height
+    if (seg_) c.segments14({x, bounds.cy()}, cur_, th, role_, al_); else c.text({x, bounds.cy()}, cur_, th, role_, al_);
 }
 
 void SoftKeys::layout(const Style& s, Report& r) {
@@ -150,8 +174,9 @@ void SoftKeys::layout(const Style& s, Report& r) {
 void SoftKeys::draw(Canvas& c, const Style& s) const {
     if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
     bool v = edge_ == Edge::Left || edge_ == Edge::Right;
-    float th = text_px(s);
+    float full = text_px(s);
     for (int i = 0; i < n_; ++i) {
+        float th = fit_text(full, Canvas::text_width(t_[i], full), float(v ? bounds.w : bounds.w / n_) - s.arc(8), float(v ? bounds.h / n_ : bounds.h) * 0.85f);
         Rect b = v ? bounds.cell(1, n_, 0, i) : bounds.cell(n_, 1, i, 0);
         float w = Canvas::text_width(t_[i], th), x = edge_ == Edge::Left ? float(b.x) + s.arc(4) + w / 2 : edge_ == Edge::Right ? float(b.right()) - s.arc(4) - w / 2 : b.cx();
         c.text({x, b.cy()}, t_[i], th, Role::Primary);

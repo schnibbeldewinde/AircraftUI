@@ -51,6 +51,19 @@ public:
     void ring(Vec c, float r_in, float r_out, float deg0, float deg1, Role role);
     void circle(Vec c, float r, float width, Role role) { ring(c, r - width / 2, r + width / 2, 0, 360, role); }
     void disc(Vec c, float r, Role role) { ring(c, -1, r, 0, 360, role); }
+    // Free shapes. width 0 = filled, otherwise an outline of this width inside the edge.
+    void round_rect(Rect r, float radius, float width, Role role);
+    void oval(Vec c, float a, float b, float rot, float width, Role role);      // half axes, turned clockwise by `rot`
+    // Any area: `cross(y, x)` writes the ascending places where a horizontal line enters and leaves it (at most kCross) and returns their number.
+    static constexpr int kCross = 24;
+    template <class F> void area(float top, float bottom, Role role, F cross) {
+        for (int y = max(cy0_, ifloor(top)); y < min(cy1_, iceil(bottom)); ++y) {
+            float x[4][kCross];
+            int n[4];
+            for (int k = 0; k < 4; ++k) n[k] = min(cross(float(y) + (float(k) + 0.5f) / 4, x[k]), kCross) & ~1;
+            area_row(y, x, n, role);
+        }
+    }
 
     // Text in the letter forms of MS33558, stroke 1/8 of the height. pos.y is the vertical centre.
     // Rotation turns around pos. "^" prints the degree sign.
@@ -66,6 +79,7 @@ public:
     static size_t packed_size(int w, int rows, PixelFormat f) { return size_t((w * bits_per_pixel(f) + 7) / 8) * size_t(rows); }
 
 private:
+    void area_row(int y, const float (*x)[kCross], const int* n, Role role);
     bool row_span(int y, int& x0, int& x1) const;
     void span(int y, int x0, int x1, Role role);
     void blend(int x, int y, float cov, Role role);

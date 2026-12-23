@@ -1,8 +1,8 @@
-"""Build everything that runs on this PC. usage: build.py [ppm] [test] [collide] [wasm] [kitcode] [arm] [arduino] [docs]   (default: all but docs)
+"""Build everything that runs on this PC. usage: build.py [ppm] [test] [collide] [wasm] [kitcode] [projects] [arm] [arduino] [docs]   (default: all but docs)
 
 Needs only the project-local compiler:  python -m venv .tools/venv ; .tools/venv/Scripts/pip install ziglang pillow
 """
-import base64, glob, os, re, shutil, subprocess, sys
+import base64, glob, json, os, re, shutil, subprocess, sys, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
@@ -83,12 +83,14 @@ def wasm():
     data = open("build/rmui.wasm", "rb").read()
     src = "".join(open(f"rmui/include/rmui/{n}.hpp", encoding="utf-8").read() for n in ("clusters", "clusters_airliner"))
     snippets = {m[1]: m[2].strip() for m in re.finditer(r"//\[(\w+)\]\n(.*?)//\[/\1\]", src, re.S)}
-    import json
     html = open("emulator/web/index.html", encoding="utf-8").read()
     css = open("emulator/web/style.css", encoding="utf-8").read()
-    js = open("emulator/web/app.js", encoding="utf-8").read()
+    js = "".join(open(f"emulator/web/{n}.js", encoding="utf-8").read() for n in ("app", "design", "project"))
+    # The library itself travels in the page, so that the emulator can save projects that build on their own.
+    lib = {f.replace("\\", "/")[len("rmui/"):]: open(f, encoding="utf-8").read() for f in ["rmui/CMakeLists.txt", *sorted(CORE), *sorted(glob.glob("rmui/include/**/*.hpp", recursive=True))]}
     html = html.replace("/*STYLE*/", css)
     html = html.replace("/*WASM*/", base64.b64encode(data).decode())
+    html = html.replace("/*LIB*/", base64.b64encode(zlib.compress(json.dumps(lib).encode(), 9)).decode())
     html = html.replace("/*SNIPPETS*/", json.dumps(snippets).replace("</", "<\\/"))
     html = html.replace("/*APP*/", js)
     open("dist/emulator.html", "w", encoding="utf-8", newline="\n").write(html)
@@ -106,6 +108,30 @@ def kitcode():
             sys.exit("kitcode: the emulator failed")
     run(CXX + [x for x in FLAGS if x != "-O2"] + ["-O1", "build/kitcode.cpp", *CORE, "-o", "build/kitcode.exe"])
     run(["build/kitcode.exe"])
+
+
+def projects():
+    """Compile the projects that the emulator exported (step kitcode) against the stand-in SDK headers."""
+    gcc = glob.glob("C:/ST/STM32CubeIDE*/STM32CubeIDE/plugins/*gnu-tools-for-stm32*/tools/bin/arm-none-eabi-g++.exe")
+    dirs = sorted(glob.glob("build/projects/*/"))
+    if not gcc or not dirs:
+        print("projects: no arm-none-eabi-g++ or no exported projects, skipped")
+        return
+    flags = "-mcpu=cortex-m33 -mthumb -mfloat-abi=hard -mfpu=fpv5-sp-d16 -Os -fno-rtti -fno-exceptions -Wall -Wextra -Wno-missing-field-initializers -Wno-unused-function".split()
+    for d in dirs:
+        board = os.path.basename(d[:-1]).split("_")[0]
+        if board == "arduino":
+            ino = glob.glob(f"{d}/*/*.ino")[0]
+            home = glob.glob(f"build/projects/arduino_0/*/")[0]      # only the first project carries the library
+            if not os.path.exists(os.path.dirname(ino) + "/src"):
+                shutil.copytree(home + "/src", os.path.dirname(ino) + "/src")
+            cmd = ["-std=gnu++17", "-Itests/stubs/arduino", "-x", "c++", "-include", "Arduino.h", "-c", ino]
+        else:
+            main = (glob.glob(f"{d}/**/main.cpp", recursive=True) + glob.glob(f"{d}/rmui_app.cpp"))[0]
+            cmd = ["-std=c++20", "-Itests/stubs", f"-Ibuild/projects/{board}_0/rmui/include", "-include", f"tests/stubs/sdk_{board}.h", "-c", main]
+        if subprocess.run([gcc[-1], *flags, *cmd, "-o", "build/project.o"]).returncode:
+            sys.exit(f"exported project does not compile: {d}")
+    print(f"projects: {len(dirs)} exported projects compile")
 
 
 def arm():
@@ -170,5 +196,5 @@ def arduino():
 
 
 if __name__ == "__main__":
-    for step in sys.argv[1:] or ["ppm", "test", "collide", "wasm", "kitcode", "arm", "arduino"]:
+    for step in sys.argv[1:] or ["ppm", "test", "collide", "wasm", "kitcode", "projects", "arm", "arduino"]:
         globals()[step]()

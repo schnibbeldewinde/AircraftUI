@@ -46,7 +46,7 @@ public:
 protected:
     bool number(Prop p, float& v) override {
         char b[40];
-        bool color = p == Prop::ValueColor || p == Prop::PointerColor || p == Prop::RingColor || p == Prop::ZoneColor || p == Prop::LimitColor || p == Prop::Color;
+        bool color = p == Prop::ValueColor || p == Prop::PointerColor || p == Prop::RingColor || p == Prop::ZoneColor || p == Prop::LimitColor || p == Prop::Color || p == Prop::FillColor;
         if (color) { snprintf(b, sizeof b, "%s", kRoles[clamp(int(v), 0, 11)]); if (int(v) == 0) empty_ = true; }
         else snprintf(b, sizeof b, "%g", double(v));
         if (p < Prop::X && !(p >= Prop::AngleFrom && p <= Prop::Radius)) put(p, b); else ++n_[int(p)];   // places are changed by eye, in the emulator

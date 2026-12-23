@@ -19,6 +19,6 @@ enum spi_host_device_t { SPI2_HOST = 1 }; constexpr int SPI_DMA_CH_AUTO = 3;
 struct spi_bus_config_t { int mosi_io_num, miso_io_num, sclk_io_num, quadwp_io_num, quadhd_io_num, max_transfer_sz; };
 esp_err_t spi_bus_initialize(spi_host_device_t, const spi_bus_config_t*, int);
 typedef void* esp_lcd_spi_bus_handle_t;
-struct esp_lcd_panel_io_spi_config_t { gpio_num_t cs_gpio_num, dc_gpio_num; int spi_mode; unsigned pclk_hz; size_t trans_queue_depth; int lcd_cmd_bits, lcd_param_bits; };
+struct esp_lcd_panel_io_spi_config_t { gpio_num_t cs_gpio_num, dc_gpio_num; int spi_mode; unsigned pclk_hz; size_t trans_queue_depth; int lcd_cmd_bits, lcd_param_bits; struct { unsigned quad_mode : 1; } flags; };
 esp_err_t esp_lcd_new_panel_io_spi(esp_lcd_spi_bus_handle_t, const esp_lcd_panel_io_spi_config_t*, esp_lcd_panel_io_handle_t*);
 typedef void (*TaskFunction_t)(void*); BaseType_t xTaskCreatePinnedToCore(TaskFunction_t, const char*, uint32_t, void*, unsigned, void*, BaseType_t);

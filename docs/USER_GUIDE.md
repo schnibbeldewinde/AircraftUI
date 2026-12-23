@@ -43,7 +43,7 @@ Dieses Handbuch führt vom ersten Blick in den Emulator bis zur eigenen Anzeige 
 | Rechts, **Display** | Displaymodell, Bus, Abstand, Schriftgröße, Theme |
 | Rechts, **Daten** | Werte mit Reglern setzen, Signale suchen und ausfallen lassen, Alarme auslösen, Werte an ein echtes Board senden |
 | Rechts, **Norm** | Abweichungen von den Normen. Zeigst du auf eine Meldung, wird das Instrument markiert |
-| Rechts, **Code** | Der passende C++-Code zum Kopieren |
+| Rechts, **Code** | Fertiges Projekt für dein Board, oder nur der C++-Code zum Kopieren |
 
 In der Kopfzeile:
 
@@ -54,39 +54,93 @@ In der Kopfzeile:
 
 ### Der Baukasten
 
-1. Oben auf **Baukasten** wechseln.
-2. Rechts unter **Vorlage** dein Display wählen.
-3. Links den **Typ** wählen, zum Beispiel „Fluglage“, oder oben einen Namen suchen. Darunter erscheinen die passenden Einzelinstrumente mit Bild. Unter **Verkehrsflugzeug** stehen die Instrumente und Grafikelemente von ECAM, EICAS, PFD und Triebwerksmonitor einzeln. Der Knopf **Farben wie im Original einstellen** wählt dazu das passende Theme.
-4. Das Instrument ins Display ziehen. Oder anklicken und dann ins Display klicken. Vor dem Ablegen ändert das Mausrad die Größe, Umschalt + Klick legt mehrere ab, Esc bricht ab.
-5. Mit der Maus verschieben, an der Ecke vergrößern. Kanten und Mitten rasten an anderen Instrumenten und am Displayrand ein, mit gedrückter Alt-Taste nicht. Genauer geht es mit den Feldern **X**, **Y** und **Zoom**. Ein roter Rahmen zeigt, dass sich Instrumente überlappen.
-6. Rechts einstellen: Signal, Messbereich, Farben, Beschriftung und mehr, siehe unten.
-7. Unter **Code** auf **Kopieren** oder **Als Datei speichern** klicken.
+Im Baukasten zeichnest und gestaltest du eine Anzeige und bekommst ein fertiges Projekt für dein Board.
 
-**Eigenschaften.** Jedes Instrument lässt sich vollständig einstellen, auch die aus den Verkehrsflugzeugen. Rechts steht für jede Skala, jeden farbigen Bereich, jede Zahl und jeden Text ein Abschnitt zum Aufklappen.
+![Baukasten](images/baukasten.png)
+
+1. Oben auf **Baukasten** wechseln. Oder unter **Beispiele** ein Beispiel wählen und rechts auf **Im Baukasten bearbeiten** klicken.
+2. Rechts unter **Vorlage** dein Display wählen.
+3. Links den **Typ** wählen, zum Beispiel „Fluglage“, oder oben einen Namen suchen. Unter **Verkehrsflugzeug** stehen die Instrumente von ECAM, EICAS, PFD und Triebwerksmonitor. Der Knopf **Farben wie im Original einstellen** wählt dazu das passende Theme.
+4. Das Instrument ins Display ziehen. Oder anklicken und dann ins Display klicken. Vor dem Ablegen ändert das Mausrad die Größe, Umschalt + Klick legt mehrere ab, Esc bricht ab.
+5. Mit der Maus verschieben, an den Ecken die Größe ändern. Kanten und Mitten rasten an anderen Elementen und am Displayrand ein, mit gedrückter Alt-Taste nicht. Unter **Raster** stellst du ein festes Raster ein. Ein roter Rahmen zeigt, dass sich Instrumente überlappen.
+6. Rechts einstellen: Signal, Messbereich, Farben, Beschriftung und mehr.
+7. Unter **Code** das Board wählen und auf **Projekt speichern** klicken.
+
+#### Selbst zeichnen
+
+Über dem Display stehen die Werkzeuge. **Linie**, **Füllung** und **Stärke** gelten für neue Formen und für die gewählten.
+
+| Werkzeug | Taste | Bedienung |
+| --- | --- | --- |
+| Auswahl | V | Anklicken. Auf leerer Fläche ziehen wählt mehrere |
+| Rechteck, Ellipse, Bogen | R, E, B | Aufziehen |
+| Linie | L | Ziehen |
+| Linienzug | P | Punkte anklicken. Klick auf den ersten Punkt schließt die Fläche, Eingabetaste oder Doppelklick beendet, Rücktaste nimmt einen Punkt zurück |
+| Freihand | F | Zeichnen |
+| Text, Zahl | T, Z | Ins Display klicken, rechts beschriften |
+
+Punkte eines Linienzugs lassen sich danach ziehen. Die kleinen Punkte dazwischen fügen neue ein, ein Doppelklick entfernt einen.
+
+**Formen bewegen.** Im Abschnitt **Folgt einem Signal** wählst du ein Signal, den Bereich und die Wirkung: füllt sich nach oben oder rechts, dreht sich, verschiebt sich, Bogen wächst. Mit **Bereich** wechselt die Farbe, sobald der Wert darin liegt. So entstehen eigene Balken, Zeiger und Füllstände.
+
+#### Zerlegen
+
+**In Einzelteile zerlegen** löst ein Instrument auf. Danach ist jedes Teil ein eigenes Element, das du verschieben, ändern und löschen kannst. Das geht mit Warntafel, Tastenfeldern, Statuszeile, Meldefeldern, Systemseiten und ganzen Gruppen. Rundanzeigen und Skalen bleiben ein Stück, ihre Teile änderst du unter **Eigenschaften**. **Rückgängig** setzt alles wieder zusammen.
+
+#### Eigenschaften
+
+Rechts steht für jede Skala, jeden farbigen Bereich, jede Zahl und jeden Text ein Abschnitt zum Aufklappen.
 
 - Geänderte Abschnitte sind fett. **↺** stellt einen einzelnen Wert wieder her, **Alle Eigenschaften wie im Original** alle.
 - Der Abschnitt **Bereich – hinzufügen** ergänzt einen farbigen Bereich, sobald du ihm eine Farbe gibst. **Keine** entfernt ihn. Mit **Marke** geht es genauso.
+- **Anzahl** bestimmt bei Tafeln, Tastenfeldern und Listen, wie viele Felder es gibt.
 - In Texten beginnt `|` eine zweite Zeile, `^` druckt das Gradzeichen.
 - **Rollende Ziffern** gilt nur für dieses Instrument: wie in der Kopfleiste, aus, rollt und rastet ein, oder stufenlos.
 - Ohne Haken bei **Als Ganzes skalieren** lassen sich Breite und Höhe frei ziehen. Schrift wird dabei nicht verzerrt, Rundanzeigen bleiben rund.
+- Rahmen um Zahlen wachsen mit der Zahl. Reicht der Platz nicht, wird die Schrift kleiner.
+
+#### Eigene Signale, Schalter und Alarme
+
+Unter **Daten** legst du eigene Namen an, zum Beispiel ein Signal `pressure` von 0 bis 12. Sie stehen danach überall zur Auswahl und im erzeugten Code. Erlaubt sind 16 Signale, 16 Schalter, 4 Tastenziele und 24 Alarme. Ein Tastenziel ist die Variable, in die eine Taste ihren Wert schreibt.
+
+#### Fertiges Projekt
+
+**Projekt speichern** erzeugt eine ZIP-Datei mit allem, was zum Bauen nötig ist:
+
+| Datei | Inhalt |
+| --- | --- |
+| Hauptprogramm | Startet Display und Bus. In `read_values()` trägst du deine Messwerte ein |
+| `design.hpp` | Die Anzeige, dein Datentyp `Design` und die Displaydaten |
+| `design.json` | Dasselbe Design zum Weiterbearbeiten: **JSON öffnen** |
+| `README.md` | Anschlussplan und Bauanleitung für dein Board |
+| `rmui` | Die Bibliothek |
+
+Bis du eigene Werte einträgst, bewegen sich alle Anzeigen von selbst. Änderst du später nur das Aussehen, ersetzt du nur `design.hpp`. Zur Auswahl stehen Arduino UNO R4, RP2350, ESP32-S3 und STM32, je nachdem, was zum Bus des Displays passt.
+
+**Noch nicht auf echter Hardware erprobt.** Geprüft ist, dass die Projekte für alle Kombinationen aus Displayvorlage und Board gegen Ersatz-Header übersetzen. Bei STM32 kommen Takt und Pins aus CubeMX.
+
+Für ein vorhandenes Programm genügt der Code unter **Nur die Anzeige**.
+
+#### Tasten
 
 | Taste | Wirkung |
 | --- | --- |
 | Pfeiltasten | 1 Pixel verschieben, mit Alt 10 Pixel |
 | Umschalt + Pfeiltasten | Größe ändern |
-| Entf | Instrument entfernen, ebenso das ✕ am Rahmen und in der Liste |
+| Umschalt + Klick | Element zur Auswahl nehmen oder herausnehmen |
+| Entf | Auswahl entfernen, ebenso das ✕ am Rahmen und in der Liste |
 | Strg + Z | Rückgängig, bis zu 200 Schritte |
 | Strg + Y oder Strg + Umschalt + Z | Wiederholen |
-| Strg + D | Duplizieren |
+| Strg + C, X, V, D | Kopieren, Ausschneiden, Einfügen, Duplizieren |
+| Strg + A | Alles wählen |
+| Strg + G, mit Umschalt | Gruppieren, Gruppe lösen |
 | Eingabetaste auf einem Instrument der Liste | Auf den nächsten freien Platz setzen |
 
-Bei Instrumenten, die es im Flugzeug mehrfach gibt, wählst du rechts Triebwerk, Seite oder Tank. **Nach hinten** und **Nach vorn** ändern die Reihenfolge beim Zeichnen, etwa für einen Rahmen um mehrere Anzeigen.
+Sind mehrere Elemente gewählt, kannst du sie rechts ausrichten, verteilen, gleich groß machen und gruppieren. In der Liste links blendet **●** ein Element aus, das Schloss schützt es vor Verschieben. Ausgeblendete Elemente fehlen auch im Code.
 
-Der Browser merkt sich das Layout. **Merken** legt es zusätzlich unter einem Namen ab, **JSON speichern** und **JSON öffnen** sichern es als Datei. Rückgängig gilt auch für Display und Darstellung, aber nur bis die Seite neu geladen wird. Bis zu 48 Instrumente sind möglich.
+Der Browser merkt sich das Layout. **Merken** legt es zusätzlich unter einem Namen ab, **JSON speichern** und **JSON öffnen** sichern es als Datei. Rückgängig gilt auch für Display und Darstellung, aber nur bis die Seite neu geladen wird. Bis zu 200 Elemente sind möglich.
 
-Fertige Gruppen bietet der Baukasten nicht an, sie stehen unter **Beispiele** und im Code zur Verfügung ([Kapitel 9](#9-fertige-gruppen)). Früher gespeicherte Layouts mit Gruppen lassen sich weiter öffnen.
-
-Der erzeugte Code zeichnet dasselbe Bild wie die Vorschau. Das prüfen die Tests für jedes Instrument Pixel für Pixel, ausgenommen veränderte Einstellungen von Verlaufskurve und X-Y-Diagramm. Er benutzt `clusters::Data`, die Beispieldaten der Bibliothek. Für dein Programm kannst du sie weiterbenutzen oder durch eigene Signale ersetzen.
+Der erzeugte Code zeichnet dasselbe Bild wie die Vorschau. Das prüfen die Tests für jedes Instrument Pixel für Pixel, ausgenommen veränderte Einstellungen von Verlaufskurve und X-Y-Diagramm.
 
 ---
 
@@ -185,6 +239,8 @@ Der Ablauf ist immer gleich: Io-Objekt anlegen, Panel anlegen, Display anlegen, 
 
 ### RP2350 und RP2040 (Pico SDK)
 
+Am schnellsten geht es mit dem [Baukasten](#der-baukasten): Anzeige gestalten, Board „RP2350“ wählen, Projekt speichern. Von Hand sieht das kleinste Programm so aus. Kern 1 zeichnet, Kern 0 bleibt frei für deine Sensoren:
+
 ```cpp
 #include "pico/stdlib.h"
 #include <rmui/rmui.hpp>
@@ -193,7 +249,7 @@ using namespace rmui;
 
 static Signal<Knots> ias{{0, 800, 200}};     // erlaubt 0 bis 800, nach 200 ms ohne set() veraltet
 
-int main() {
+static void draw() {                         // läuft auf Kern 1
     static rp2350::SpiIo io(spi0, {18, 19, 17, 20, 22, 21});    // SCK, MOSI, CS, DC, RST, TE
     static auto panel = panels::st7789_320x240(io, io.bus(), true);
     static Display<320 * 2 * 16> display(panel);
@@ -201,9 +257,16 @@ int main() {
     panel.begin();
     display.add(Dial{ias}.range(0, 500).readout().named("KT"));
     display.begin();
+    for (;;) display.poll(rp2350::micros());
+}
+
+int main() {
+    rp2350::tune_spi_clock(62500000);        // zuerst: macht den schnellen SPI-Takt möglich
+    stdio_init_all();
+    rp2350::run_on_core1(draw);              // startet Kern 1 mit genug Stapel
     for (;;) {
         ias.set(250);                        // hier dein Messwert
-        display.poll(rp2350::micros());
+        sleep_ms(10);
     }
 }
 ```
@@ -211,11 +274,16 @@ int main() {
 In deiner `CMakeLists.txt`:
 
 ```cmake
+set(PICO_BOARD pico2)                        # RP2350A, vor pico_sdk_import.cmake. Ohne Angabe baut das SDK für den RP2040
 add_subdirectory(pfad/zu/rmui rmui)          # der Ordner rmui aus diesem Projekt
-target_link_libraries(mein_programm rmui pico_stdlib hardware_spi hardware_i2c hardware_dma)
+target_link_libraries(mein_programm rmui pico_stdlib pico_multicore hardware_spi hardware_i2c hardware_dma hardware_clocks)
 ```
 
-Ein vollständiges Projekt mit zwei Displays, bei dem der zweite Kern zeichnet, steht in [`examples/boards/rp2350`](../examples/boards/rp2350).
+- **Immer mit `run_on_core1()` zeichnen.** Das Zeichnen braucht 3,5 bis 8 KB Stapel. Kern 0 und `multicore_launch_core1()` haben nur 2 KB, das Programm würde abstürzen.
+- **Alles zum Display gehört auf einen Kern:** `SpiIo`, Panel, `Display`. Der andere ruft nur `set()` und die Alarme auf.
+- **Zeiten messen:** `display.clock(rp2350::micros)` und dann auf Kern 0 `rp2350::print_times(display)`.
+
+Ein vollständiges Projekt mit zwei Displays und Hinweisen zur ersten Inbetriebnahme steht in [`examples/boards/rp2350`](../examples/boards/rp2350).
 
 ### ESP32 (ESP-IDF 5.x)
 
@@ -583,6 +651,37 @@ Einzelne Grafikelemente gibt es fertig:
 | `TileSymbol{"LOW OIL\nPRESSURE", Role::Caution, aktiv}` | Meldefeld, sichtbar solange `aktiv` wahr ist |
 | `ClockField{sekunden}` | Uhrzeit |
 | `KeySymbol{"ENG", ziel, 3}` | Taste mit Lampe, schreibt 3 nach `ziel` |
+| `AlertField{alarme, id}` | Ein einzelnes Feld einer Warntafel |
+
+### Eigene Formen
+
+Rechtecke, Ellipsen, Bögen und Linienzüge aus [`draw.hpp`](../rmui/include/rmui/draw.hpp). Jede Form kann einem Signal folgen.
+
+```cpp
+Signal<Scalar> tiefe;
+bool luke = false;
+void formen() {
+    display.add(Shape::rect(200).fill(Role::Shade).line(Role::Primary, 2)).at({10, 10, 120, 60});   // Ecken 200 ‰ rund
+    display.add(Shape::rect().fill(Role::Advisory).follow(tiefe, 0, 300, Motion::Up)                 // Füllstand
+        .zone(200, 300, Role::Warning)).at({140, 10, 30, 160});
+    display.add(PathOf{500, 0, 560, 500, 440, 500}.closed().fill(Role::Primary).no_line()            // Zeiger
+        .follow(tiefe, 0, 300, Motion::Turn, -120, 120)).at({200, 10, 160, 160});
+    display.add(Shape::oval().fill(Role::Caution).when(luke)).at({10, 90, 30, 30});                  // nur sichtbar, wenn offen
+}
+```
+
+| Wort | Wirkung |
+| --- | --- |
+| `Shape::rect(rundung)`, `Shape::oval()`, `Shape::arc(von, bis)` | Form. Winkel im Uhrzeigersinn, 0 ist oben |
+| `PathOf{x, y, x, y, …}` | Linienzug, Punkte in Promille der Fläche. Dazu `closed()`, `smooth()`, `arrow()` |
+| `fill(farbe)`, `line(farbe, stärke)`, `no_line()`, `dashed()` | Füllung und Umriss |
+| `turned(grad)`, `pivot(x, y)` | Drehung und Drehpunkt in Promille |
+| `follow(signal, von, bis, bewegung, winkel_von, winkel_bis)` | `Motion::Up`, `Right`, `Turn`, `Sweep`, `MoveY`, `MoveX` oder `None` (nur Farbe) |
+| `size(breite, höhe)` | Größe des beweglichen Teils in Promille, für `MoveX` und `MoveY` |
+| `zone(von, bis, farbe)` | Farbe, solange der Wert darin liegt. Bis zu 3 |
+| `when(schalter)` | Nur sichtbar, solange der Schalter wahr ist |
+
+Eigene Formen haben keine Norm. Ob sie lesbar und eindeutig sind, musst du selbst beurteilen.
 
 Die vollständige Liste aller Methoden steht in den Headern [`instruments.hpp`](../rmui/include/rmui/instruments.hpp) und [`airliner.hpp`](../rmui/include/rmui/airliner.hpp).
 
@@ -669,6 +768,12 @@ void angepasst() {
 | `text(1.2f)` | Größe aller Schriften der Gruppe |
 | `rolling(…)` | [Rollende Ziffern](#13-rollende-ziffern) |
 | `set(Prop::Name, wert, n)` | Jede andere Eigenschaft |
+
+**Nur ein Teil einer Gruppe:** `only(gruppe, n)` nimmt das n-te Instrument heraus.
+
+```cpp
+void teil() { display.add(only(clusters::mvp, 0), daten).place(10, 10); }
+```
 
 `n` sagt, welche von mehreren gemeint ist. Gezählt wird ab 0 in der Reihenfolge, in der gezeichnet wird, je Eigenschaft für sich. Ohne Angabe gilt 0.
 

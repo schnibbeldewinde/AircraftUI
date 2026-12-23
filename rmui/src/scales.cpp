@@ -206,6 +206,16 @@ void check_digit_rate(const Style& s, Report& r, bool gross) {
 }
 // Rolling altitudes count in steps of 20 ft, as on an altimeter; single feet would only blur.
 static int coarse(const char* unit, float span) { return unit[0] == 'F' && unit[1] == 'T' && span >= 400 ? 20 : 1; }
+float widest_number(float lo, float hi, const Digits& d, int dec, bool thousands, float th) {
+    float w = 0, v[4] = {lo, hi, d.init ? d.shown : hi, d.init ? d.live : hi};   // rolling digits show the live value
+    for (float x : v) {
+        char t[24];
+        format(t, x, dec, thousands);
+        for (char* c = t; *c; ++c) if (*c >= '1' && *c <= '9') *c = '0';   // all digits as wide as the widest
+        w = max(w, Canvas::text_width(t, th));
+    }
+    return w;
+}
 static const char* state_text(State st) {
     return st == State::NoData ? "NO DATA" : st == State::Stale ? "OLD" : "FAIL";
 }
@@ -815,7 +825,18 @@ void Readout::latch(uint32_t now, const Style& s) {
 void Readout::draw(Canvas& c, const Style& s) const {
     if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
     float th = text_px(s), yv = bounds.cy();
-    if (framed_) c.frame(bounds, iround(max(1.0f, s.hair)), Role::Secondary);
+    float uw = unit_[0] ? Canvas::text_width(unit_, th) + th * 0.5f : 0;
+    if (framed_) {   // the frame follows the contents
+        char t[24];
+        format(t, digits_.shown, dec_, thousands_);
+        float slot = style_ == Digit::Segment7 ? th * 0.72f : th * 0.86f, num = slot * float(places_ + dec_);
+        if (style_ == Digit::Drum) num = drum_.width(th);
+        else if (digits_.init) num = max(num, style_ == Digit::Segment7 ? Canvas::segments_width(t, th) : Canvas::text_width(t, th));
+        float w = max(num + uw, label ? Canvas::text_width(label, th) : 0.0f) + th * 1.2f, h = (style_ == Digit::Drum ? drum_.height(th) : th) + th * (label ? 2.2f : 0.9f);
+        Rect b{iround(bounds.cx() - w / 2), iround(bounds.cy() - h / 2), iround(w), iround(h)};
+        int x0 = max(b.x, bounds.x), y0 = max(b.y, bounds.y), x1 = min(b.right(), bounds.right()), y1 = min(b.bottom(), bounds.bottom());
+        c.frame({x0, y0, x1 - x0, y1 - y0}, iround(max(1.0f, s.hair)), Role::Secondary);
+    }
     if (label && style_ == Digit::Drum) {
         float h = drum_.height(th);
         c.text({bounds.cx(), bounds.cy() - h / 2 - th * 0.2f}, label, th, Role::Primary);
@@ -826,7 +847,6 @@ void Readout::draw(Canvas& c, const Style& s) const {
     }
     if (!in_.ok()) { draw_failure(c, s, {bounds.x, iround(yv - th), bounds.w, iround(th * 2)}, in_.v.state, th); return; }
     char t[20];
-    float uw = unit_[0] ? Canvas::text_width(unit_, th) + th * 0.5f : 0;
     if (style_ == Digit::Drum) {
         float w = drum_.width(th), xr = bounds.cx() + (w - uw) / 2;
         drum_.draw(c, s, xr, yv, th, Role::Primary, bounds);

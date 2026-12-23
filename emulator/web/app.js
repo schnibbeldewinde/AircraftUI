@@ -92,16 +92,22 @@ const PROP_DE = {
   ZoneFrom: "Von", ZoneTo: "Bis", ZoneColor: "Farbe", LimitAt: "Bei", LimitSignal: "Folgt Signal", LimitColor: "Farbe", LimitMark: "Form", Mirrored: "Striche links", Shaded: "Grauer Hintergrund", Thousands: "Tausendertrennung", Ladder: "Nur Linien (HUD)", Round: "Rund", BankScale: "Querneigungsskala",
   Degrees: "Sichtbare Grad", Lamps: "Lampen", Value: "Wert beim Drücken", Text: "Text", Action: "Handlung", Result: "Text, wenn erledigt", Color: "Farbe", Flag: "Schalter", Size: "Schriftgröße, Faktor", Align: "Ausrichtung", Weight: "Strichstärke", Direction: "Richtung", Upright: "Senkrechte Leitung",
   AngleFrom: "Winkel von", AngleTo: "Winkel bis", CenterX: "Mitte X, ‰", CenterY: "Mitte Y, ‰", Radius: "Radius, ‰", X: "X, ‰", Y: "Y, ‰", W: "Breite, ‰", H: "Höhe, ‰", X2: "Ende X, ‰", Y2: "Ende Y, ‰",
+  Items: "Anzahl", Sweep: "Strahl", Places: "Stellen", Target: "Taste schreibt in", Range: "Reichweite", Seconds: "Sekunden", Normal: "Normalwert", Grid: "Gitter", Stacked: "Gestapelt", Histogram: "Histogramm", Segments: "Segmentschrift", Columns: "Spalten", Edge: "Displayrand",
+  Alert: "Alarm", Level: "Stufe", Look: "Aussehen", Unlit: "Dunkle Felder zeigen", Filled: "Gefüllt", FillColor: "Füllfarbe", Lined: "Umriss", Dashed: "Gestrichelt", Corner: "Ecken rund, ‰", Closed: "Geschlossen", Smooth: "Geglättet", Head: "Pfeilspitze", Motion: "Wirkung", Angle: "Gedreht, °",
+  ShownBy: "Sichtbar nach Signal", ShownBelow: "sichtbar unter",
 };
-const GROUP_DE = { Gauge: "Anzeige", Strip: "Kurzskala", Tape: "Band", Horizon: "Horizont", Compass: "Kompass", Scale: "Skala", Zone: "Bereich", Limit: "Marke", Frame: "Geometrie", Caption: "Text", Number: "Zahl", Clock: "Uhr", Line: "Linie", Box: "Rahmen", Area: "Fläche", Tile: "Meldefeld", Arrow: "Pfeil", Valve: "Ventil", List: "Liste", Row: "Zeile", Keys: "Tasten", Key: "Taste" };
+const GROUP_DE = { Gauge: "Anzeige", Strip: "Kurzskala", Tape: "Band", Horizon: "Horizont", Compass: "Kompass", Scale: "Skala", Zone: "Bereich", Limit: "Marke", Frame: "Geometrie", Caption: "Text", Number: "Zahl", Clock: "Uhr", Line: "Linie", Box: "Rahmen", Area: "Fläche", Tile: "Meldefeld", Arrow: "Pfeil", Valve: "Ventil", List: "Liste", Row: "Zeile", Keys: "Tasten", Key: "Taste", Alerts: "Meldungen", Alert: "Meldung", Shape: "Form", Point: "Punkt", Lamp: "Lampe", Chart: "Diagramm", Map: "Karte", Part: "Teil" };
 const ROLES = ["Background", "Primary", "Secondary", "Command", "Normal", "Caution", "Warning", "Advisory", "OnAlert", "Sky", "Ground", "Shade"];
 const ROLES_DE = ["Hintergrund", "Weiß", "Grau", "Magenta", "Grün", "Gelb", "Rot", "Cyan", "Schwarz auf Meldung", "Himmel", "Boden", "Dunkelgrau"];
 const CHOICES = {   // German words, C++ names
   Numerals: [["keine", "wie entworfen", "passend zur Skala"], null], Side: [["ohne", "darunter", "links", "rechts"], "StripGauge::Value::", ["None", "Below", "Left", "Right"]],
   LimitMark: [["Strich", "Block", "Punkt", "Winkel"], "EngineGauge::Mark::", ["Tick", "Block", "Dot", "Vee"]], Align: [["links", "mittig", "rechts"], "HAlign::", ["Left", "Center", "Right"]],
   Direction: [["Oben", "Rechts", "Unten", "Links"], "ArrowSymbol::Dir::", ["Up", "Right", "Down", "Left"]],
+  Edge: [["Links", "Rechts", "Oben", "Unten"], "SoftKeys::Edge::", ["Left", "Right", "Top", "Bottom"]], Level: [["Warnung", "Vorsicht", "Hinweis"], "Level::", ["Warning", "Caution", "Advisory"]],
+  Look: [["nach Stufe", "Fläche", "Rahmen", "nur Text"], "Look::", ["Level", "Filled", "Framed", "Plain"]],
+  Motion: [["nur Farbe", "Füllstand nach oben", "Füllstand nach rechts", "dreht sich", "Bogen wächst", "wandert senkrecht", "wandert waagerecht"], "Motion::", ["None", "Up", "Right", "Turn", "Sweep", "MoveY", "MoveX"]],
 };
-const T = { Signal: 0, Text: 1, Number: 2, Whole: 3, Switch: 4, Color: 5, Flag: 6, Choice: 7 };
+const T = { Signal: 0, Text: 1, Number: 2, Whole: 3, Switch: 4, Color: 5, Flag: 6, Choice: 7, Variable: 8 };
 let props = [], groups = [];   // [name, type] and names, from the core
 const ROLLS = ["wie in der Kopfleiste", "aus", "rollt und rastet ein", "stufenlos"], ROLL_CPP = ["Inherit", "Off", "Snap", "Smooth"];
 const DIGITS = [0, 1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 26, 27, 34, 40, 44, 47, 54];   // kinds with numbers that can roll
@@ -115,10 +121,11 @@ const KINDS = [
   ["Triebwerksanzeige", "slhcwrajq", 0, 100], ["Kurzskala", "slhcwr", 0, 100, "oil_p1"], ["Variometer", "", 0, 0], ["Gleitpfadanzeige", "", 0, 0], ["Klappenanzeige", "", 0, 0], ["Kompassbogen", "", 0, 0],
   ["Schiebeanzeige", "", 0, 0], ["Balkendiagramm", "zlhtcwv", 0, 150], ["Kreisdiagramm", "z", 0, 0, "fuel_l"], ["Streudiagramm", "sy", 0, 0], ["Polarprofil", "", 0, 0], ["Radar, B-Bild", "", 0, 0], ["Radar, Rundsicht", "", 0, 0], ["Bedrohungsring", "", 0, 0],
   ["Tabelle", "z", 0, 0, "oil"], ["Meldelampe", "g", 0, 3], ["Softkeys", "k", 0, 0], ["Checkliste", "", 0, 0], ["Kraftstoffschema", "", 0, 0], ["Handlungsliste", "", 0, 0],
-  ["Beschriftung, farbig", "C", 0, 3], ["Wert mit Einheit", "sCdPR", 0, 2, "egt"], ["Linie", "CWL", 2, 0], ["Rahmen mit Titel", "C", 0, 3], ["Sammelschiene", "C", 0, 2], ["Pfeil", "CA", 0, 0], ["Ventil", "CVF", 0, 2], ["Meldefeld", "CF", 0, 5], ["Uhr", "sC", 0, 2, "utc"], ["Taste mit Lampe", "CK", 0, 0],
+  ["Beschriftung", "C", 0, 3], ["Wert mit Einheit", "sCdPR", 0, 2, "egt"], ["Linie", "CWL", 2, 0], ["Rahmen mit Titel", "C", 0, 3], ["Sammelschiene", "C", 0, 2], ["Pfeil", "CA", 0, 0], ["Ventil", "CVF", 0, 2], ["Meldefeld", "CF", 0, 5], ["Uhr", "sC", 0, 2, "utc"], ["Taste mit Lampe", "CK", 0, 0],
+  ["Rechteck", "", 0, 0], ["Ellipse", "", 0, 0], ["Bogen, Kreisausschnitt", "", -120, 120], ["Linienzug, Fläche", "", 0, 0], ["Einzelne Meldung", "", 0, 0],
 ];
-const FREE = [48, 49, 50], GRAPHICS = [46, 47, 48, 49, 50, 51, 52, 53, 54, 55];   // free proportions; may lie over other instruments
-const COLOURS = ["Weiß", "Grau", "Grün", "Cyan", "Magenta", "Gelb", "Rot"], COLOUR_CPP = ["Primary", "Secondary", "Normal", "Advisory", "Command", "Caution", "Warning"];
+const FREE = [48, 49, 50, 56, 57, 58, 59], GRAPHICS = [46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59];   // free proportions; may lie over other instruments
+const SOLO = e => e.kind === 25 || e.kind >= 46 && e.kind < SINGLES;   // single elements: every setting is a property
 // Single airliner instruments, clusters::parts in the core: id, name, how many numbers (engine, side or tank) the id takes.
 const PARTS = [
   ["ECAM", [["ecam_epr", "EPR", 2], ["ecam_egt", "EGT", 2], ["ecam_n1_", "N1", 2], ["wide_epr", "EPR, breite Anordnung", 2], ["wide_egt", "EGT, breite Anordnung", 2], ["wide_n1_", "N1, breite Anordnung", 2], ["ecam_n2", "N2 als Zahlen"], ["ecam_ff", "Durchfluss F.F"], ["ecam_fob", "Kraftstoff FOB"], ["ecam_limit", "Schubgrenze CL"], ["fire_actions", "Handlungsliste ENG FIRE"], ["landing_memo", "Memo Landung"], ["takeoff_memo", "Memo Start"], ["ecam_memo", "Memo-Zeilen"]]],
@@ -132,14 +139,15 @@ const SINGLES = KINDS.length;   // from here on blocks of the core, known by the
 for (const [, list] of PARTS) for (const [id, name, n] of list) KINDS.push([name, n ? "N" : "", 0, 0, null, id, n || 0]);
 const GROUPS_AT = KINDS.length;   // from here on: whole clusters, only for layouts saved earlier
 const TYPES = [["Rund", [0, 1, 2, 5, 3, 4, 11]], ["Skalen, Bänder", [6, 7, 27, 8, 9, 10]], ["Zahlen", [12, 13, 14, 40]], ["Fluglage", [15, 16, 32, 28, 23]], ["Navigation", [17, 31, 29]],
-  ["Triebwerk", [26, 30, 44]], ["Alarme, Listen", [19, 20, 21, 22, 41, 45, 43]], ["Diagramme", [18, 33, 34, 35, 36]], ["Karte, Radar", [24, 37, 38, 39]], ["Text, Tasten", [25, 42]]];
+  ["Triebwerk", [26, 30, 44]], ["Alarme, Listen", [19, 20, 60, 21, 22, 41, 45, 43]], ["Diagramme", [18, 33, 34, 35, 36]], ["Karte, Radar", [24, 37, 38, 39]], ["Text, Tasten", [25, 42, 55]], ["Zeichnen", [56, 57, 58, 59, 46, 47, 48, 51, 49, 50]]];
 const AIR_AT = TYPES.length;   // types of the section "Verkehrsflugzeug"
 TYPES.push(["Grafikelemente", GRAPHICS], ...PARTS.map(([t, list]) => [t, list.map(p => KINDS.findIndex(k => k[5] === p[0]))]));
 const START = {   // values of a new instrument that differ from the usual ones
   25: { label: "NAV" }, 33: { aux: "rpm2", more: ["torque"] }, 34: { aux: "fuel_r" }, 35: { aux: "egt" }, 40: { aux: "egt", more: ["volts"] }, 41: { label: "PUMP L" }, 42: { label: "FUEL,ENG,CHECK" }, 43: { label: "BEFORE LANDING" },
   46: { label: "EGT" }, 47: { label: "EGT", caution: 4 }, 49: { label: "FUEL QTY-KG" }, 50: { label: "AC 1" }, 53: { label: "LOW OIL,PRESSURE" }, 55: { label: "EL/AC" },
+  56: { props: [["Corner", 0, 250]] }, 58: { props: [["Size", 0, 3]] }, 59: { pts: [30, 950, 250, 300, 500, 700, 750, 60, 970, 500] },
 };
-const state = { mode: "examples", tab: "display", ex: "engine", slots: ["engine"], sel: 0, scenario: "flight", paused: false, t: 0, zoom: "fit", view: "", off: new Set(), manual: {}, page: 0, kit: null, kitSel: -1, type: 0, pend: null };
+const state = { mode: "examples", tab: "display", ex: "engine", slots: ["engine"], sel: 0, scenario: "flight", paused: false, t: 0, zoom: "fit", view: "", off: new Set(), manual: {}, page: 0, kit: null, kitSel: -1, more: [], type: 0, pend: null };
 const rest = {};   // signals the demo does not move, with their first value
 let sigIds = [], exIds = [], screens = [], last = 0, due = [], clock = 0;
 
@@ -156,6 +164,9 @@ async function start() {   // the core and the names it brings along
   for (let i = 0; i < W.flag_count(); i++) { FLAG_CPP.push(str(W.flag_text(i, 0))); FLAGS.push(umlaut(str(W.flag_text(i, 1)))); }
   props = Array.from({ length: W.prop_count() }, (_, i) => [str(W.prop_name(i)), W.prop_type(i)]); groups = Array.from({ length: W.group_count() }, (_, i) => str(W.group_name(i)));
   sigIds.forEach((id, i) => { if (!W.signal_state(i, 0)) rest[id] = W.signal_value(i, 0); });
+  for (let i = 0; i < W.int_count(); i++) { INTS.push(str(W.int_text(i, 0))); INT_NAMES.push(str(W.int_text(i, 1))); }
+  Object.assign(own, { sig: W.own_first(), flag: W.own_first_flag(), num: W.own_first_int() });
+  alertsAsBuilt = alertsNow();
   exIds.forEach(id => KINDS.push([EX[id]?.[0] || id, "B", 0, 0, null, id]));   // whole clusters are blocks as well
 }
 async function boot() {
@@ -176,6 +187,7 @@ const applyRoll = () => { state.slots.forEach((_, i) => { slot(i); W.options_set
 function loadExample(id) {
   state.ex = id; state.sel = 0; state.page = 0;
   state.slots = GROUPS[id] || [id];
+  applyOwn();
   state.slots.forEach((e, i) => { slot(i).example_load(exIndex(e), 0); if (id === "cockpit") { W.options_set(2, 450); W.options_set(1, 0); } });
   applyRoll();
   history.replaceState(null, "", "#" + id);
@@ -190,7 +202,7 @@ function buildScreens() {
     slot(i);
     const w = W.panel_get(0), h = W.panel_get(1);
     const cv = el("canvas", { width: w, height: h, "aria-label": "Display " + (i + 1) });
-    const d = el("div", { class: "screen" + (W.panel_get(5) ? " round" : "") + (state.slots.length > 1 && i === state.sel ? " sel" : ""), onpointerdown: ev => { if (state.mode === "kit") kitDown(ev); else { const r = d.getBoundingClientRect(), k = screens[i].k; slot(i).touch(Math.floor((ev.clientX - r.left) / k), Math.floor((ev.clientY - r.top) / k)); state.page = slot(state.sel).page_now(); } if (state.slots.length > 1 && state.sel !== i) { state.sel = i; buildScreens(); renderPanel(); } } }, cv);
+    const d = el("div", { class: "screen" + (W.panel_get(5) ? " round" : "") + (state.slots.length > 1 && i === state.sel ? " sel" : ""), onpointerdown: ev => { if (state.mode === "kit") { kitDown(ev); if (state.tool || ev.target.tagName !== "CANVAS") return; } else { const r = d.getBoundingClientRect(), k = screens[i].k; slot(i).touch(Math.floor((ev.clientX - r.left) / k), Math.floor((ev.clientY - r.top) / k)); state.page = slot(state.sel).page_now(); } if (state.slots.length > 1 && state.sel !== i) { state.sel = i; buildScreens(); renderPanel(); } } }, cv);
     box.append(d);
     return { cv, ctx: cv.getContext("2d"), d, w, h, mm: W.panel_get(2) };
   });
@@ -203,10 +215,10 @@ function fitScreens() {
   const bw = Math.max(200, box.clientWidth - 40 - (cols - 1) * 30) / cols, bh = Math.max(200, box.clientHeight - 40 - (rows - 1) * 30) / rows;
   for (const s of screens) {
     let k = state.zoom === "fit" ? Math.min(bw / s.w, bh / s.h) : state.zoom === "mm" ? s.mm * 96 / 25.4 / s.w : +state.zoom / (window.devicePixelRatio || 1);
-    if (state.zoom === "fit" && k > 1) k = Math.floor(k);
+    if (state.zoom === "fit" && k > 1) k = state.mode === "kit" ? Math.floor(k * 2) / 2 : Math.floor(k);   // the kit needs room for the mouse
     s.k = k;
     s.d.style.width = s.w * k + "px"; s.d.style.height = s.h * k + "px";
-    s.d.classList.toggle("smooth", k < 1);
+    s.d.classList.toggle("smooth", k < 1 || k % 1 === .5);
   }
 }
 
@@ -235,7 +247,7 @@ function frame(now) {
 }
 function feed() {
   const sc = state.scenario;
-  if (sc !== "frozen" || state.wasT === undefined) { if (sc !== "manual" && !(sc === "frozen")) W.demo(state.t); }
+  if (sc !== "frozen" || state.wasT === undefined) { if (sc !== "manual" && !(sc === "frozen")) W.demo(state.t); if (sc !== "manual" && sc !== "frozen") moveOwn(state.t); }
   if (sc === "manual") for (const [id, v] of Object.entries(state.manual)) W.signal_set(sigIds.indexOf(id), v);
   if (sc === "fire") W.signal_set(sigIds.indexOf("oil"), Math.max(0.4, 5 - state.t % 20 * 0.6));
   if (sc === "failure") for (const id of ["pitch", "roll", "oil"]) W.signal_invalidate(sigIds.indexOf(id));
@@ -245,7 +257,7 @@ function setScenario(v) {
   if (state.scenario === "manual" && v !== "manual") for (const [id, x] of Object.entries(rest)) W.signal_set(sigIds.indexOf(id), x);
   state.scenario = v;
   if (v === "manual") sigIds.forEach((id, i) => { state.manual[id] = clampN(W.signal_value(i, clock), W.signal_limit(i, 0), W.signal_limit(i, 1)); });
-  W.alert_set(0, v === "fire"); W.alert_set(2, v === "fire");
+  alertById(0, v === "fire"); alertById(2, v === "fire");
   if (state.tab === "data") renderPanel();
 }
 const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -281,7 +293,7 @@ function renderLeft() {
     const list = q ? all.filter(i => (KINDS[i][0] + " " + (KINDS[i][5] || "") + " " + TYPES.find(t => t[1].includes(i))[0]).toLowerCase().includes(q)) : TYPES[state.type][1];
     nav.replaceChildren(el("div", { class: "pick" }, el("input", { type: "search", id: "find", placeholder: "Instrument suchen", "aria-label": "Instrument suchen", value: state.find || "", oninput: e => { state.find = e.target.value; disarm(); renderLeft(); const f = $("#find"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }), el("h2", {}, "Typ"), types(0, AIR_AT), el("h2", {}, "Verkehrsflugzeug"), types(AIR_AT),
       state.type >= AIR_AT && W.options_get(1) !== AIRLINER ? el("button", { id: "airtheme", title: "Stellt unter Display das Theme um", onclick: () => { opt(1, AIRLINER); renderLeft(); renderPanel(); } }, "Farben wie im Original einstellen") : "",
-      el("h2", {}, q ? `Gefunden (${list.length})` : "Instrument"), el("div", { class: "kinds" }, ...list.map(kind))), el("h2", { id: "placedhead" }), el("div", { class: "placed", id: "placed" }));
+      el("h2", {}, q ? `Gefunden (${list.length})` : "Instrument"), el("div", { class: "kinds" }, ...list.map(kind))), el("h2", { id: "placedhead" }), el("div", { class: "placed", id: "placed", title: "Oben liegt vorn" }));
     kitUi();
   }
 }
@@ -331,17 +343,19 @@ function displayTab() {
   if (state.mode === "examples") {
     const pages = [0, 1, 2, 3, 4, 5].filter(i => W.page_size(i) > 0);
     if (pages.length > 1) out.unshift(el("h2", {}, "Seite"), el("div", { class: "seg", style: "margin-bottom:12px" }, ...pages.map(i => el("button", { "aria-pressed": String(i === state.page), onclick: () => { state.page = i; W.show_page(i); renderPanel(); } }, String(i + 1)))));
+    if (state.slots[state.sel] !== "collage") out.unshift(el("div", { class: "btns" }, el("button", { title: "Öffnet dieses Display im Baukasten, in seine Instrumente zerlegt", onclick: editExample }, "Im Baukasten bearbeiten")));
   } else out.unshift(...kitTab());
   return out;
 }
 
 function dataTab() {
   const manual = state.scenario === "manual";
-  return [el("p", { class: "hint" }, manual ? "Werte mit den Reglern setzen. Das Häkchen schaltet ein Signal gültig oder ungültig." : "Die Werte laufen aus dem Szenario. Sobald du einen Regler bewegst, wechselt es auf „Manuell“."),
+  return [...ownTab(), el("p", { class: "hint" }, manual ? "Werte mit den Reglern setzen. Das Häkchen schaltet ein Signal gültig oder ungültig." : "Die Werte laufen aus dem Szenario. Sobald du einen Regler bewegst, wechselt es auf „Manuell“."),
     el("h2", {}, "Signale"),
     el("input", { type: "search", id: "sigfind", placeholder: "Signal suchen", "aria-label": "Signal suchen", value: state.sigFind || "", oninput: e => { state.sigFind = e.target.value; findSignals(); } }),
     ...sigIds.map((id, i) => {
-      const a = W.signal_limit(i, 0), b = W.signal_limit(i, 1), v = manual ? state.manual[id] : W.signal_value(i, clock), name = umlaut(str(W.signal_text(i, 1)));
+      if (!sigShown(i)) return "";
+      const a = W.signal_limit(i, 0), b = W.signal_limit(i, 1), v = manual ? state.manual[id] : W.signal_value(i, clock), name = sigLabel(i);
       return el("div", { class: "sig", "data-sig": id }, el("span", {}, name),
         el("input", { type: "range", min: a, max: b, step: (b - a) / 200, value: v, "aria-label": name, oninput: e => { if (state.scenario !== "manual") { setScenarioUi("manual", false); } state.manual[id] = +e.target.value; } }),
         el("output", {}, ""), el("input", { type: "checkbox", checked: !state.off.has(id), title: "Signal gültig", "aria-label": name + " gültig", onchange: e => { e.target.checked ? state.off.delete(id) : state.off.add(id); if (e.target.checked && id in rest) W.signal_set(i, state.manual[id] ?? rest[id]); } }));
@@ -349,7 +363,7 @@ function dataTab() {
     el("h2", {}, "Alarme"),
     ...Array.from({ length: W.alert_count() }, (_, i) => el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!W.alert_active(i), onchange: e => W.alert_set(i, +e.target.checked) }), str(W.alert_name(i)), el("span", { class: ["shall", "should", "project"][W.alert_level(i)] }, ["Warnung", "Vorsicht", "Hinweis"][W.alert_level(i)]))),
     el("h2", {}, "Schalter"),
-    ...FLAGS.map((n, i) => FLAG_CPP[i] === "yes" || FLAG_CPP[i] === "no" ? "" : el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!W.flag_get(i), onchange: e => W.flag_set(i, +e.target.checked) }), n)), ...boardTab()];
+    ...FLAGS.map((_, i) => FLAG_CPP[i] === "yes" || FLAG_CPP[i] === "no" || !flagShown(i) ? "" : el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!W.flag_get(i), onchange: e => W.flag_set(i, +e.target.checked) }), flagLabel(i))), ...boardTab()];
 }
 const umlaut = s => s.replace(/oe/g, "ö").replace(/ae/g, "ä").replace(/Oe/g, "Ö").replace(/luegel/g, "lügel").replace(/Aussen/g, "Außen");
 function findSignals() { const q = (state.sigFind || "").toLowerCase(); document.querySelectorAll("[data-sig]").forEach(r => { r.hidden = !!q && !(r.dataset.sig + " " + r.firstChild.textContent).toLowerCase().includes(q); }); }
@@ -397,7 +411,7 @@ function setupCode() {
 function codeTab() {
   const body = state.mode === "kit" ? kitCode() : SNIPPETS[state.slots[state.sel]] || "";
   const all = `#include <rmui/rmui.hpp>\n#include <rmui/clusters.hpp>\nusing namespace rmui;\nusing clusters::Data;\n\n${setupCode()}\n\n${body}\n`;
-  return [el("p", { class: "hint" }, "Dieser Code läuft unverändert auf dem Board. „Data“ enthält deine Signale."),
+  return [...(state.mode === "kit" ? projectTab() : [el("p", { class: "hint" }, "Für ein fertiges Projekt das Beispiel unter „Display“ im Baukasten öffnen.")]), el("h2", {}, "Nur die Anzeige"), el("p", { class: "hint" }, "Dieser Code läuft unverändert auf dem Board. „v“ enthält deine Signale."),
     el("div", { class: "btns" }, el("button", { onclick: e => copy(all, e.target) }, "Kopieren"), el("button", { onclick: () => download("cluster.hpp", all) }, "Als Datei speichern"), el("button", { onclick: savePng }, "Bild speichern")),
     el("pre", {}, body), el("h2", {}, "Display und Optionen"), el("pre", {}, setupCode())];
 }
@@ -432,32 +446,34 @@ const storeKit = () => { try { localStorage.setItem("rmui-kit", hist.now); } cat
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function changeTag(a, b) {
   if (a.items.length !== b.items.length) return "";
-  return ["panel", "options"].filter(k => !same(a[k], b[k])).join() + "|" + b.items.map((e, i) => same(e, a.items[i]) ? "" : i + Object.keys(e).filter(k => !same(e[k], a.items[i][k])).join()).join("");
+  return ["panel", "options", "signals", "flags", "ints", "alerts"].filter(k => !same(a[k], b[k])).join() + "|" + b.items.map((e, i) => same(e, a.items[i]) ? "" : i + Object.keys(e).filter(k => !same(e[k], a.items[i][k])).join()).join("");
 }
 function travel(from, to) {
   if (state.mode !== "kit" || !from.length) return;
-  disarm();
+  disarm(); setTool("");
   const old = state.kit.items;
   to.push(hist.now); hist.now = from.pop(); hist.tag = "";
   state.kit = JSON.parse(hist.now);
   const n = state.kit.items, i = n.findIndex((e, k) => !same(e, old[k]));
-  state.kitSel = i >= 0 && n.length >= old.length ? i : n.length === old.length ? state.kitSel : -1;   // show what came back
+  pickOnly(i >= 0 && n.length >= old.length ? i : n.length === old.length ? state.kitSel : -1);   // show what came back
   showKit(); storeKit();
 }
 const undo = () => travel(hist.undo, hist.redo), redo = () => travel(hist.redo, hist.undo);
 const validProp = q => {
   if (!Array.isArray(q) || q.length !== 3 || !Number.isInteger(q[1]) || q[1] < 0) return false;
   const t = props.find(x => x[0] === q[0])?.[1], v = q[2];
-  return t === T.Signal ? sigIds.includes(v) : t === T.Flag ? FLAG_CPP.includes(v) : t === T.Text ? typeof v === "string" : t !== undefined && typeof v === "number" && Number.isFinite(v);
+  return t === T.Signal ? sigIds.includes(v) : t === T.Flag ? FLAG_CPP.includes(v) : t === T.Variable ? INTS.includes(v) : t === T.Text ? typeof v === "string" : t !== undefined && typeof v === "number" && Number.isFinite(v);
 };
-function validKit(k) {
-  if (Array.isArray(k?.items)) for (const e of k.items) if (e?.block) e.kind = KINDS.findIndex(q => q[5] === e.block);   // the list of clusters may grow
-  const num = x => typeof x === "number" && Number.isFinite(x);
-  return !!k && Array.isArray(k.panel) && k.panel.length === 10 && k.panel.every(num) && Array.isArray(k.options) && k.options.length === 11 && k.options.every(num) && Array.isArray(k.items) && k.items.length <= 48 &&
-    k.items.every(e => KINDS[e.kind] && (e.side === undefined || Number.isInteger(e.side) && e.side >= (KINDS[e.kind][6] ? 1 : 0) && e.side <= (KINDS[e.kind][6] || 0)) && [e.x, e.y, e.w, e.h, e.lo, e.hi, e.step, e.text, e.opts].every(num) && sigIds.includes(e.s) && (e.aux === "" || sigIds.includes(e.aux)) && typeof e.label === "string" &&
-      (e.roll === undefined || Number.isInteger(e.roll) && e.roll >= 0 && e.roll <= 3) && (e.props === undefined || Array.isArray(e.props) && e.props.length <= 400 && e.props.every(validProp)) &&
-      (e.more === undefined || Array.isArray(e.more) && e.more.length <= 2 && e.more.every(x => x === "" || sigIds.includes(x))));
+const isNum = x => typeof x === "number" && Number.isFinite(x);
+function validItem(e) {
+  if (e?.block) e.kind = KINDS.findIndex(q => q[5] === e.block);   // the list of clusters may grow
+  const maybe = (v, f) => v === undefined || f(v);
+  return !!e && !!KINDS[e.kind] && maybe(e.side, v => Number.isInteger(v) && v >= (KINDS[e.kind][6] ? 1 : 0) && v <= (KINDS[e.kind][6] || 0)) && [e.x, e.y, e.w, e.h, e.lo, e.hi, e.step, e.text, e.opts].every(isNum) && sigIds.includes(e.s) && (e.aux === "" || sigIds.includes(e.aux)) && typeof e.label === "string" &&
+    maybe(e.roll, v => Number.isInteger(v) && v >= 0 && v <= 3) && maybe(e.props, v => Array.isArray(v) && v.length <= 400 && v.every(validProp)) && maybe(e.more, v => Array.isArray(v) && v.length <= 2 && v.every(x => x === "" || sigIds.includes(x))) &&
+    maybe(e.only, v => Number.isInteger(v) && v >= 0 && e.kind >= SINGLES) && maybe(e.z, v => isNum(v) && v > 0) && maybe(e.group, Number.isInteger) && maybe(e.name, v => typeof v === "string") &&
+    (e.kind === 59 ? Array.isArray(e.pts) && e.pts.length >= 4 && e.pts.length <= 128 && e.pts.length % 2 === 0 && e.pts.every(v => Number.isInteger(v) && Math.abs(v) < 32000) : e.pts === undefined);
 }
+const validKit = k => !!k && Array.isArray(k.panel) && k.panel.length === 10 && k.panel.every(isNum) && Array.isArray(k.options) && k.options.length === 11 && k.options.every(isNum) && Array.isArray(k.items) && k.items.length <= FULL && k.items.every(validItem) && validOwn(k);
 function openKit() {
   state.slots = ["kit"]; state.sel = 0;
   if (!thumbs.length) makeThumbs();
@@ -466,8 +482,8 @@ function openKit() {
 }
 function showKit() {
   slot(0); W.panel_set(...state.kit.panel); state.kit.options.forEach((v, i) => W.options_set(i, v));
-  applyRoll();
-  applyKit(); buildScreens(); renderPanel(); kitUi();
+  applyRoll(); applyOwn();
+  applyKit(); buildScreens(); renderPanel(); kitUi(); toolUi();
 }
 const partId = e => KINDS[e.kind][5] + (e.side || "");
 const partNo = {};
@@ -479,16 +495,21 @@ function coreKind(e, i) {
   return 200 + partNo[id];
 }
 function addItem(e, i) {
-  const kind = coreKind(e, i), p = W.kit_text(i), b = new TextEncoder().encode(e.label.replace(/[^\x20-\x7e]/g, "").slice(0, 23));
+  if (e.hide) return;
+  const kind = coreKind(e, i), p = W.kit_text(i), b = new TextEncoder().encode(e.label.replace(/[^\x20-\x7e]/g, "").slice(0, 60));
   new Uint8Array(W.memory.buffer).set([...b, 0], p);
   const n = x => x == null || x === "" ? 1e20 : x;
   (e.more || []).forEach(m => W.kit_more(sigIds.indexOf(m)));
+  if (e.only !== undefined) W.kit_only(e.only);
+  if (e.z) W.kit_shape(...shapeOf(e), e.z);
+  if (e.pts) new Int16Array(W.memory.buffer, W.kit_path(e.pts.length / 2), e.pts.length).set(e.pts);
   W.kit_add(kind, i, e.x, e.y, e.w, e.h, sigIds.indexOf(e.s), e.aux ? sigIds.indexOf(e.aux) : -1, e.lo, e.hi, e.step, n(e.caution), n(e.warning), e.text, e.opts);
   if (e.roll) W.kit_roll(i, e.roll);
   for (const [name, k, v] of sorted(e.props)) {
     const p = props.findIndex(q => q[0] === name), t = props[p]?.[1];
     if (t === T.Signal) W.kit_signal(i, p, k, sigIds.indexOf(v));
     else if (t === T.Flag) W.kit_flag(i, p, k, FLAG_CPP.indexOf(v));
+    else if (t === T.Variable) W.kit_variable(i, p, k, INTS.indexOf(v));
     else if (t === T.Text) { new Uint8Array(W.memory.buffer).set([...new TextEncoder().encode(asText(v)), 0], W.kit_scratch()); W.kit_string(i, p, k); }
     else if (t !== undefined) W.kit_number(i, p, k, v);
   }
@@ -496,17 +517,20 @@ function addItem(e, i) {
 const asText = v => String(v).replaceAll("|", "\n").replace(/[^\x20-\x7e\n]/g, "").slice(0, 60);
 const sorted = list => [...(list || [])].sort((a, b) => props.findIndex(q => q[0] === a[0]) - props.findIndex(q => q[0] === b[0]) || a[1] - b[1]);   // scale before sections
 function setProp(e, name, n, v) {   // undefined = as designed
-  const rest = (e.props || []).filter(q => q[0] !== name || q[1] !== n);
-  if (v !== undefined) rest.push([name, n, v]);
-  if (rest.length) e.props = rest; else delete e.props;
+  changeKept(e, () => putProp(e, name, n, v));
+  if (name === "Items" && e.props) {   // settings of rows that are gone
+    const now = readProps(state.kit.items.indexOf(e));
+    e.props = e.props.filter(q => now.some(x => x.name === q[0] && x.n === q[1])); if (!e.props.length) delete e.props;
+  }
   kitChanged(true);
 }
 function applyKit() {
   slot(0); W.kit_clear();
   state.kit.items.forEach(addItem);
   if (state.pend?.on) addItem(state.pend.e, state.kit.items.length);
+  if (state.draft) addItem(state.draft, state.kit.items.length);
 }
-const newItem = kind => { const k = KINDS[kind]; return { kind, x: 0, y: 0, w: W.panel_get(0), h: W.panel_get(1), s: k[4] || "rpm1", aux: "", lo: k[2], hi: k[3], step: 0, caution: null, warning: null, text: 1, opts: (FREE.includes(kind) ? 0 : 256) | +(k[1].includes("r")), label: "", ...(k[5] ? { block: k[5], side: k[6] ? 1 : 0 } : {}), ...START[kind] }; };
+const newItem = kind => { const k = KINDS[kind]; return { kind, x: 0, y: 0, w: W.panel_get(0), h: W.panel_get(1), s: k[4] || "rpm1", aux: "", lo: k[2], hi: k[3], step: 0, caution: null, warning: null, text: 1, opts: (FREE.includes(kind) ? 0 : 256) | +(k[1].includes("r")), label: "", ...(k[5] ? { block: k[5], side: k[6] ? 1 : 0 } : {}), ...structuredClone(START[kind] || {}) }; };
 
 const AIRLINER = 11;   // index in THEMES
 // Pictures for the list, drawn by the core in a slot that the kit does not use.
@@ -518,7 +542,7 @@ function makeThumbs() {
     const e = newItem(kind);
     W.options_set(1, kind < 46 ? 0 : AIRLINER);
     Object.assign(e, { x: 4, y: 4, w: w - 8, h: h - 8, opts: e.opts | 256 });
-    W.kit_clear(); addItem(e, 63);
+    W.kit_clear(); addItem(e, 255);
     for (let n = kind === 18 || kind === 35 ? 60 : 1; n--;) { W.demo(state.t - n * .5); W.render(clock += 500); }   // curves need a history
     const cv = el("canvas", { width: w, height: h, "aria-hidden": "true" });
     cv.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(W.memory.buffer, W.framebuffer(), w * h * 4), w, h), 0, 0);
@@ -529,12 +553,12 @@ function makeThumbs() {
 
 // Placing: the new instrument hangs on the pointer, drawn by the core, until it is put down.
 let drag = false, viaTouch = false;
-const FULL = 48;
+const FULL = 200;
 function arm(kind) {
   if (state.kit.items.length >= FULL) { $("#kithint").textContent = `Mehr als ${FULL} Instrumente sind nicht möglich.`; return; }
   slot(0);
   const e = newItem(kind), i = state.kit.items.length, s = screens[0];
-  selectKit(-1);
+  setTool(""); selectKit(-1);
   state.pend = { e, on: true }; applyKit();
   const n = natural(i), z = Math.min(1, s.w / n[0], s.h / n[1]);
   e.w = Math.round(n[0] * z); e.h = Math.round(n[1] * z);
@@ -547,7 +571,7 @@ function movePend(ev) {
   p.on = x >= 0 && y >= 0 && x < s.w && y < s.h;
   if (!p.on) { if (was) { applyKit(); decorate(); } return; }
   p.e.x = clampN(Math.round(x - p.e.w / 2), 0, s.w - p.e.w); p.e.y = clampN(Math.round(y - p.e.h / 2), 0, s.h - p.e.h);
-  const g = ev.altKey ? [] : snap(p.e);
+  const g = ev.altKey ? [] : snap(p.e, []);
   applyKit(); decorate(g);
 }
 function putDown(more) {
@@ -555,7 +579,7 @@ function putDown(more) {
   state.pend = null; drag = false;
   state.kit.items.push(e);
   if (more) { kitChanged(false, true); arm(e.kind); return; }
-  state.kitSel = state.kit.items.length - 1; state.tab = "display";
+  pickOnly(state.kit.items.length - 1); state.tab = "display";
   kitChanged(true, true); focusBox();
 }
 function placeFree(kind) {   // keyboard: first free place, smaller if necessary
@@ -571,8 +595,9 @@ function placeFree(kind) {   // keyboard: first free place, smaller if necessary
 }
 function kitDown(ev) {
   if (ev.button) return;
-  if (state.pend) { ev.preventDefault(); movePend(ev); if (state.pend.on) putDown(ev.shiftKey); }
-  else if (ev.target.tagName === "CANVAS") selectKit(-1);
+  if (state.tool) toolDown(ev);
+  else if (state.pend) { ev.preventDefault(); movePend(ev); if (state.pend.on) putDown(ev.shiftKey); }
+  else if (ev.target.tagName === "CANVAS") bandDown(ev);
 }
 function kitWheel(ev) {
   const p = state.pend;
@@ -582,115 +607,141 @@ function kitWheel(ev) {
   p.e.w = Math.round(n[0] * z); p.e.h = Math.round(n[1] * z);
   movePend(ev);
 }
-const loose = e => GRAPHICS.includes(e.kind);
+const loose = e => GRAPHICS.includes(e.kind) || e.only !== undefined || !!e.hide;
 const hits = (e, own) => !loose(e) && state.kit.items.some(o => o !== own && !loose(o) && e.x < o.x + o.w && o.x < e.x + e.w && e.y < o.y + o.h && o.y < e.y + e.h);
-// Pulls e to edges and centre lines of the display and the other instruments; returns the lines to show.
-function snap(e) {
+// Pulls b to edges and centre lines of the display and of all elements but those in `skip`, or to the grid; returns the lines to show.
+function snap(b, skip) {
   const s = screens[0], out = [];
   for (const [p, l, full] of [["x", "w", s.w], ["y", "h", s.h]]) {
+    if (state.grid) { b[p] = clampN(toGrid(b[p]), 0, Math.max(0, full - b[l])); continue; }
     let best = null;
-    for (const line of [0, full / 2, full, ...state.kit.items.filter(o => o !== e).flatMap(o => [o[p], o[p] + o[l] / 2, o[p] + o[l]])])
-      for (const part of [0, .5, 1]) { const d = line - e[p] - e[l] * part; if (Math.abs(d) <= 6 / s.k && (!best || Math.abs(d) < Math.abs(best[0]))) best = [d, line]; }
+    for (const line of [0, full / 2, full, ...state.kit.items.filter(o => !skip.includes(o) && !o.hide).flatMap(o => [o[p], o[p] + o[l] / 2, o[p] + o[l]])])
+      for (const part of [0, .5, 1]) { const d = line - b[p] - b[l] * part; if (Math.abs(d) <= 6 / s.k && (!best || Math.abs(d) < Math.abs(best[0]))) best = [d, line]; }
     if (!best) continue;
-    const at = Math.round(e[p] + best[0]);
-    if (at >= 0 && at + e[l] <= full) { e[p] = at; out.push([p, best[1]]); }
+    const at = Math.round(b[p] + best[0]);
+    if (at >= 0 && at + b[l] <= full) { b[p] = at; out.push([p, best[1]]); }
   }
   return out;
 }
-function decorate(guides = []) {   // frame of the new instrument, guide lines, red frames where instruments overlap
+function decorate(guides = []) {   // frame of the new instrument, guide lines, grid, points of a path, red frames where instruments overlap
   const s = screens[0], p = state.pend, px = v => v * s.k + "px";
-  s.d.querySelectorAll(".ghost,.guide").forEach(x => x.remove());
+  s.d.querySelectorAll(".ghost,.guide,.grid").forEach(x => x.remove());
   $("#screens").classList.toggle("placing", !!p);
+  if (state.grid) { const g = el("div", { class: "grid" }); g.style.backgroundSize = `${px(state.grid)} ${px(state.grid)}`; s.d.append(g); }
   if (p?.on) { const b = el("div", { class: "box ghost" + (hits(p.e) ? " over" : "") }); Object.assign(b.style, { left: px(p.e.x), top: px(p.e.y), width: px(p.e.w), height: px(p.e.h) }); s.d.append(b); }
   for (const [a, v] of guides) { const g = el("div", { class: "guide" }); Object.assign(g.style, a === "x" ? { left: px(v), top: 0, width: "1px", height: "100%" } : { top: px(v), left: 0, height: "1px", width: "100%" }); s.d.append(g); }
-  s.d.querySelectorAll(".box:not(.ghost)").forEach((b, i) => { const e = state.kit.items[i]; if (!e) return; b.classList.toggle("over", hits(e, e)); b.style.zIndex = i === state.kitSel ? 50 : state.kit.items.filter(o => o.w * o.h > e.w * e.h).length + 1; });
+  const now = sels();
+  s.d.querySelectorAll(".box:not(.ghost)").forEach(b => { const i = +b.dataset.i, e = state.kit.items[i]; if (!e) return; b.classList.toggle("over", hits(e, e)); b.style.zIndex = now.includes(i) ? 500 : state.kit.items.filter(o => o.w * o.h > e.w * e.h).length + 1; });
+  pointHandles();
 }
-function selectKit(i) {
-  if (state.kitSel === i) return;
-  state.kitSel = i; if (i >= 0) state.tab = "display";
-  screens[0].d.querySelectorAll(".box:not(.ghost)").forEach((x, j) => x.classList.toggle("sel", j === i));
-  decorate(); renderPanel(); kitUi();
-}
-const focusBox = () => screens[0].d.querySelector(".box.sel")?.focus({ preventScroll: true });
-function duplicate() {
-  const e = state.kit.items[state.kitSel];
-  if (!e || state.kit.items.length >= FULL) return;
-  state.kit.items.push({ ...e, x: clampN(e.x + 10, 0, screens[0].w - e.w), y: clampN(e.y + 10, 0, screens[0].h - e.h) });
-  state.kitSel = state.kit.items.length - 1;
-  kitChanged(true, true); focusBox();
-}
+const focusBox = () => screens[0].d.querySelector(".box.lead")?.focus({ preventScroll: true });
 // Toolbar, list of the placed instruments, chosen instrument on the left.
+const NAMELESS = [8, 9, 10, 15, 16, 17, 19, 20, 21, 22, 23, 24, 28, 29, 30, 31, 32, 36, 37, 38, 39, 40, 44, 45];   // a label would change nothing in the picture
+const nameOf = e => { const k = KINDS[e.kind], a = e.kind === 60 && !e.label && alertsNow().find(a => a.id === e.hi); return e.name || a && `${a.text} (${k[0]})` || SOLO(e) && e.label && `${e.label.replaceAll("|", " ")} (${k[0]})` || k[0] + (e.side ? " " + e.side : "") + (e.label ? ": " + e.label : /[sz]/.test(k[1]) ? ": " + cid(e.s) : ""); };
 function kitUi() {
-  const kit = state.mode === "kit", n = state.kit.items, p = state.pend;
+  const kit = state.mode === "kit", n = state.kit?.items || [], p = state.pend, s = kit ? sels() : [];
   $("#kitbar").hidden = !kit; $("main").classList.toggle("kit", kit);
   if (!kit) return;
   $("#undo").disabled = !hist.undo.length; $("#redo").disabled = !hist.redo.length;
-  $("#dup").disabled = $("#del").disabled = state.kitSel < 0; $("#clear").disabled = !n.length;
-  $("#kithint").textContent = p ? "Ins Display klicken zum Ablegen. Mausrad: Größe. Umschalt: mehrere. Esc: abbrechen." : "Links einen Typ wählen und ein Instrument ins Display ziehen, oder anklicken und dann ins Display klicken.";
+  $("#dup").disabled = $("#del").disabled = $("#copy").disabled = !s.length; $("#paste").disabled = !state.clip; $("#clear").disabled = !n.length;
+  $("#split").disabled = !s.some(splittable);
+  $("#kithint").textContent = p ? "Ins Display klicken zum Ablegen. Mausrad: Größe. Umschalt: mehrere. Esc: abbrechen." : TOOL_HINT[state.tool] || (s.length > 1 ? "Ziehen verschiebt alle gewählten Elemente. Umschalt und Klick nimmt eines dazu oder heraus." : "Links ein Instrument ins Display ziehen oder oben ein Werkzeug wählen und zeichnen. Leere Fläche ziehen: mehrere wählen.");
   document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.kind === p?.e.kind)));
   const box = $("#placed"); if (!box) return;
   $("#placedhead").textContent = `Im Display (${n.length})`;
-  box.replaceChildren(...n.flatMap((e, i) => { const k = KINDS[e.kind], t = k[0] + (e.side ? " " + e.side : "") + (e.label ? ": " + e.label : /[sz]/.test(k[1]) ? ": " + e.s : ""); return [el("button", { "aria-current": String(i === state.kitSel), title: t, onclick: () => { selectKit(i); focusBox(); } }, t), el("button", { class: "rm", title: "Entfernen", "aria-label": t + " entfernen", onclick: () => removeKit(i) }, "✕")]; }));
+  const flip = (e, k) => { if (e[k]) delete e[k]; else e[k] = true; kitChanged(true, true); };
+  box.replaceChildren(...n.map((e, i) => { const t = nameOf(e); return [el("button", { class: e.hide ? "hid" : "", "aria-current": String(s.includes(i)), title: t, onclick: ev => { selectKit(i, ev.shiftKey || ev.ctrlKey); if (!ev.shiftKey && !ev.ctrlKey) focusBox(); } }, t),
+    el("button", { class: "ic", "aria-pressed": String(!!e.hide), title: e.hide ? "Wieder zeigen" : "Ausblenden (auch im Code)", "aria-label": t + " ausblenden", onclick: () => flip(e, "hide") }, e.hide ? "○" : "●"),
+    el("button", { class: "ic", "aria-pressed": String(!!e.lock), title: e.lock ? "Sperre lösen" : "Gegen Verschieben sperren", "aria-label": t + " sperren", onclick: () => flip(e, "lock") }, e.lock ? "🔒" : "🔓"),
+    el("button", { class: "rm", title: "Entfernen", "aria-label": t + " entfernen", onclick: () => removeKit(i) }, "✕")]; }).reverse().flat());
 }
 function kitKeys(ev) {
   if (state.mode !== "kit") return;
-  const t = ev.target, typing = t.matches?.("input[type=text],input[type=number]"), ctrl = ev.ctrlKey || ev.metaKey, k = ev.key.toLowerCase();
-  if (ev.key === "Escape" && state.pend) { disarm(); return; }
+  const t = ev.target, typing = t.matches?.("input[type=text],input[type=number],input[type=search],select"), ctrl = ev.ctrlKey || ev.metaKey, k = ev.key.toLowerCase();
+  if (ev.key === "Escape" && (state.pend || state.tool)) { disarm(); setTool(""); return; }
   if (typing) return;   // fields keep their own undo
-  if (ctrl && k === "z") { ev.preventDefault(); ev.shiftKey ? redo() : undo(); }
-  else if (ctrl && k === "y") { ev.preventDefault(); redo(); }
-  else if (ctrl && k === "d") { ev.preventDefault(); duplicate(); }
-  else if ((ev.key === "Delete" || ev.key === "Backspace") && !t.matches?.("select") && state.kitSel >= 0) { ev.preventDefault(); removeKit(state.kitSel); }
+  const does = f => { ev.preventDefault(); f(); };
+  if (state.poly && (ev.key === "Enter" || ev.key === "Backspace")) { does(() => { if (ev.key === "Enter") finishPoly(true); else { state.poly.pop(); draftPath(state.poly); applyKit(); } }); return; }
+  if (ev.key === "Escape") setSel([]);
+  else if (ctrl) { const act = { z: ev.shiftKey ? redo : undo, y: redo, d: duplicate, c: () => { copySel(); kitUi(); }, x: () => copySel(true), v: pasteClip, a: () => setSel(state.kit.items.flatMap((e, i) => e.lock || e.hide ? [] : [i])), g: () => sels().length > (ev.shiftKey ? 0 : 1) && groupSel(!ev.shiftKey) }[k]; if (act && !((k === "c" || k === "x") && String(getSelection()))) does(act); }
+  else if (ev.key === "Delete" || ev.key === "Backspace") { if (state.kitSel >= 0) does(() => removeSel()); }
+  else if (!ev.altKey && !ev.repeat) { const tool = TOOLS.find(q => q[2].toLowerCase() === k); if (tool) does(() => setTool(tool[0])); }
 }
 // Size of item i at zoom 1 (the size of the norm), and the zoom it has now.
 const natural = i => [Math.max(1, W.kit_natural(i, 0)), Math.max(1, W.kit_natural(i, 1))];
 const zoomOf = (e, i) => { const n = natural(i); return e.w === Math.round(n[0]) && e.h === Math.round(n[1]) ? 1 : Math.min(e.w / n[0], e.h / n[1]); };
 function setZoom(e, i, z) { const n = natural(i), s = screens[0]; z = clampN(z, 8 / Math.min(...n), Math.min((s.w - e.x) / n[0], (s.h - e.y) / n[1])); e.w = Math.round(n[0] * z); e.h = Math.round(n[1] * z); }
-const scaled = e => e.kind >= SINGLES ? !(e.opts & 4096) : !!(e.opts & 256);
+const scaled = e => e.z ? false : e.kind >= SINGLES ? !(e.opts & 4096) : !!(e.opts & 256);
 function kitChanged(rebuild, step) { applyKit(); saveKit(step); kitOverlay(); if (rebuild) renderPanel(); }
 function kitOverlay() {
   const s = screens[0];
   s.d.querySelectorAll(".box").forEach(b => b.remove());
   state.kit.items.forEach((e, i) => {
-    const b = el("div", { class: "box" + (i === state.kitSel ? " sel" : ""), tabIndex: 0, title: KINDS[e.kind][0], "aria-label": KINDS[e.kind][0] }, el("i"),
-      el("button", { class: "x", tabIndex: -1, title: "Entfernen (Entf)", "aria-label": "Entfernen", onpointerdown: ev => ev.stopPropagation(), onclick: () => removeKit(i) }, "✕"));
-    const place = () => { b.style.left = e.x * s.k + "px"; b.style.top = e.y * s.k + "px"; b.style.width = e.w * s.k + "px"; b.style.height = e.h * s.k + "px"; };
-    place();
+    if (e.hide) return;
+    const corners = scaled(e) ? ["se"] : ["nw", "ne", "sw", "se"], name = nameOf(e);
+    const b = el("div", { class: "box" + (e.lock ? " lock" : ""), "data-i": i, tabIndex: 0, title: name, "aria-label": name }, ...(e.lock ? [] : corners.map(c => el("i", { class: c }))),
+      el("button", { class: "x", tabIndex: -1, title: "Entfernen (Entf)", "aria-label": "Entfernen", onpointerdown: ev => ev.stopPropagation(), onclick: () => removeSel() }, "✕"));
+    b.place = () => { b.style.left = e.x * s.k + "px"; b.style.top = e.y * s.k + "px"; b.style.width = e.w * s.k + "px"; b.style.height = e.h * s.k + "px"; };
+    b.place();
     b.addEventListener("pointerdown", ev => {
       ev.preventDefault();
-      if (ev.button) return;
-      selectKit(i);
-      b.focus();
-      const size = ev.target.tagName === "I", x0 = ev.clientX, y0 = ev.clientY, o = { ...e };
+      if (ev.button || state.tool) return;
+      const add = ev.shiftKey || ev.ctrlKey, was = sels().includes(i);
+      if (add) { selectKit(i, true); return; }
+      if (!was) selectKit(i); else if (i !== state.kitSel) setSel(sels(), i);
+      b.focus({ preventScroll: true });
+      const corner = ev.target.tagName === "I" ? ev.target.className : "", x0 = ev.clientX, y0 = ev.clientY, o = { ...e }, list = chosen().filter(q => !q.lock), from = list.map(q => [q.x, q.y]), frame = list.length ? hull(list) : null;
+      let moved = false;
       b.setPointerCapture(ev.pointerId);
       const move = m => {
         const dx = Math.round((m.clientX - x0) / s.k), dy = Math.round((m.clientY - y0) / s.k);
-        if (size && scaled(e)) setZoom(e, i, Math.max((o.w + dx) / natural(i)[0], (o.h + dy) / natural(i)[1])); else if (size) { e.w = clampN(o.w + dx, 16, s.w - e.x); e.h = clampN(o.h + dy, 16, s.h - e.y); } else { e.x = clampN(o.x + dx, 0, s.w - e.w); e.y = clampN(o.y + dy, 0, s.h - e.h); }
-        const g = size || m.altKey ? [] : snap(e);
-        place(); applyKit(); decorate(g);
+        if (!moved && Math.hypot(m.clientX - x0, m.clientY - y0) < 3) return;
+        moved = true;
+        let g = [];
+        if (corner && scaled(e)) setZoom(e, i, Math.max((o.w + dx) / natural(i)[0], (o.h + dy) / natural(i)[1]));
+        else if (corner) {
+          for (const [p, l, d, full, back] of [["x", "w", dx, s.w, corner.includes("w")], ["y", "h", dy, s.h, corner.includes("n")]]) {
+            const end = o[p] + o[l];
+            if (back) { e[p] = clampN(m.altKey ? o[p] + d : toGrid(o[p] + d), 0, end - 8); e[l] = end - e[p]; } else e[l] = clampN((m.altKey ? end + d : toGrid(end + d)) - o[p], 8, full - o[p]);
+          }
+          if (m.shiftKey) { const z = Math.max(e.w / o.w, e.h / o.h), w = Math.round(o.w * z), h = Math.round(o.h * z), x = corner.includes("w") ? o.x + o.w - w : o.x, y = corner.includes("n") ? o.y + o.h - h : o.y; if (x >= 0 && y >= 0 && x + w <= s.w && y + h <= s.h) Object.assign(e, { x, y, w, h }); }
+        } else if (frame) {
+          const f = { ...frame, x: clampN(frame.x + dx, 0, Math.max(0, s.w - frame.w)), y: clampN(frame.y + dy, 0, Math.max(0, s.h - frame.h)) };
+          if (m.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) f.y = frame.y; else f.x = frame.x; }
+          if (!m.altKey) g = snap(f, list);
+          list.forEach((q, k) => { q.x = from[k][0] + f.x - frame.x; q.y = from[k][1] + f.y - frame.y; });
+        }
+        s.d.querySelectorAll(".box:not(.ghost)").forEach(q => q.place());
+        applyKit(); decorate(g);
+      };
+      const up = () => {
+        b.removeEventListener("pointermove", move); b.removeEventListener("pointerup", up); b.removeEventListener("pointercancel", up); decorate();
+        if (moved) { saveKit(true); renderPanel(); } else if (was && !e.group && sels().length > 1) selectKit(i);   // a click on one of many chooses it alone
       };
       b.addEventListener("pointermove", move);
-      const up = () => { b.removeEventListener("pointermove", move); b.removeEventListener("pointerup", up); b.removeEventListener("pointercancel", up); decorate(); saveKit(true); renderPanel(); };
       b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
     });
+    b.addEventListener("dblclick", () => { if (e.group) setSel([i], i); else if (e.kind === 46 || e.kind === 25 || e.label && SOLO(e)) { const f = $("#panel").querySelector("input[data-k=Text0]"); f?.focus(); f?.select(); } });
     b.addEventListener("keydown", ev => {
-      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key], q = ev.altKey ? 10 : 1;
-      if (d) { ev.preventDefault(); if (ev.shiftKey && scaled(e)) setZoom(e, i, zoomOf(e, i) + (d[0] + d[1]) * q * .02); else if (ev.shiftKey) { e.w = clampN(e.w + d[0] * q, 16, s.w - e.x); e.h = clampN(e.h + d[1] * q, 16, s.h - e.y); } else { e.x = clampN(e.x + d[0] * q, 0, s.w - e.w); e.y = clampN(e.y + d[1] * q, 0, s.h - e.h); } place(); applyKit(); decorate(); saveKit(); }
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key], q = ev.altKey ? 10 : 1, list = chosen().filter(o => !o.lock);
+      if (!d || !list.length) return;
+      ev.preventDefault();
+      if (ev.shiftKey) for (const o of list) { const j = state.kit.items.indexOf(o); if (scaled(o)) setZoom(o, j, zoomOf(o, j) + (d[0] + d[1]) * q * .02); else { o.w = clampN(o.w + d[0] * q, 8, s.w - o.x); o.h = clampN(o.h + d[1] * q, 8, s.h - o.y); } }
+      else { const f = hull(list), dx = clampN(f.x + d[0] * q, 0, Math.max(0, s.w - f.w)) - f.x, dy = clampN(f.y + d[1] * q, 0, Math.max(0, s.h - f.h)) - f.y; for (const o of list) { o.x += dx; o.y += dy; } }
+      s.d.querySelectorAll(".box:not(.ghost)").forEach(o => o.place()); applyKit(); decorate(); saveKit();
     });
-    b.addEventListener("focus", () => selectKit(i));
+    b.addEventListener("focus", () => { if (!sels().includes(i)) selectKit(i); });
     s.d.append(b);
   });
-  decorate();
+  markBoxes(); decorate();
 }
-function reorder(i, to) { const [e] = state.kit.items.splice(i, 1); state.kit.items.splice(to, 0, e); state.kitSel = to; kitChanged(true, true); }
-function removeKit(i) { disarm(); state.kit.items.splice(i, 1); state.kitSel = -1; kitChanged(true, true); }
 // Layouts kept in this browser under a name.
 const SHELF = "rmui-layouts";
 const readShelf = () => { try { const s = JSON.parse(localStorage.getItem(SHELF)); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; } catch { return {}; } };
 function shelf() {
   const all = readShelf(), names = Object.keys(all).sort(), name = el("input", { type: "text", maxLength: 40, placeholder: "Name des Layouts", "aria-label": "Name des Layouts", value: state.layout || "" });
   const keep = s => { try { localStorage.setItem(SHELF, JSON.stringify(s)); return true; } catch { $("#kitmsg").textContent = "Der Browser lässt das Speichern nicht zu."; return false; } };
-  const pick = el("select", { "aria-label": "Gemerkte Layouts", onchange: x => { const k = all[x.target.value]; if (!k) return; if (!validKit(k)) { $("#kitmsg").textContent = "Dieses Layout passt nicht mehr zum Emulator."; return; } state.layout = x.target.value; state.kit = JSON.parse(JSON.stringify(k)); state.kitSel = -1; disarm(); showKit(); saveKit(true); } }, el("option", { value: "" }, names.length ? "Layout öffnen …" : "noch keine gemerkt"), ...names.map(n => el("option", { value: n }, n)));
+  const pick = el("select", { "aria-label": "Gemerkte Layouts", onchange: x => { const k = all[x.target.value]; if (!k) return; if (!validKit(k)) { $("#kitmsg").textContent = "Dieses Layout passt nicht mehr zum Emulator."; return; } state.layout = x.target.value; state.kit = JSON.parse(JSON.stringify(k)); pickOnly(-1); disarm(); showKit(); saveKit(true); } }, el("option", { value: "" }, names.length ? "Layout öffnen …" : "noch keine gemerkt"), ...names.map(n => el("option", { value: n }, n)));
   return [el("span", { class: "pair shelf" }, name, el("button", { title: "Im Browser unter diesem Namen speichern", onclick: () => { const n = name.value.trim(); if (!n) { name.focus(); return; } state.layout = n; if (keep({ ...all, [n]: JSON.parse(readBack()) })) renderPanel(); } }, "Merken")),
     el("span", { class: "pair shelf" }, pick, el("button", { disabled: !(state.layout in all), title: "Das geöffnete Layout aus der Liste nehmen", onclick: () => { delete all[state.layout]; state.layout = ""; if (keep(all)) renderPanel(); } }, "Löschen"))];
 }
@@ -698,21 +749,25 @@ function kitTab() {
   const i = state.kitSel, e = state.kit.items[i];
   const io = el("div", { class: "btns" },
     el("button", { onclick: () => download("cluster.json", JSON.stringify(state.kit, null, 1)) }, "JSON speichern"),
-    el("button", { onclick: () => { const f = el("input", { type: "file", accept: ".json", onchange: async () => { let k = null; try { k = JSON.parse(await f.files[0].text()); } catch { } if (validKit(k)) { state.kit = k; state.kitSel = -1; disarm(); showKit(); saveKit(true); } else $("#kitmsg").textContent = "Die Datei ist kein gültiges Layout."; } }); f.click(); } }, "JSON öffnen"));
+    el("button", { onclick: () => { const f = el("input", { type: "file", accept: ".json", onchange: async () => { let k = null; try { k = JSON.parse(await f.files[0].text()); } catch { } if (validKit(k)) { state.kit = k; pickOnly(-1); disarm(); showKit(); saveKit(true); } else $("#kitmsg").textContent = "Die Datei ist kein gültiges Layout."; } }); f.click(); } }, "JSON öffnen"));
   io.append(...shelf());
-  const msg = el("p", { class: "hint", id: "kitmsg" }, e ? "" : "Ein Instrument im Display anklicken, um es einzustellen. Pfeiltasten verschieben genau, mit Umschalt ändern sie die Größe.");
+  const msg = el("p", { class: "hint", id: "kitmsg" }, e ? "" : "Ein Element im Display anklicken, um es einzustellen. Pfeiltasten verschieben genau, mit Umschalt ändern sie die Größe. Ein eigener Rahmen um mehrere wählt sie zusammen.");
   if (!e) return [el("h2", {}, "Baukasten"), msg, io];
-  const k = KINDS[e.kind], f = k[1], set = (n, v) => { e[n] = v; kitChanged(false); }, bit = (n, b) => el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!(e.opts & b), onchange: x => set("opts", x.target.checked ? e.opts | b : e.opts & ~b) }), n);
-  const sigSel = (v, on, none) => { const s = el("select", { onchange: x => on(x.target.value) }, none ? el("option", { value: "" }, "keiner") : null, ...sigIds.map((id, j) => el("option", { value: id }, umlaut(str(W.signal_text(j, 1)))))); s.value = v; return s; };
+  if (sels().length > 1) return multiTab(io);
+  const k = KINDS[e.kind], f = k[1], set = (n, v) => { changeKept(e, () => { e[n] = v; }); kitChanged(false); }, bit = (n, b) => el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!(e.opts & b), onchange: x => set("opts", x.target.checked ? e.opts | b : e.opts & ~b) }), n);
+  const sigSel = (v, on, none) => { const s = el("select", { onchange: x => on(x.target.value) }, none ? el("option", { value: "" }, "keiner") : null, ...sigOptions()); s.value = v; return s; };
   const maybe = n => el("input", { type: "number", value: e[n] ?? "", placeholder: "keine", onchange: x => set(n, x.target.value === "" ? null : parseFloat(x.target.value)) });
-  const out = [el("h2", {}, k[0])];
-  if (f.includes("s")) out.push(row("Signal", sigSel(e.s, v => set("s", v))));
+  const out = [el("h2", {}, k[0] + (e.only !== undefined && !k[0].includes(":") ? ", Teil " + (e.only + 1) : "")), row("Name", el("input", { type: "text", maxLength: 40, value: e.name || "", placeholder: nameOf({ ...e, name: "" }), title: "Erscheint in der Liste und als Kommentar im Code", onchange: x => { const t = x.target.value.trim(); if (t) e.name = t; else delete e.name; kitChanged(true); } }))];
+  if (splittable(i)) out.push(el("div", { class: "btns" }, el("button", { class: "main", title: "Jedes Teil wird ein eigenes Element, das du frei platzieren und ändern kannst", onclick: () => explode([i]) }, "In Einzelteile zerlegen")));
+  if (e.hide) return [...out, el("p", { class: "hint" }, "Ausgeblendet: Das Element fehlt im Display und im Code. In der Liste links blendest du es wieder ein."), msg, io];
+  if (f.includes("s") && !SOLO(e)) out.push(row("Signal", sigSel(e.s, v => set("s", v))));
   const spot = () => { e.x = clampN(e.x, 0, screens[0].w - e.w); e.y = clampN(e.y, 0, screens[0].h - e.h); kitChanged(false); };
   out.push(row("X", number(e.x, v => { e.x = Math.round(v); spot(); })), row("Y", number(e.y, v => { e.y = Math.round(v); spot(); })));
   if (scaled(e)) out.push(row("Zoom", number(+zoomOf(e, i).toFixed(2), v => { setZoom(e, i, v); kitChanged(false); }, { min: 0.05, step: 0.05 })), el("p", { class: "hint" }, "1 = Größe nach Norm. Schrift, Striche und Linien wachsen mit."));
   else out.push(row("Breite", number(e.w, v => { e.w = clampN(Math.round(v), 8, screens[0].w - e.x); kitChanged(false); })), row("Höhe", number(e.h, v => { e.h = clampN(Math.round(v), 8, screens[0].h - e.y); kitChanged(false); })));
-  out.push(el("label", { class: "check" }, el("input", { type: "checkbox", checked: scaled(e), onchange: x => { e.opts = e.kind >= SINGLES ? (x.target.checked ? e.opts & ~4096 : e.opts | 4096) : x.target.checked ? e.opts | 256 : e.opts & ~256; if (x.target.checked) setZoom(e, i, zoomOf(e, i)); kitChanged(true); } }), "Als Ganzes skalieren"));
-  const order = el("div", { class: "btns" }, el("button", { title: "Wird zuerst gezeichnet, liegt also unter den anderen", onclick: () => reorder(i, 0) }, "Nach hinten"), el("button", { onclick: () => reorder(i, state.kit.items.length - 1) }, "Nach vorn"));
+  if (e.z) out.push(row("Maßstab", number(e.z, v => { if (v > 0) { e.z = r3(clampN(v, .05, 20)); kitChanged(true); } }, { min: .05, step: .05, title: "Maß für Schrift und Strichstärken; 1 = Größe nach Norm" })));
+  else out.push(el("label", { class: "check" }, el("input", { type: "checkbox", checked: scaled(e), onchange: x => { e.opts = e.kind >= SINGLES ? (x.target.checked ? e.opts & ~4096 : e.opts | 4096) : x.target.checked ? e.opts | 256 : e.opts & ~256; if (x.target.checked) setZoom(e, i, zoomOf(e, i)); kitChanged(true); } }), "Als Ganzes skalieren"));
+  const order = orderButtons();
   if (f.includes("N")) out.push(row(k[6] === 6 ? "Tank" : k[6] === 3 ? "Wert" : "Triebwerk, Seite", select(k[6] === 3 ? ["Summe", "Verbrauch", "Fluss"] : Array.from({ length: k[6] }, (_, n) => String(n + 1)), e.side - 1, v => { set("side", v + 1); renderPanel(); })));
   const rolling = row("Rollende Ziffern", select(ROLLS, e.roll || 0, v => { if (v) e.roll = v; else delete e.roll; kitChanged(true); }));
   if (e.kind >= SINGLES) {
@@ -721,16 +776,17 @@ function kitTab() {
     out.push(row("Schriftgröße", slider(e.text, 0.3, 3, 0.05, x => fmt(x * 100) + " %", v => set("text", v))), ...propTab(e, list), order, msg, io);
     return out;
   }
-  const list = (n, name, opts, off = 0) => row(name, select(opts, e[n] - off, v => { set(n, v + off); }));
-  if (f.includes("C")) out.push(list("hi", "Farbe", COLOURS));
-  if (f.includes("P")) out.push(row("Stellen", number(e.caution, v => set("caution", v), { min: 1, max: 7 })));
-  if (f.includes("R")) out.push(bit("Rahmen", 32));
-  if (f.includes("L")) out.push(list("step", "Richtung", ["Waagerecht", "Senkrecht", "Fallend", "Steigend"]), row("Strichstärke", number(e.lo, v => set("lo", v), { min: 1, max: 8 })));
-  if (f.includes("A")) out.push(list("step", "Richtung", ["Oben", "Rechts", "Unten", "Links"]));
-  if (f.includes("V")) out.push(list("step", "Leitung", ["Waagerecht", "Senkrecht"]));
-  if (f.includes("F")) out.push(list("lo", e.kind === 52 ? "Offen, wenn" : "Sichtbar, wenn", ["immer", ...FLAGS]));
-  if (f.includes("K")) out.push(row("Seite", number(e.step, v => set("step", v), { min: 0, max: 5, title: "Die Taste leuchtet, wenn diese Seite gewählt ist" })));
-  if (f.includes("k")) out.push(row("Tasten", el("input", { type: "text", maxLength: 23, value: e.label, title: "Mit Komma trennen", oninput: x => set("label", x.target.value) })), bit("Untereinander", 2048)); else if ([48, 51, 52, 54].includes(e.kind)); else if (e.kind !== 25) out.push(row("Beschriftung", el("input", { type: "text", maxLength: 23, value: e.label, oninput: x => set("label", x.target.value) }))); else out.push(row("Text", el("input", { type: "text", maxLength: 23, value: e.label, oninput: x => set("label", x.target.value) })));
+  if (SOLO(e)) {
+    const shape = SHAPES.includes(e.kind), all = readProps(i).filter(q => q.g !== "Point" && !(e.kind === 60 && ["Items", "Columns"].includes(q.name)) && (shape || !INNER.includes(q.name) && q.name !== "Size"));
+    if (e.kind === 48) out.push(row("Richtung", select(["Waagerecht", "Senkrecht", "Fallend", "Steigend"], e.step, v => set("step", v))));
+    if (e.kind === 52) out.push(row("Leitung", select(["Waagerecht", "Senkrecht"], e.step, v => set("step", v))));
+    if (e.kind === 59) out.push(el("p", { class: "hint" }, `${e.pts.length / 2} Punkte. Im Display lassen sie sich ziehen; die kleinen Punkte dazwischen fügen neue ein, ein Doppelklick entfernt einen.`));
+    if (e.kind === 47 || e.kind === 54) out.push(rolling);
+    if (!shape) out.push(row("Schriftgröße", slider(e.text, 0.3, 3, 0.05, x => fmt(x * 100) + " %", v => set("text", v))));
+    out.push(...propTab(e, all), order, msg, io);
+    return out;
+  }
+  if (f.includes("k")) out.push(row("Tasten", el("input", { type: "text", maxLength: 60, value: e.label, title: "Mit Komma trennen", oninput: x => set("label", x.target.value) })), bit("Untereinander", 2048)); else if (!NAMELESS.includes(e.kind)) out.push(row("Beschriftung", el("input", { type: "text", maxLength: 60, value: e.label, oninput: x => set("label", x.target.value) })));
   if (f.includes("l")) out.push(row("Skala von", number(e.lo, v => set("lo", v))), row("Skala bis", number(e.hi, v => set("hi", v))));
   if (f.includes("t")) out.push(row("Teilung", el("input", { type: "number", min: 0, value: e.step || "", placeholder: "nach Norm", onchange: x => set("step", Math.max(0, parseFloat(x.target.value) || 0)) })));
   if (f.includes("c")) out.push(row("Vorsicht ab", maybe("caution")));
@@ -739,7 +795,7 @@ function kitTab() {
   if (f.includes("f")) out.push(row("Sichtbarer Bereich", number(e.hi, v => set("hi", v), { min: 1 })));
   if (f.includes("p")) out.push(row("Stellen", number(e.hi, v => set("hi", v), { min: 1, max: 7 })));
   if (f.includes("d")) out.push(row("Nachkommastellen", number(e.step, v => set("step", v), { min: 0, max: 3 })));
-  if (f.includes("n")) out.push(row("Spalten", number(e.hi, v => set("hi", v), { min: 1, max: 6 })));
+  if (f.includes("n") && e.kind !== 20) out.push(row("Spalten", number(e.hi, v => set("hi", v), { min: 1, max: 6 })));   // the warning panel lists it below
   if (f.includes("a")) out.push(row("Sollwert", sigSel(e.aux, v => set("aux", v), true)));
   if (f.includes("r")) out.push(bit("Zahlenwert anzeigen", 1));
   if (f.includes("j")) out.push(bit("Als Trommelzählwerk", 64));
@@ -747,26 +803,25 @@ function kitTab() {
   if (f.includes("b")) out.push(bit("Balken statt Zeiger", 4));
   if (f.includes("m")) out.push(bit("Striche links", 8));
   if (f.includes("o")) out.push(bit("Rund", 16));
-  if (f.includes("x")) out.push(bit("Rahmen (aktiver Modus)", 32));
   if (f.includes("y")) out.push(row("Y-Achse", sigSel(e.aux, v => set("aux", v))));
   if (f.includes("z")) {
     const more = (n, v) => { const q = [e.more?.[0] || "", e.more?.[1] || ""]; q[n] = v; set("more", q); };
     out.push(row("Signal 1", sigSel(e.s, v => set("s", v))), row("Signal 2", sigSel(e.aux, v => set("aux", v), true)), row("Signal 3", sigSel(e.more?.[0] || "", v => more(0, v), true)), row("Signal 4", sigSel(e.more?.[1] || "", v => more(1, v), true)));
   }
   if (f.includes("v")) out.push(bit("Gestapelt", 512), bit("Histogramm", 1024));
-  if (f.includes("g")) out.push(row("Schalter", select(FLAGS, e.hi, v => set("hi", v))), row("Farbe", select(["Normal", "Vorsicht", "Warnung"], e.step, v => set("step", v))));
+  if (f.includes("g")) out.push(row("Schalter", (() => { const l = flagList(), s = el("select", { onchange: x => set("hi", +x.target.value) }, ...l.map(j => el("option", { value: j }, flagLabel(j)))); s.value = e.hi; return s; })()), row("Farbe", select(["Normal", "Vorsicht", "Warnung"], e.step, v => set("step", v))));
   if (e.kind === 1) out.push(bit("Null oben statt links", 2));
   if (DIGITS.includes(e.kind)) out.push(rolling);
   out.push(row("Schriftgröße", slider(e.text, 0.3, 3, 0.05, x => fmt(x * 100) + " %", v => set("text", v))));
-  const covered = COVERED[GRAPHICS.includes(e.kind) ? "g" : f.includes("s") ? "s" : f.includes("z") ? "z" : e.kind === 15 || e.kind === 16 ? "o" : ""] || [];
+  const covered = COVERED[f.includes("s") ? "s" : f.includes("z") ? "z" : e.kind === 15 || e.kind === 16 ? "o" : ""] || [];
   out.push(...propTab(e, readProps(i).filter(q => !covered.includes(q.name))), order, msg, io);
   return out;
 }
 // Properties that the fields above already set.
 const ZONES = ["ZoneFrom", "ZoneTo", "ZoneColor"];
-const COVERED = { s: ["Signal", "Command", "Label", "Low", "High", "Step", "Readout", "Decimals", "Bar", "Mirrored", "Window", "Side", ...ZONES], g: ["Signal", "Text", "Decimals", "Color", "Flag", "Direction", "Upright", "Weight", "Value"], z: ["Signal"], o: ["Round", "Ladder"] };
-const readProps = i => Array.from({ length: W.kit_props(i) }, (_, k) => { const [p, n, g, no, v] = [0, 1, 2, 3, 4].map(x => W.kit_prop(k, x)); return { name: props[p][0], type: props[p][1], n, g: groups[g], no, v, t: props[p][1] === T.Text ? str(W.kit_prop_text(k)).replaceAll("\n", "|") : "" }; });
-const signalSelect = (v, on, none, key) => { const s = el("select", { "data-k": key, onchange: x => on(x.target.value) }, none ? el("option", { value: "" }, "keins") : null, ...sigIds.map((id, j) => el("option", { value: id }, umlaut(str(W.signal_text(j, 1)))))); s.value = v; return s; };
+const COVERED = { s: ["Signal", "Command", "Label", "Low", "High", "Step", "Readout", "Decimals", "Bar", "Mirrored", "Window", "Side", ...ZONES], z: ["Signal"], o: ["Round", "Ladder"] };
+const readProps = i => Array.from({ length: W.kit_props(i) }, (_, k) => { const [p, n, g, no, v, inst, nth] = [0, 1, 2, 3, 4, 5, 6].map(x => W.kit_prop(k, x)); return { inst, nth, name: props[p][0], type: props[p][1], n, g: groups[g], no, v, t: props[p][1] === T.Text ? str(W.kit_prop_text(k)).replaceAll("\n", "|") : "" }; });
+const signalSelect = (v, on, none, key) => { const s = el("select", { "data-k": key, onchange: x => on(x.target.value) }, none ? el("option", { value: "" }, "keins") : null, ...sigOptions()); s.value = v; return s; };
 // One section per scale, coloured range, text ... Changed fields carry a button that takes the change back.
 function propTab(e, list) {
   if (!list.length) return [];
@@ -776,10 +831,11 @@ function propTab(e, list) {
   const field = (q, title) => {
     const key = q.name + q.n, on = v => setProp(e, q.name, q.n, v), num = (step, o = {}) => el("input", { type: "number", step, "data-k": key, value: +q.v.toFixed(3), onchange: x => { const v = parseFloat(x.target.value); if (Number.isFinite(v)) on(v); }, ...o });
     const pick = (names, v) => { const s = el("select", { "data-k": key, onchange: x => on(+x.target.value) }, ...names.map((t, j) => el("option", { value: j }, t))); s.value = v; return s; };
-    const flags = () => { const s = el("select", { "data-k": key, onchange: x => x.target.value && on(x.target.value) }, q.v < 0 ? el("option", { value: "" }, "ohne") : null, ...FLAGS.map((t, j) => el("option", { value: FLAG_CPP[j] }, t))); s.value = q.v < 0 ? "" : FLAG_CPP[q.v]; return s; };
+    const flags = () => { const s = el("select", { "data-k": key, onchange: x => x.target.value && on(x.target.value) }, q.v < 0 ? el("option", { value: "" }, "ohne") : null, ...flagList().map(j => el("option", { value: FLAG_CPP[j] }, flagLabel(j)))); s.value = q.v < 0 ? "" : FLAG_CPP[q.v]; return s; };
+    const named = (list, v) => { const s = el("select", { "data-k": key, onchange: x => on(isNaN(x.target.value) ? x.target.value : +x.target.value) }, ...list.map(([a, t]) => el("option", { value: a }, t))); s.value = v; return s; };
     const c = q.type === T.Signal ? signalSelect(q.v < 0 ? "" : sigIds[q.v], v => v && on(v), q.v < 0, key) : q.type === T.Text ? el("input", { type: "text", maxLength: 60, "data-k": key, value: q.t, title: "| beginnt eine zweite Zeile, wo das vorgesehen ist", onchange: x => on(x.target.value) })
-      : q.type === T.Switch ? el("input", { type: "checkbox", "data-k": key, checked: q.v > 0, onchange: x => on(+x.target.checked) }) : q.type === T.Color ? pick(ROLES_DE.map((t, j) => j ? t : q.g === "Zone" || q.g === "Limit" ? "keine" : t), q.v)
-      : q.type === T.Flag ? flags() : q.type === T.Choice ? pick(CHOICES[q.name][0], q.v) : num(q.type === T.Whole ? 1 : "any", q.name === "Decimals" ? { min: 0, max: 3 } : {});
+      : q.type === T.Switch ? el("input", { type: "checkbox", "data-k": key, checked: q.v > 0, onchange: x => on(+x.target.checked) }) : q.type === T.Color ? pick(ROLES_DE.map((t, j) => j ? t : q.g === "Zone" || q.g === "Limit" ? "keine" : ["Alert", "Lamp"].includes(q.g) ? "nach Stufe" : q.g === "Key" || e.kind === 55 ? "ohne" : t), q.v)
+      : q.type === T.Flag ? flags() : q.type === T.Variable ? named(intList().map(j => [INTS[j], intLabel(j)]), INTS[q.v] ?? "") : q.name === "Alert" ? named(alertsNow().map(a => [a.id, a.text]), q.v) : q.type === T.Choice ? pick(CHOICES[q.name][0], q.v) : num(q.type === T.Whole ? 1 : "any", q.name === "Decimals" ? { min: 0, max: 3 } : q.name === "Items" ? { min: 1 } : {});
     const back = own(q) ? el("button", { class: "back", title: "Wie im Original", "aria-label": title + " zurücksetzen", onclick: ev => { ev.preventDefault(); on(undefined); } }, "↺") : null;
     return row(title, el("span", { class: "pair" }, c, back));
   };
@@ -793,24 +849,24 @@ function propTab(e, list) {
     const hint = empty ? "hinzufügen" : zone ? `${fmt(s.list[0].v, s.list[0].v % 1 ? 1 : 0)}, ${ROLES_DE[color.v]}` : word ? word.t : sig ? umlaut(str(W.signal_text(sig.v, 1))) : "";
     const fields = s.list.map((q, k) => {
       const same = s.list.filter(x => x.name === q.name).length > 1, nth = seen[q.name] = (seen[q.name] || 0) + 1;
-      const title = s.g === "List" ? { Label1: "Titel", Label2: "Wort links", Color1: "Farbe des Titels", Color2: "Farbe offener Schritte" }[q.name + nth] : (PROP_DE[q.name] || q.name) + (same ? " " + nth : "");
+      const title = q.name === "Size" && SHAPES.includes(e.kind) ? "Strichstärke" : s.g === "List" ? { Label1: "Titel", Label2: "Wort links", Color1: "Farbe des Titels", Color2: "Farbe offener Schritte" }[q.name + nth] || PROP_DE[q.name] : s.g === "Number" && e.kind === 47 ? { Text1: "Name", Text2: "Einheit", Color1: "Farbe des Namens", Color2: "Farbe der Zahl", Color3: "Farbe der Einheit", Color4: "Farbe des Rahmens" }[q.name + nth] || PROP_DE[q.name] : (PROP_DE[q.name] || q.name) + (same ? " " + nth : "");
       return field(q, title);
     });
-    const key = e.kind + s.g + s.no, lead = first && !["Caption", "Number", "Line", "Box", "Area", "Tile", "Arrow", "Valve", "Row"].includes(s.g);
+    const key = e.kind + s.g + s.no, lead = SOLO(e) ? !zone && !(SHAPES.includes(e.kind) && s.g === "Scale") : first && !["Caption", "Number", "Line", "Box", "Area", "Tile", "Arrow", "Valve", "Row"].includes(s.g);
     first = false;
     if (lead) { out.push(...fields); continue; }
-    out.push(el("details", { class: "prop" + (s.list.some(own) ? " own" : ""), open: open.has(key), ontoggle: ev => ev.target.open ? open.add(key) : open.delete(key) }, el("summary", {}, GROUP_DE[s.g] + (many && !empty ? " " + used[s.g] : ""), hint ? el("span", {}, hint) : null), ...fields));
+    out.push(el("details", { class: "prop" + (s.list.some(own) ? " own" : ""), open: open.has(key), ontoggle: ev => ev.target.open ? open.add(key) : open.delete(key) }, el("summary", {}, (SHAPES.includes(e.kind) && s.g === "Scale" ? "Folgt einem Signal" : GROUP_DE[s.g]) + (many && !empty ? " " + used[s.g] : ""), hint ? el("span", {}, hint) : null), ...fields));
   }
   if (e.props) out.push(el("div", { class: "btns" }, el("button", { onclick: () => { delete e.props; kitChanged(true, true); } }, "Alle Eigenschaften wie im Original")));
   return out;
 }
 // The changed properties in the words of the library; blocks have short forms for the most common ones.
-function propCode(e, block) {
+function propCode(e, block, only) {
   const f = x => { const s = String(+(+x).toFixed(3)); return s.includes(".") ? s + "f" : s; };
-  const list = sorted(e.props), out = e.roll ? [e.roll === 3 ? ".rolling()" : `.rolling(Roll::${ROLL_CPP[e.roll]})`] : [];
+  const list = sorted(only || e.props), out = e.roll ? [e.roll === 3 ? ".rolling()" : `.rolling(Roll::${ROLL_CPP[e.roll]})`] : [];
   for (const [name, n, v] of list) {
     const t = props.find(q => q[0] === name)[1], at = n ? ", " + n : "", c = CHOICES[name];
-    const code = t === T.Signal || t === T.Flag ? "v." + v : t === T.Text ? JSON.stringify(asText(v)) : t === T.Switch ? String(v > 0) : t === T.Color ? "Role::" + ROLES[v] : t === T.Choice && c[1] ? c[1] + c[2][v] : f(v);
+    const code = t === T.Signal || t === T.Flag ? "v." + cid(v) : t === T.Variable ? "&v." + cid(v) : t === T.Text ? JSON.stringify(asText(v)) : t === T.Switch ? String(v > 0) : t === T.Color ? "Role::" + ROLES[v] : t === T.Choice && c[1] ? c[1] + c[2][v] : f(v);
     out.push(block && name === "Signal" ? `.signal(${code}${at})` : block && name === "Label" ? `.named(${code}${at})` : block && name === "Decimals" ? `.decimals(${code}${at})` : `.set(Prop::${name}, ${code}${at})`);
   }
   return out.map((t, i) => i && i % 5 === 0 ? "\n        " + t : t).join("");
@@ -819,28 +875,31 @@ function kitCode() {
   const f = x => { const s = String(+(+x).toFixed(3)); return s.includes(".") ? s + "f" : s; }, q = s => JSON.stringify(s.replace(/[^\x20-\x7e\n]/g, ""));
   const out = [];
   for (const e of state.kit.items) {
-    const spot = `.place(${e.x}, ${e.y}, ${f(zoomOf(e, state.kit.items.indexOf(e)))})`;
-    if (e.kind >= SINGLES) { out.push(`    d.add(clusters::${e.kind < GROUPS_AT ? "parts::" + partId(e) : e.block}, v)${scaled(e) ? spot : `.at({${e.x}, ${e.y}, ${e.w}, ${e.h}})`}${e.text !== 1 ? `.text(${f(e.text)})` : ""}${propCode(e, true)};`); continue; }
-    const at = scaled(e) ? spot : `.at({${e.x}, ${e.y}, ${e.w}, ${e.h}})`, sig = `v.${e.s}`, sc = `.scale(${f(e.lo)}, ${f(e.hi)}${e.step ? ", " + f(e.step) : ""})`, o = e.opts;
-    const tail = (e.text !== 1 ? `.text(${f(e.text)})` : "") + (e.label && e.kind !== 25 && e.kind !== 42 && !loose(e) ? `.named(${q(e.label)})` : "") + propCode(e, false);
+    if (e.hide) continue;
+    if (e.name) out.push(`    // ${e.name.replace(/[^\x20-\x7e\u00a0-\u024f]|\\/g, "")}`);
+    const spot = `.place(${e.x}, ${e.y}, ${f(zoomOf(e, state.kit.items.indexOf(e)))})`, block = `clusters::${e.kind < GROUPS_AT ? "parts::" + partId(e) : e.block}`;
+    if (e.kind >= SINGLES) { out.push(`    d.add(${e.only !== undefined ? `only(${block}, ${e.only})` : block}, v)${scaled(e) ? spot : `.at({${e.x}, ${e.y}, ${e.w}, ${e.h}})`}${e.text !== 1 ? `.text(${f(e.text)})` : ""}${propCode(e, true)};`); continue; }
+    const at = e.z ? `.shape(${shapeOf(e).map(f).join(", ")}).place(${e.x}, ${e.y}, ${f(e.z)})` : scaled(e) ? spot : `.at({${e.x}, ${e.y}, ${e.w}, ${e.h}})`, sig = `v.${cid(e.s)}`, sc = `.scale(${f(e.lo)}, ${f(e.hi)}${e.step ? ", " + f(e.step) : ""})`, o = e.opts;
+    if (SHAPES.includes(e.kind)) { const [c, left] = shapeCode(e, f); out.push(`    d.add(${c}${at}${propCode(e, false, left)});`); continue; }
+    const tail = (e.text !== 1 ? `.text(${f(e.text)})` : "") + (e.label && e.kind !== 25 && e.kind !== 42 && !SOLO(e) ? `.named(${q(e.label)})` : "") + propCode(e, false);
     const c = e.caution, w = e.warning, ok = x => x != null && x > e.lo && x < e.hi;
     const zone = (ok(c) ? `.zone(${f(c)}, ${f(w != null && w > c ? Math.min(w, e.hi) : e.hi)}, Role::Caution)` : "") + (ok(w) ? `.zone(${f(w)}, ${f(e.hi)}, Role::Warning)` : "");
-    const ro = o & 1 ? ".readout()" : "", bug = e.aux ? `.bug(v.${e.aux})` : "", num = `.places(${Math.round(e.hi)})${e.step ? `.decimals(${Math.round(e.step)})` : ""}`;
+    const ro = o & 1 ? ".readout()" : "", bug = e.aux ? `.bug(v.${cid(e.aux)})` : "", num = `.places(${Math.round(e.hi)})${e.step ? `.decimals(${Math.round(e.step)})` : ""}`;
     const dig = Math.min(7, String(Math.trunc(Math.max(Math.abs(e.lo), Math.abs(e.hi)))).length), dr = (n, x = "") => `.drum(Drum{${n}}${o & 128 ? ".smooth()" : ""}${x})`, dd = n => o & 64 ? dr(n) : "", feet = str(W.signal_text(sigIds.indexOf(e.s), 2)) === "FT";
     const top = id => W.signal_limit(sigIds.indexOf(id), 1), lim = id => `${f(W.signal_limit(sigIds.indexOf(id), 0))}, ${f(top(id))}`;
-    const multi = m => [e.s, e.aux, ...(e.more || [])].filter(Boolean).map(id => `.${m}(${q(id.toUpperCase().replace("_", " "))}, v.${id}${m === "row" && top(id) <= 40 ? ", 1" : ""})`).join("");
-    const col = `Role::${COLOUR_CPP[e.hi]}`, on = e.lo > 0 ? `v.${FLAG_CPP[e.lo - 1]}` : "v.yes", two = q(e.label.replaceAll(",", "\n"));
+    const multi = m => [e.s, e.aux, ...(e.more || [])].filter(Boolean).map(id => `.${m}(${q(id.toUpperCase().replaceAll("_", " "))}, v.${cid(id)}${m === "row" && top(id) <= 40 ? ", 1" : ""})`).join("");
+    const col = `Role::${ROLES[roleIndex(e)]}`, on = e.lo > 0 ? `v.${cid(FLAG_CPP[e.lo - 1])}` : "v.yes", two = q(e.label.replaceAll(",", "\n"));
     const s = [() => `Dial{${sig}}${at}${sc}${zone}${ro}${dd(dig)}${bug}`, () => `Dial{${sig}}${at}${sc}.zero(Clock::${o & 2 ? "Twelve" : "Nine"})${zone}${ro}${dd(dig)}${bug}`, () => `Dial{${sig}}${at}.revolution(${f(e.hi)}).second_pointer(${f(e.hi * 10)})${ro}${dd(5)}${bug}`, () => `Dial{${sig}}${at}.azimuth()${bug}`, () => `Dial{${sig}}${at}.moving_card()${bug}`, () => `ArcScale{${sig}}${at}${sc}${zone}${ro}${dd(dig)}${bug}`,
       () => `LinearScale{${sig}}${at}${sc}${o & 4 ? ".bar()" : ""}${zone}${ro}`, () => `LinearScale{${sig}}${at}.horizontal()${sc}${o & 4 ? ".bar()" : ""}${zone}${ro}`, () => `Tape{${sig}}${at}.window(${f(e.hi)})${o & 8 ? ".mirrored()" : ""}${o & 64 ? dr(feet ? 5 : 3, ".glass()") : ""}${bug}`, () => `Tape{${sig}}${at}.horizontal().window(${f(e.hi)})${bug}`, () => `Tape{${sig}}${at}.heading().window(${f(Math.max(30, e.hi))})${bug}`,
-      () => `CounterPointer{${sig}}${at}.revolution(${f(e.hi)})${e.hi >= 1000 ? ".thousands()" : ""}${o & 64 ? dr(e.hi >= 1000 ? 5 : 3, ".glass()") : ""}${e.aux ? `.command(v.${e.aux})` : ""}`, () => `Readout{${sig}}${at}${num}`, () => `Readout{${sig}}${at}${num}.style(Digit::Segment7)`, () => `Readout{${sig}}${at}${o & 128 ? `.drum(Drum{${Math.round(e.hi)}, ${Math.round(e.step)}}.smooth())` : num + ".style(Digit::Drum)"}`,
+      () => `CounterPointer{${sig}}${at}.revolution(${f(e.hi)})${e.hi >= 1000 ? ".thousands()" : ""}${o & 64 ? dr(e.hi >= 1000 ? 5 : 3, ".glass()") : ""}${e.aux ? `.command(v.${cid(e.aux)})` : ""}`, () => `Readout{${sig}}${at}${num}`, () => `Readout{${sig}}${at}${num}.style(Digit::Segment7)`, () => `Readout{${sig}}${at}${o & 128 ? `.drum(Drum{${Math.round(e.hi)}, ${Math.round(e.step)}}.smooth())` : num + ".style(Digit::Drum)"}`,
       () => `Attitude{v.pitch, v.roll}${at}.slip(v.slip)${o & 16 ? ".round()" : ""}`, () => `Attitude{v.pitch, v.roll}${at}.ladder().flight_path(v.fpa)`, () => `Hsi{v.hdg}${at}.course(v.course, v.dev).bearing(v.bearing)`, () => `TrendGraph{${sig}}${at}${sc}.seconds(30)${ok(w) ? `.limit(${f(w)})` : ""}`, () => `AlertList{v.alerts}${at}`, () => `AlertPanel{v.alerts}${at}.columns(${Math.round(e.hi)})`,
       () => `MasterLight{v.alerts, Level::Warning}${at}`, () => `MasterLight{v.alerts, Level::Caution}${at}`, () => `HoverDisplay{v.vx, v.vy}${at}.acceleration(v.ax, v.ay).position(v.px, v.py)`, () => `TacticalMap{v.tracks, 6}${at}.range(6000).heading_up(v.hdg)`, null,
       () => `EngineDial{${sig}}${at}${sc.replace(".scale", ".range").replace(/(\([^,]*,[^,)]*).*\)$/, "$1)")}${o & 1 ? "" : ".readout(0, 0, 0, 0, 0)"}${o & 64 ? dr(dig, ".bare()") : ""}${zone}${bug}`,
       () => `StripGauge{${sig}}${at}.scale(${f(e.lo)}, ${f(e.hi)})${o & 1 ? ".readout(StripGauge::Value::Below)" : ""}${zone}`, () => `VerticalSpeed{v.vs}${at}`, () => `DeviationScale{v.glide}${at}`, () => `FlapIndicator{v.slats, v.flaps, v.flap_text}${at}`, () => `CompassArc{v.hdg}${at}.bug(v.course)`,
       () => `SlipIndicator{v.slip}${at}`, () => `BarChart{}${multi("bar")}${at}${sc}${o & 512 ? ".stacked()" : ""}${o & 1024 ? ".histogram()" : ""}${zone}`, () => `PieChart{}${multi("part")}${at}`,
-      () => `ScatterPlot{${sig}, v.${e.aux || e.s}}${at}.scale_x(${lim(e.s)}).scale_y(${lim(e.aux || e.s)})`, () => `PolarProfile{}.axis("RPM", v.rpm1, 86).axis("TRQ", v.torque, 74).axis("EGT", v.egt, 640).axis("OIL", v.oil, 5.1f).axis("VOLT", v.volts, 28)${at}`,
+      () => `ScatterPlot{${sig}, v.${cid(e.aux || e.s)}}${at}.scale_x(${lim(e.s)}).scale_y(${lim(e.aux || e.s)})`, () => `PolarProfile{}.axis("RPM", v.rpm1, 86).axis("TRQ", v.torque, 74).axis("EGT", v.egt, 640).axis("OIL", v.oil, 5.1f).axis("VOLT", v.volts, 28)${at}`,
       () => `SensorScope{Scope::B, v.contacts, 4}${at}.range(40000).sweep(v.sweep)`, () => `SensorScope{Scope::Ppi, v.contacts, 4}${at}.range(40000).sweep(v.sweep)`, () => `SensorScope{Scope::ThreatRing, v.contacts, 4}${at}.range(40000)`,
-      () => `Table{}${multi("row")}${at}`, () => `IndicatorLight{v.${FLAG_CPP[e.hi]}, Role::${["Normal", "Caution", "Warning"][e.step]}}${at}`,
+      () => `Table{}${multi("row")}${at}`, () => `IndicatorLight{v.${cid(FLAG_CPP[e.hi])}, Role::${["Normal", "Caution", "Warning"][e.step]}}${at}`,
       () => `SoftKeys{SoftKeys::Edge::${o & 2048 ? "Left" : "Top"}}${e.label.split(",").filter(Boolean).map(t => `.key(${q(t)})`).join("")}.active(v.softkey)${at}`,
       () => `Checklist{}.item("FUEL PUMPS", v.pump_l).item("CROSSFEED", v.valve_x).item("GEAR DOWN", v.gear).item("ARMAMENT", v.armed)${at}`,
       () => `Mimic{}.pipe(210, 420, 210, 860, v.valve_l).pipe(790, 420, 790, 860, v.valve_r).pipe(210, 560, 790, 560, v.valve_x)\n        .tank("LEFT", 60, 60, 300, 360, v.fuel_l, 1000).tank("RIGHT", 640, 60, 300, 360, v.fuel_r, 1000)\n        .valve("V1", 210, 690, true, v.valve_l).valve("V2", 790, 690, true, v.valve_r).valve("X", 500, 560, false, v.valve_x)\n        .pump("P1", 210, 880, v.pump_l).pump("P2", 790, 880, v.pump_r)${at}`,
@@ -848,11 +907,15 @@ function kitCode() {
       () => `Caption{${q(e.label)}, ${col}}${at}`, () => `ValueField{${q(e.label)}, ${sig}, ${Math.round(e.caution)}, ${Math.round(e.step)}, ${col}${o & 32 ? ", true" : ""}}${at}`,
       () => `LineSymbol{LineSymbol::Run::${["Horizontal", "Vertical", "Falling", "Rising"][e.step]}, ${col}, ${Math.round(e.lo)}}${at}`, () => `FrameSymbol{${e.label ? q(e.label) : "nullptr"}, ${col}}${at}`, () => `BusBar{${q(e.label)}, ${col}}${at}`,
       () => `ArrowSymbol{ArrowSymbol::Dir::${["Up", "Right", "Down", "Left"][e.step]}, ${col}}${at}`, () => `ValveSymbol{${e.step > 0}, ${on}, ${col}}${at}`, () => `TileSymbol{${two}, ${col}, ${on}}${at}`, () => `ClockField{${sig}, ${col}}${at}`,
-      () => `KeySymbol{${two}, v.sys_page, ${Math.round(e.step)}${e.hi === 6 ? ", Role::Warning" : ""}}${at}`][e.kind];
+      () => `KeySymbol{${two}, v.sys_page, ${Math.round(e.step)}${roleIndex(e) ? ", " + col : ""}}${at}`, null, null, null, null, () => `AlertField{v.alerts, ${Math.round(e.hi)}${e.label ? ", " + q(e.label) : ""}}${at}`][e.kind];
     if (e.kind === 25) out.push(`    static const char* text${out.length} = ${q(e.label)};\n    d.add(TextField{text${out.length}}${at}${o & 32 ? ".framed()" : ""}${tail});`);
     else out.push(`    d.add(${s()}${tail});`);
   }
-  return `void cluster(Frame& d, clusters::Data& v) {   // aufrufen mit cluster(display.whole(), data)\n${out.join("\n")}\n}`;
+  if (!out.some(t => /\bv\b/.test(t.replace(/\/\/.*/, "")))) out.unshift("    (void)v;");
+  const names = [...mine("signals").map(q => `    Signal<Scalar> ${q.id};   // ${f(q.lo)} ... ${f(q.hi)}`), ...mine("flags").map(q => `    bool ${q.id} = false;`), ...mine("ints").map(q => `    int ${q.id} = 0;`)], alerts = mine("alerts");
+  return (names.length ? `struct Design : clusters::Data {   // deine eigenen Werte, dazu alle der Bibliothek\n${names.join("\n")}\n};\n` : "") +
+    (alerts.length ? `void design_alerts(Alerts& a) {   // einmal am Anfang aufrufen; melden mit a.raise(id), beenden mit a.clear(id)\n${alerts.map(a => `    a.define(${a.id}, Level::${CHOICES.Level[2][a.level]}, ${q(a.text)});`).join("\n")}\n}\n` : "") +
+    `void cluster(Frame& d, ${names.length ? "Design" : "clusters::Data"}& v) {   // aufrufen mit cluster(display.whole(), data)\n${out.join("\n")}\n}`;
 }
 
 // ---- values to a real board ----------------------------------------------------------------------
@@ -862,8 +925,8 @@ const linkLine = body => { let x = 0; for (const c of body) x ^= c.charCodeAt(0)
 function linkText() {   // all values, in lines of at most 180 characters
   const lines = []; let body = "";
   const add = t => { if (body.length + t.length > 175) { lines.push(linkLine(body)); body = ""; } body += (body ? " " : "") + t; };
-  sigIds.forEach((id, i) => { const st = W.signal_state(i, clock), v = W.signal_value(i, clock), top = W.signal_limit(i, 1); add(`${id}=${st ? "-" : +v.toFixed(top <= 40 ? 3 : top <= 400 ? 2 : 0)}`); });
-  FLAG_CPP.slice(0, 7).forEach((id, i) => add(`${id}=${W.flag_get(i)}`));
+  sigIds.forEach((id, i) => { if (!sigShown(i)) return; const st = W.signal_state(i, clock), v = W.signal_value(i, clock), top = W.signal_limit(i, 1); add(`${cid(id)}=${st ? "-" : +v.toFixed(top <= 40 ? 3 : top <= 400 ? 2 : 0)}`); });
+  FLAG_CPP.forEach((id, i) => { if (i < 7 || i >= own.flag && flagShown(i)) add(`${cid(id)}=${W.flag_get(i)}`); });
   lines.push(linkLine(body));
   return lines.join("");
 }
@@ -893,7 +956,7 @@ const boardTab = () => [el("h2", {}, "Echtes Board"), ...(navigator.serial ? [
 
 // ---- header --------------------------------------------------------------------------------------
 function bindHeader() {
-  $("#mode").addEventListener("click", e => { const m = e.target.dataset.mode; if (!m || m === state.mode) return; if (state.mode === "kit") disarm(); state.mode = m; kitUi(); document.querySelectorAll("#mode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m))); m === "kit" ? openKit() : loadExample(state.ex); });
+  $("#mode").addEventListener("click", e => { const m = e.target.dataset.mode; if (!m || m === state.mode) return; if (state.mode === "kit") { disarm(); setTool(""); } state.mode = m; kitUi(); document.querySelectorAll("#mode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m))); m === "kit" ? openKit() : loadExample(state.ex); });
   $("#tabs").addEventListener("click", e => { const t = e.target.closest("button")?.dataset.tab; if (t) { state.tab = t; renderPanel(); } });
   $("#scenario").addEventListener("change", e => setScenario(e.target.value));
   $("#pause").addEventListener("click", e => { state.paused = !state.paused; e.target.setAttribute("aria-pressed", String(state.paused)); });
@@ -902,12 +965,13 @@ function bindHeader() {
   $("#zoom").addEventListener("change", e => { state.zoom = e.target.value; buildScreens(); });
   $("#view").addEventListener("change", e => { $("#screens").className = e.target.value; });
   $("#undo").addEventListener("click", undo); $("#redo").addEventListener("click", redo); $("#dup").addEventListener("click", duplicate);
-  $("#del").addEventListener("click", () => { if (state.kitSel >= 0) removeKit(state.kitSel); });
-  $("#clear").addEventListener("click", () => { disarm(); state.kit.items = []; state.kitSel = -1; kitChanged(true, true); });
+  $("#copy").addEventListener("click", () => { copySel(); kitUi(); }); $("#paste").addEventListener("click", pasteClip); $("#split").addEventListener("click", () => explode(sels()));
+  $("#del").addEventListener("click", () => removeSel());
+  $("#clear").addEventListener("click", () => { disarm(); state.kit.items = []; pickOnly(-1); kitChanged(true, true); });
   document.addEventListener("keydown", kitKeys);
-  document.addEventListener("pointermove", ev => { if (state.pend) movePend(ev); });
-  document.addEventListener("pointerup", ev => { if (drag && state.pend) { movePend(ev); if (state.pend.on) putDown(ev.shiftKey); } drag = false; });
-  $("#screens").addEventListener("contextmenu", ev => { if (state.pend) { ev.preventDefault(); disarm(); } });
+  document.addEventListener("pointermove", ev => { if (state.pend) movePend(ev); else if (state.tool) toolMove(ev); });
+  $("#screens").addEventListener("dblclick", () => finishPoly(true));
+  document.addEventListener("pointerup", ev => { if (state.stroke) toolUp(); if (drag && state.pend) { movePend(ev); if (state.pend.on) putDown(ev.shiftKey); } drag = false; });
+  $("#screens").addEventListener("contextmenu", ev => { if (state.pend || state.tool) { ev.preventDefault(); disarm(); setTool(""); } });
   new ResizeObserver(() => { fitScreens(); if (state.mode === "kit") kitOverlay(); }).observe($("#screens"));
 }
-boot().catch(e => { $("#screens").textContent = "Der Emulator konnte nicht starten: " + e.message; });

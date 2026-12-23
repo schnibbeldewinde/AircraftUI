@@ -11,6 +11,7 @@
 
 namespace rmui::esp32 {
 
+// Time for Display::poll(). The task that draws needs a stack of 16 KB, see tools/stack.py.
 inline uint32_t micros() { return uint32_t(esp_timer_get_time()); }
 
 // Create the handle with esp_lcd_new_panel_io_spi / _i80 / _i2c, then wrap it.
@@ -32,12 +33,15 @@ public:
     }
     void reset(bool on) override { if (rst_ >= 0) gpio_set_level(gpio_num_t(rst_), !on); }
     void delay_ms(uint32_t ms) override { vTaskDelay(pdMS_TO_TICKS(ms) + 1); }
+    // Over QSPI every command travels as 32 bits: 0x02 = write on one line, 0x32 = write picture data on four lines, then 00 cc 00.
     void command(uint8_t c, const uint8_t* a, size_t n) override { wait(); esp_lcd_panel_io_tx_param(io_, f_ == Framing::Qspi ? 0x02 << 24 | c << 8 : c, a, n); }
     void pixels(uint8_t c, const uint8_t* d, size_t n) override {
         wait();
         int cmd = f_ == Framing::Qspi ? 0x32 << 24 | c << 8 : c ? c : -1;   // -1: data only
+        xSemaphoreTake(done_, 0);                                            // a late signal of a transfer that wait() gave up
         busy_ = esp_lcd_panel_io_tx_color(io_, cmd, d, n) == ESP_OK;
     }
+    // The task sleeps until the interrupt reports the end; after 200 ms it goes on, a dead bus must not stop the program.
     void wait() override { if (busy_) { xSemaphoreTake(done_, pdMS_TO_TICKS(200)); busy_ = false; } }
     void wait_te() override {
         if (te_ < 0) return;

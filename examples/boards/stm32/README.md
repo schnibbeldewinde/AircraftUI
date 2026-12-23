@@ -26,3 +26,5 @@ while (1) rmui_loop();
 ```
 
 **Noch nicht in einem Cube-Projekt gebaut und nicht auf einem Board gelaufen.** Geprüft ist nur das Übersetzen gegen Ersatz-Header.
+
+**Stapel:** Im Linker-Skript `_Min_Stack_Size` auf `0x4000` setzen. Das Zeichnen braucht 4 bis 8 KB, CubeMX gibt nur 1 KB vor.

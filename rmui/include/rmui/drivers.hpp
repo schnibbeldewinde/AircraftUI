@@ -1,4 +1,12 @@
 // Panel drivers. They speak to any board through the small Io interface below.
+//
+//   Display (draws strips) > Panel (knows the controller) > Io (knows the board: pins, SPI, DMA)
+//
+// Wrong picture on real hardware? Usual causes, most frequent first:
+//   nothing at all    supply, backlight, D/C or RESET swapped, clock too high for the wires
+//   colours inverted  command 0x21 / 0x20 in the script; red and blue swapped: bit 0x08 of `madctl`
+//   mirrored, turned  `madctl` (register 0x36): 0x80 = rows, 0x40 = columns reversed, 0x20 = rows and columns exchanged
+//   shifted, noisy edge   x_offset and y_offset: the glass is smaller than the memory of the controller
 // Checked against simulated controllers (tests/drivers.cpp), NOT yet against real panels:
 // initialisation values follow data sheets and common open drivers and may need tuning per module.
 #pragma once
@@ -20,7 +28,7 @@ protected:
     ~Io() = default;
 };
 
-// Initialisation script: command, number of arguments, arguments ... ; kDelay, ms ; kEnd.
+// Initialisation script, kept in flash: command, number of arguments, arguments ... ; kDelay, ms ; kEnd.
 namespace init {
 constexpr uint8_t kDelay = 0xF8, kEnd = 0xF9;   // not used as commands by the supported controllers
 
@@ -62,8 +70,9 @@ public:
     void wait() override { io_.wait(); }
 protected:
     PanelBase(Io& io, const PanelDesc& d) : io_(io), d_(d) {}
+    // 10 ms low, then the time the controllers need before they accept the first command.
     void hard_reset() { io_.reset(true); io_.delay_ms(10); io_.reset(false); io_.delay_ms(120); }
-    void run(const uint8_t* s) {
+    void run(const uint8_t* s) {   // plays an initialisation script
         while (*s != init::kEnd) {
             if (*s == init::kDelay) { io_.delay_ms(s[1]); s += 2; continue; }
             io_.command(s[0], s + 2, s[1]);
@@ -82,6 +91,7 @@ public:
     // madctl: rotation and colour order (register 0x36). offset: first visible column/row in the controller's memory.
     MipiPanel(Io& io, const PanelDesc& d, const uint8_t* script, uint8_t madctl, int x_offset = 0, int y_offset = 0)
         : PanelBase(io, d), s_(script), mad_(madctl), ox_(x_offset), oy_(y_offset) {}
+    // Blocks for about half a second. Once per start, or again after a disturbance; then call display.refresh().
     void begin() {
         hard_reset();
         run(s_);
@@ -89,6 +99,7 @@ public:
         if (s_ != init::ssd1963_800x480) io_.command(0x3A, &f, 1);
         io_.command(0x36, &mad_, 1);
     }
+    // One strip: choose the rectangle (0x2A columns, 0x2B rows), then send its pixels (0x2C). Returns while DMA still sends.
     void write(int y, int rows, const uint8_t* p, size_t n) override {
         io_.wait();
         window(0x2A, ox_, d_.w);
@@ -96,7 +107,7 @@ public:
         io_.pixels(0x2C, p, n);
     }
 private:
-    void window(uint8_t c, int from, int count) {
+    void window(uint8_t c, int from, int count) {   // first and last index, high byte first
         int to = from + count - 1;
         uint8_t v[4] = {uint8_t(from >> 8), uint8_t(from), uint8_t(to >> 8), uint8_t(to)};
         io_.command(c, v, 4);
@@ -127,7 +138,7 @@ public:
             return;
         }
         for (int i = 0; i < pages; ++i) {
-            io_.wait();
+            io_.wait();                                  // page number, then column in two halves
             cmd(uint8_t(0xB0 + first + i)); cmd(uint8_t(0x10 | off_ >> 4)); cmd(uint8_t(off_ & 15));
             io_.pixels(kDataOnly, p + i * d_.w, size_t(d_.w));
         }

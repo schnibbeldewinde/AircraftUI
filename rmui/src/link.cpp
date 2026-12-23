@@ -1,3 +1,4 @@
+// Text lines "name=value" to signals. No heap, no locale, a damaged line changes nothing.
 #include "rmui/link.hpp"
 
 namespace rmui {
