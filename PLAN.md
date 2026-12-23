@@ -50,7 +50,7 @@ Eine wiederverwendbare C++-Bibliothek, die normgerechte militärische Anzeigen u
 
 ## 2. Was die Normen wirklich verlangen
 
-Direkt in den PDFs im Ordner `Research` nachgelesen. **Mehrere Werte in `Research.md` weichen davon ab.**
+Direkt in den Dokumenten nachgelesen ([Liste](README.md#normen-und-designguides), nicht im Repository). **Mehrere Werte in `Research.md` weichen davon ab.**
 
 ### 2.1 Regeln, die in die API eingehen
 

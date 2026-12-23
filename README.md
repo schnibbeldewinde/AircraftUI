@@ -53,9 +53,53 @@ display.add(clusters::pfd_air, daten).place(0, 240, 0.8f);                      
 | [`docs/`](docs) | Benutzerhandbuch, Referenz und Bilder |
 | [`tests/`](tests) | Unit-, Norm-, Bild- und Treibertests |
 | [`tools/`](tools) | Bauen, Testen, Bilder erzeugen |
-| [`Research/`](Research) | Verzeichnis der benutzten Normen, ohne die PDFs |
 | [`PLAN.md`](PLAN.md) | Entwurf, Normregeln mit Fundstellen, offene Punkte |
 | [`Research.md`](Research.md) | Recherche zu Normen und Gestaltung. Mehrere Werte darin sind [im Plan korrigiert](PLAN.md#22-notwendige-korrekturen-an-researchmd) |
+
+## Normen und Designguides
+
+Die Dokumente selbst liegen nicht im Repository. Welche Regel aus welcher Fundstelle stammt, steht im [Plan, Kapitel 2](PLAN.md#2-was-die-normen-wirklich-verlangen).
+
+### Grundlage der Regeln und Darstellungen
+
+Auf diese Dokumente verweisen der Code oder der Plan direkt.
+
+| Dokument | Titel oder Thema | Benutzt für |
+| --- | --- | --- |
+| MIL-STD-1472H | Human Engineering | Schriftgrößen, Skalen, Zeiger, Blinken, Segmentanzeigen. Wichtigste Quelle |
+| MIL-STD-411F | Aircrew Station Alerting Systems | Warnungen, Alarme, Quittierung |
+| MIL-STD-1295A | Helicopter Cockpit Electro-Optical Display Symbology | Schwebeanzeige, Kursskala |
+| MIL-STD-2525E mit Change 1 | Joint Military Symbology | Symbole der taktischen Karte |
+| NATO APP-6(D) | Joint Military Symbology | Symbole der taktischen Karte |
+| MIL-STD-3009 | NVIS-Compatible Lighting | Farborte der NVIS-Farben |
+| MIL-HDBK-759C | Human Engineering Design Guidelines | Azimutskalen, Rollenzählwerk |
+| MIL-HDBK-761A | Human Engineering Guidelines for Management Information Systems | Diagramme |
+| MIL-HDBK-87213A | Electronically/Optically Generated Airborne Displays | Verzögerung der Lageanzeige |
+| MIL-M-18012B | Markings for Aircrew Station Displays | Schriftproportionen |
+| MS33558C | Numerals and Letters, Aircraft Instrument Dial | Schriftform |
+| MS33585B | Pointers, Dial, Standard Design of Aircraft Instrument | Zeigerform |
+| USAF IFC-TR-91-01 | HUD Symbology Standardization (1990) | HUD: Steigleiter, Fahrt- und Höhenanzeige |
+| FAA AC 25-11B | Electronic Flight Displays | Verkehrsflugzeug-Anzeigen, Farben, Datengültigkeit, Bildrate der Fluglage |
+| FAA HF-STD-001B | Human Factors Design Standard | Diagramme |
+| NUREG-0700 Rev. 3 | Human-System Interface Design Review Guidelines | Balken, Verläufe, Systemschaubilder |
+| UK Def Stan 00-25 Part 7 | Visual Displays (1996) | Ziffernfelder |
+
+### Ergänzend gesammelt
+
+Zum Nachschlagen und Vergleichen. Einzelne Regeln der Bibliothek verweisen nicht darauf.
+
+| Bereich | Dokumente |
+| --- | --- |
+| Militär, USA | MIL-STD-1477C (Symbole für Army-Displays), MIL-STD-2525D, FM 1-02.2 (Military Symbols), JSSG-2010-5 (Aircraft Lighting Handbook) |
+| NATO | APP-6(C), AAP-06 (Glossar, 2020) |
+| Großbritannien | Def Stan 00-251 Part 1 und Part 3, JSP 912 Part 1 und Part 2 |
+| Zivile Luftfahrt | EASA AMC 25-11, DOT/FAA/AM-01/17 (Leitfaden für Multifunktionsdisplays), DGAC-Studie zur HUD-Symbolik (2002) |
+| NASA | NASA-STD-3001 Vol. 2 Rev. F (Anhang F), NASA/SP-2010-3407 Rev. 1 (Human Integration Design Handbook), HMD/HUD Design Guide (19980018292), HUDs und Aufmerksamkeit (20040065771) |
+| Sonstige | NIST IR 7889 Part 1 (Übersicht über Ergonomienormen) |
+
+**Nur als Zusammenfassung vorhanden**, der Volltext ist kostenpflichtig: ARINC 661, SAE ARP4102/7, SAE ARP5288A, SAE AS8034C, SAE AS8055A.
+
+**Nicht benutzt**, weil nicht frei erhältlich: unter anderem MIL-STD-1787 (Aircraft Display Symbology), JSSG-2010-2 bis -4, NATO APP-6(E), STANAG 3705 und STANAG 3994.
 
 ## Bauen und testen
 
