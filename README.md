@@ -4,13 +4,28 @@
 
 C++17-Bibliothek für normgerechte Cockpit-Anzeigen auf kleinen und großen Displays: Rundinstrumente, Bänder, Horizont, HUD, Triebwerks- und Warnanzeigen. Für RP2350, ESP32, STM32 und Arduino, dazu ein Emulator für den Browser.
 
-![Collage aus Bausteinen](docs/images/collage.png)
+## Emulator direkt öffnen
+
+**[▶ Emulator starten](https://schnibbeldewinde.github.io/AircraftUI/)** · **[Baukasten öffnen](https://schnibbeldewinde.github.io/AircraftUI/#kit)**
+
+Läuft sofort im Browser, ohne Installation. Das große Bild öffnet den Baukasten, die kleinen öffnen das jeweilige Beispiel, bewegt und einstellbar.
+
+[![Baukasten im Emulator, anklicken zum Öffnen](docs/images/baukasten.png)](https://schnibbeldewinde.github.io/AircraftUI/#kit)
+
+| | | |
+| :---: | :---: | :---: |
+| <a href="https://schnibbeldewinde.github.io/AircraftUI/#collage"><img src="docs/images/collage.png" width="260" alt="Collage aus Bausteinen"></a><br>[Collage aus Bausteinen](https://schnibbeldewinde.github.io/AircraftUI/#collage) | <a href="https://schnibbeldewinde.github.io/AircraftUI/#hud"><img src="docs/images/hud.png" width="260" alt="Jet-HUD mit Bändern"></a><br>[Jet-HUD mit Bändern](https://schnibbeldewinde.github.io/AircraftUI/#hud) | <a href="https://schnibbeldewinde.github.io/AircraftUI/#warnings"><img src="docs/images/warnings.png" width="260" alt="Warntafel"></a><br>[Warntafel](https://schnibbeldewinde.github.io/AircraftUI/#warnings) |
+| <a href="https://schnibbeldewinde.github.io/AircraftUI/#pfd_air"><img src="docs/images/pfd_air.png" width="260" alt="PFD, Verkehrsflugzeug"></a><br>[PFD, Verkehrsflugzeug](https://schnibbeldewinde.github.io/AircraftUI/#pfd_air) | <a href="https://schnibbeldewinde.github.io/AircraftUI/#eicas_upper"><img src="docs/images/eicas_upper.png" width="260" alt="EICAS"></a><br>[EICAS](https://schnibbeldewinde.github.io/AircraftUI/#eicas_upper) | <a href="https://schnibbeldewinde.github.io/AircraftUI/#ecam_ewd"><img src="docs/images/ecam_ewd.png" width="260" alt="ECAM"></a><br>[ECAM](https://schnibbeldewinde.github.io/AircraftUI/#ecam_ewd) |
+
+## So sieht der Code aus
 
 ```cpp
 display.add(Dial{rpm}.range(0, 100).caution(80).warning(90).named("RPM")).place(10, 10);   // x, y
 display.add(EngineDial{egt}.range(0, 1000).warning(850).named("EGT")).place(420, 10, 1.5f); // x, y, Zoom
 display.add(clusters::pfd_air, daten).place(0, 240, 0.8f);                                  // ganze Gruppe
 ```
+
+## Was es kann
 
 - **Designtool:** Im Browser zeichnen und gestalten, fertige Tafeln zerlegen und umbauen, dann als Projekt für dein Board speichern.
 - **Bausteine:** Jede Anzeige bekommt Ort und Zoom, der Rest passt sich an. Einzeln auf einem kleinen Display oder viele auf einem großen.
@@ -24,7 +39,7 @@ display.add(clusters::pfd_air, daten).place(0, 240, 0.8f);                      
 | Ich will … | Weg |
 | --- | --- |
 | es ansehen | [Emulator im Browser öffnen](https://schnibbeldewinde.github.io/AircraftUI/) oder [`dist/emulator.html`](dist) herunterladen |
-| eine Anzeige zeichnen und als Projekt speichern | [Der Baukasten](docs/USER_GUIDE.md#der-baukasten) |
+| eine Anzeige zeichnen und als Projekt speichern | [Baukasten öffnen](https://schnibbeldewinde.github.io/AircraftUI/#kit), [Anleitung](docs/USER_GUIDE.md#der-baukasten) |
 | eine Anzeige bauen | [Benutzerhandbuch](docs/USER_GUIDE.md) |
 | Arduino benutzen | [Kapitel 3](docs/USER_GUIDE.md#3-erste-anzeige-mit-arduino) |
 | RP2350, ESP32 oder STM32 benutzen | [Kapitel 4](docs/USER_GUIDE.md#4-erste-anzeige-mit-rp2350-esp32-stm32) |

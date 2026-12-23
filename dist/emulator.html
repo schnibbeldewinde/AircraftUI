@@ -375,6 +375,7 @@ async function boot() {
   bindHeader();
   const h = location.hash.slice(1);
   loadExample(exIds.includes(h) ? h : "engine");
+  if (h === "kit") $("#mode [data-mode=kit]").click();   // direct link to the construction kit
   requestAnimationFrame(frame);
 }
 const slot = i => { W.select_slot(i); return W; };
