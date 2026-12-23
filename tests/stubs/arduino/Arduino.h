@@ -15,6 +15,6 @@
 #define bit(b) (1UL << (b))
 void pinMode(int, int); void digitalWrite(int, int); int digitalRead(int); int analogRead(int);
 unsigned long micros(); unsigned long millis(); void delay(unsigned long);
-struct SerialT { void begin(unsigned long); void println(const char*); };
+struct SerialT { void begin(unsigned long); void println(const char*); int available(); int read(); };
 extern SerialT Serial;
 void setup(); void loop();

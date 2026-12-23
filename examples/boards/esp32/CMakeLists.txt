@@ -1,0 +1,5 @@
+# idf.py set-target esp32s3 ; idf.py build flash monitor
+cmake_minimum_required(VERSION 3.16)
+set(EXTRA_COMPONENT_DIRS ../../../rmui)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(rmui_demo)

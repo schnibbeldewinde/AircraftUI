@@ -2,9 +2,10 @@
 
 | Sketch | Display | Flash | RAM |
 | --- | --- | --- | --- |
-| [`OneGauge`](OneGauge) | GC9A01, 240×240 rund, SPI | 28 KB | 7,7 KB |
-| [`OledGauge`](OledGauge) | SSD1306, 128×64, I²C | 21 KB | 4,7 KB |
-| [`Collage`](Collage) | ST7789, 320×240, vier Anzeigen | 39 KB | 11 KB |
+| [`OneGauge`](OneGauge) | GC9A01, 240×240 rund, SPI | 29 KB | 7,7 KB |
+| [`OledGauge`](OledGauge) | SSD1306, 128×64, I²C | 22 KB | 4,7 KB |
+| [`SerialGauge`](SerialGauge) | ST7789, 320×240, Werte über USB | 34 KB | 10,7 KB |
+| [`Collage`](Collage) | ST7789, 320×240, vier Anzeigen | 42 KB | 11 KB |
 
 Übersetzt für den Prozessor des UNO R4 (256 KB Flash, 32 KB RAM), ohne Arduino-Kern und Stack. **Noch nicht auf einem Board gelaufen, Bildrate nicht gemessen.**
 

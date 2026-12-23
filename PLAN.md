@@ -14,10 +14,13 @@ Stand: 22.12.2026 · Kern, Treiber und Emulator gebaut, echte Hardware noch nich
 | M5 Restkatalog | fertig bis auf Zielmarken, Visier und die Bildüberlagerung |
 | Nachtrag 23.12.2026 | Rollende Zählwerke und Nachbauten von ECAM, EICAS, PFD, Systembildern und Triebwerksmonitor (`rmui/include/rmui/clusters_airliner.hpp`). Von den Systemseiten gibt es ELEC AC und BLEED, die übrigen Tasten des Tastenfelds sind ohne Funktion |
 | Bausteine 23.12.2026 | Jede Anzeige und jede fertige Gruppe ist ein Baustein mit Ort und Zoom (`place`, `fit`), Gruppen lassen sich schachteln. Beliebig viele Instrumente je Seite. Arduino-Paket mit Beispielen für den UNO R4, **nicht auf dem Board gelaufen** |
-| M6 Baukasten | fertig: Ziehen, JSON, C++-Export |
+| M6 Baukasten | fertig: 119 Einzelinstrumente und Grafikelemente nach Typ, auch alle der Verkehrsflugzeuge, Ziehen, Rückgängig/Wiederholen, JSON, C++-Export |
+| Einstellbarkeit 23.12.2026 | Jedes Instrument nennt seine Eigenschaften (`edit.hpp`). Fertige Gruppen sind über `signal`, `range`, `set` … änderbar, im Baukasten ebenso. Rollende Ziffern je Anzeige: aus, einrastend, stufenlos. Freie Proportionen für Gruppen |
+| Serielle Werte 23.12.2026 | `Link` liest Textzeilen, der Emulator sendet sie über WebSerial. **Nur auf dem PC geprüft, nicht mit einem Board** |
+| Board-Projekte 23.12.2026 | RP2350, ESP32-S3, STM32, dazu Arduino `SerialGauge`. Übersetzt gegen Ersatz-Header |
 | M7 v1.0 | Anleitung in `docs/USER_GUIDE.md`. API noch nicht eingefroren |
 
-**Noch offen:** Messung auf echter Hardware · RA8875-Treiber · PIO-Parallelbus und QSPI auf dem RP2350 · C-Schnittstelle · Aufnahme/Wiedergabe und WebSerial im Emulator · Smoothing und gruppiertes Setzen von Signalen · Ton-Ereignisse bei Alarmen.
+**Noch offen:** Messung auf echter Hardware · RA8875-Treiber · PIO-Parallelbus und QSPI auf dem RP2350 · C-Schnittstelle · Aufnahme/Wiedergabe im Emulator · Smoothing und gruppiertes Setzen von Signalen · Ton-Ereignisse bei Alarmen.
 
 **Abweichungen vom Plan:**
 

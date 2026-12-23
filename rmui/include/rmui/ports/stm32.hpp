@@ -39,7 +39,7 @@ public:
         if (n) { p_.dc.set(!args_cmd_); HAL_SPI_Transmit(h_, const_cast<uint8_t*>(a), uint16_t(n), 100); }
         p_.cs.set(true);
     }
-    void pixels(uint8_t c, const uint8_t* d, size_t n) override {   // one strip must stay below 65536 bytes
+    void pixels(uint8_t c, const uint8_t* d, size_t n) override {
         wait();
         p_.cs.set(false);
         if (c) { p_.dc.set(false); HAL_SPI_Transmit(h_, &c, 1, 100); }
@@ -48,6 +48,7 @@ public:
         uint32_t a = uint32_t(d) & ~31u;                             // DMA reads RAM, not the cache
         SCB_CleanDCache_by_Addr(reinterpret_cast<uint32_t*>(a), int32_t(uint32_t(d) + n - a));
 #endif
+        for (; n > 65534; d += 65534, n -= 65534) HAL_SPI_Transmit(h_, const_cast<uint8_t*>(d), 65534, 1000);   // the HAL counts in 16 bits: only the last piece goes by DMA
         busy_ = HAL_SPI_Transmit_DMA(h_, const_cast<uint8_t*>(d), uint16_t(n)) == HAL_OK;
         if (!busy_) p_.cs.set(true);
     }

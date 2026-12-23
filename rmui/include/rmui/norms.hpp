@@ -1,6 +1,6 @@
 // Norm limits, sizing and the findings report. Every rule carries its source.
 #pragma once
-#include "canvas.hpp"
+#include "edit.hpp"
 
 namespace rmui {
 
@@ -8,7 +8,7 @@ enum class Rule : uint8_t {
     TextHeight, SizeLevels, SizeRatio, MarkSize, MarkSpacing, Graduation, MinorMarks, ScaleOrigin, MovingScale,
     DialSweep, DialBreak, DigitRate, GrossRate, FlashAlert, FlashRates, FlashSpacing, SegmentText, SegmentSize, EmitterColor,
     HeadingWindow, HeadingNumerals, LadderLines, ZoneCount, DeviationNormal, PieDetail, DataAge, AttitudeRate,
-    FrameRate, BusRate, DoesNotFit, Overlap, NotStandardised, Capacity, Count
+    FrameRate, BusRate, DoesNotFit, Overlap, NotStandardised, Capacity, NoProperty, Count
 };
 enum class Severity : uint8_t { Shall, Should, Project };  // Project = own requirement of this library
 struct RuleInfo {
@@ -81,6 +81,9 @@ struct Style {
     float hair;                      // thin line
     bool fluid;                      // scaled as a whole: heights need not be whole pixels
     bool mono, shape;                // 1 bit panel; colour carries no meaning
+    Roll roll;                       // Off, Snap or Smooth
+    bool roll_set;                   // chosen for this block: also overrides counters that roll by design
+    float hz(bool gross) const { float f = gross ? opt->gross_hz : opt->digit_hz; return roll == Roll::Snap ? min(f, 2.0f) : f; }   // a rolling number has to come to rest
     float arc(float minutes) const { return minutes * ppa; }
 };
 Style make_style(const Options& o, float px_per_mm, PixelFormat f, bool fluid = false);
@@ -88,7 +91,7 @@ constexpr float kMinute = 0.0002908882f;   // rad
 
 struct Zone {
     enum Open : uint8_t { No, Up, Down };   // Up: from a value to the end of the scale, whatever the range is
-    float from, to; Role role; Open open = No;
+    float from = 0, to = 0; Role role = Role::Background; Open open = No;
 };
 void settle_zones(Zone* z, int n, float lo, float hi);   // fills in the open ends
 

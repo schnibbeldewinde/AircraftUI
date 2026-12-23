@@ -36,6 +36,7 @@ static const RuleInfo kRules[int(Rule::Count)] = {
     {"FIT-02", Severity::Project, "PLAN.md 3.5", "Instruments overlap or leave the display"},
     {"INFO-01", Severity::Project, "PLAN.md 7.2 F", "No standard found for this kind of display"},
     {"MEM-01", Severity::Project, "PLAN.md 5.7", "Fixed storage exhausted, element dropped"},
+    {"SET-01", Severity::Project, "edit.hpp", "A setting names a property that this block does not have"},
 };
 const RuleInfo& info(Rule r) { return kRules[int(r)]; }
 
@@ -73,6 +74,8 @@ void settle_zones(Zone* z, int n, float lo, float hi) {
 Style make_style(const Options& o, float px_per_mm, PixelFormat f, bool fluid) {
     Style s{};
     s.opt = &o;
+    s.roll = o.rolling_digits ? Roll::Smooth : Roll::Off;
+    s.roll_set = false;
     s.ppa = max(0.01f, o.viewing_mm * kMinute * px_per_mm);
     s.mono = f == PixelFormat::Mono1;
     s.shape = !is_color(f) || o.theme->single_hue;

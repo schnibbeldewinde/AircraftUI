@@ -6,6 +6,7 @@
 
 #include "../emulator/wasm/virtual_panel.hpp"
 #include <rmui/clusters.hpp>
+#include <rmui/clusters_link.hpp>
 
 using namespace rmui;
 static int failed = 0, total = 0;
@@ -75,6 +76,30 @@ static void rules() {
     { PanelDesc p = big(); p.bus = {BusKind::Spi, 40000000}; panel.configure(p); Disp d(panel, o); d.begin(); CHECK(has(d.report(), Rule::BusRate)); panel.configure(big()); }
     // Default sizes never fall below the limit, whatever the panel and distance.
     for (float mm = 200; mm <= 1500; mm += 37) { Options q; q.viewing_mm = mm; Style s = make_style(q, 5.3f, PixelFormat::RGB565); CHECK(s.text / s.ppa >= 23.99f); CHECK(s.major_len / s.ppa >= 26.9f); }
+}
+// Every single airliner instrument: fits, follows the norm check with its reasons, and draws something at any zoom.
+static void single_parts() {
+    static clusters::Data v;
+    demo_flight(v, 7);
+    int n;
+    const Block<clusters::Data>* e = clusters::parts::list(n);
+    CHECK(n > 90);
+    static Display<1024 * 3 * 16, 65536> d(panel);
+    for (int i = 0; i < n; ++i) for (float zoom : zooms) {
+        PanelDesc p = e[i].design;
+        if (float(p.w) * zoom > 1020) continue;   // wider than the test panel
+        d.clear_pages(); d.options(e[i].options);
+        p.w = int16_t(min(1024.0f, float(p.w) * zoom + 2)); p.h = int16_t(min(768.0f, float(p.h) * zoom + 2));
+        p.mm_w = e[i].design.mm_w * float(p.w) / float(e[i].design.w); p.mm_h = e[i].design.mm_h * float(p.h) / float(e[i].design.h);
+        panel.configure(p);
+        uint32_t empty = (d.begin(), d.render(7000), fb_hash(panel));
+        d.add(e[i], v).place(1, 1, zoom);
+        CHECK(d.begin());
+        d.render(7000);
+        CHECK(fb_hash(panel) != empty);
+        CHECK(!has(d.report(), Rule::Capacity)); CHECK(!has(d.report(), Rule::Overlap));
+        if (zoom == 1.0f) { CHECK(d.report().violations() == 0); if (d.report().violations()) printf("  %s\n", e[i].id); }
+    }
 }
 static void rendering() {
     Options o; o.viewing_mm = 300;
@@ -221,6 +246,123 @@ static void blocks() {
     for (int i = 0; i < 100; ++i) a.add(Readout{v.rpm1}).place(float(i % 10) * 80, float(i / 10) * 48, 0.4f);
     CHECK(a.begin()); CHECK(a.page(0).size() == 100); CHECK(!has(a.report(), Rule::Capacity));
     { Display<800 * 2 * 16, 512> tiny(panel, o); for (int i = 0; i < 9; ++i) tiny.add(Dial{v.rpm1}); tiny.begin(); tiny.render(0); CHECK(has(tiny.report(), Rule::Capacity)); }
+}
+// ---- settings of finished blocks ----
+struct Listing : Editor {   // all properties of a block, in order
+    struct Item { Prop p; int n; int kind; float v; const char* t; const SignalBase* s; };
+    Item item[900]; int size = 0, seen[int(Prop::Count)] = {};
+    void put(Prop p, int kind, float v, const char* t, const SignalBase* s) { if (size < 900) item[size++] = {p, seen[int(p)]++, kind, v, t, s}; }
+    bool number(Prop p, float& v) override { put(p, 0, v, nullptr, nullptr); return false; }
+    void text(Prop p, const char*& t) override { put(p, 1, 0, t, nullptr); }
+    void input(Prop p, Input& i) override { put(p, 2, 0, nullptr, i.s); }
+    void flag(Prop p, const bool*&) override { put(p, 3, 0, nullptr, nullptr); }
+};
+static void settings() {
+    static clusters::Data v;
+    clusters::define_alerts(v.alerts);
+    demo_flight(v, 7);
+    static Display<1024 * 3 * 16, 65536> d(panel);
+    PanelDesc pd = big(); pd.w = 800; pd.mm_w = 150; panel.configure(pd);
+    Options o; o.viewing_mm = 400; o.theme = &themes::Airliner;
+    int n;
+    const Block<clusters::Data>* e = clusters::parts::list(n);
+    auto put = [&](int i) -> Frame& { d.clear_pages(); d.options(o); return d.add(e[i], v).fit({10, 10, 780, 460}); };
+    auto picture = [&](uint32_t t = 7000) { d.begin(); d.render(t); return fb_hash(panel); };
+    static const float odd[] = {-1e30f, 1e30f, std::numeric_limits<float>::quiet_NaN(), -1, 0, 1, 99, 0.001f};
+    int changed = 0, tried = 0;
+    for (int i = 0; i < n; ++i) {
+        static Listing q; q = Listing{};
+        put(i).edit(q);
+        CHECK(q.size > 0); CHECK(q.size < 900);
+        uint32_t as_designed = picture();
+        // Writing back what is there changes nothing.
+        Frame& f = put(i);
+        for (int k = 0; k < q.size; ++k) if (q.item[k].kind == 0) CHECK(f.change({q.item[k].p, q.item[k].n, q.item[k].v}));
+        bool same = picture() == as_designed;
+        if (!same) printf("  rewriting changes %s\n", e[i].id);
+        CHECK(same); CHECK(!has(d.report(), Rule::NoProperty));
+        // Every property on its own, with sensible and with absurd values.
+        for (int k = 0; k < q.size; ++k) {
+            const auto& t = q.item[k];
+            Frame& g = put(i);
+            if (t.kind == 0) for (float x : odd) { CHECK(g.change({t.p, t.n, x})); d.begin(); d.render(7000); }
+            if (t.kind == 1) { CHECK(g.change({t.p, t.n, "A MUCH LONGER TEXT THAN BEFORE"})); d.begin(); d.render(7000); CHECK(g.change({t.p, t.n, static_cast<const char*>(nullptr)})); d.begin(); d.render(7000); }
+            if (t.kind == 2) CHECK(g.change({t.p, t.n, v.volts}));
+            if (t.kind == 3) CHECK(g.change({t.p, t.n, v.no}));
+            ++tried; changed += picture() != as_designed;
+        }
+    }
+    printf("  %d properties, %d change the picture\n", tried, changed);
+    CHECK(changed > tried / 2);
+    // The words of the single instruments.
+    auto part = [&](const Block<clusters::Data>& b) -> Frame& { d.clear_pages(); d.options(o); return d.add(b, v).fit({10, 10, 780, 460}); };
+    namespace P = clusters::parts;
+    part(P::ecam_egt1); uint32_t egt = picture();
+    v.egt2.set(431); part(P::ecam_egt1).signal(v.egt2); uint32_t egt2 = picture(); CHECK(egt2 != egt);
+    part(P::ecam_egt2); CHECK(picture() == egt2);
+    part(P::ecam_egt1).warning(900); uint32_t w900 = picture(); CHECK(w900 != egt);
+    part(P::ecam_egt1).set(Prop::ZoneFrom, 900); CHECK(picture() == w900);
+    part(P::ecam_egt1).range(0, 1200).named("TGT").decimals(1).text(0.8f); CHECK(picture() != egt); CHECK(!has(d.report(), Rule::NoProperty));
+    part(P::ecam_epr1).caution(1.5f).warning(1.6f); { static Listing q; q = Listing{}; d.whole().edit(q); int red = 0; for (int k = 0; k < q.size; ++k) red += q.item[k].p == Prop::ZoneColor && q.item[k].v == float(int(Role::Warning)); CHECK(red == 1); }
+    part(P::ecam_epr1).set(Prop::Text, "X"); picture(); CHECK(has(d.report(), Rule::NoProperty));
+    part(P::ecam_epr1); picture(); CHECK(!has(d.report(), Rule::NoProperty));
+    part(P::pack1).set(Prop::Text, "K").set(Prop::Signal, v.volts, 1).set(Prop::Color, Role::Command, 4); picture(); CHECK(!has(d.report(), Rule::NoProperty));
+    d.clear_pages(); d.add(EngineDial{v.egt}).fit({0, 0, 400, 400}).set(Prop::High, 1000).set(Prop::Label, "EGT"); uint32_t a = picture();
+    d.clear_pages(); d.add(EngineDial{v.egt}.range(0, 1000).named("EGT")).fit({0, 0, 400, 400}); CHECK(picture() == a);
+    // Switches take values, flags take variables.
+    part(P::eicas_n1_1).set(Prop::Wedge, false); uint32_t bare = picture(); part(P::eicas_n1_1); CHECK(picture() != bare); CHECK(!has(d.report(), Rule::NoProperty));
+    part(P::ram_air).set(Prop::Flag, v.gear, 9); picture(); part(P::ram_air).set(Prop::Flag, true); picture(); CHECK(has(d.report(), Rule::NoProperty));
+    // Free proportions: the block fills its rectangle, the lettering keeps its shape.
+    part(P::strip_oil_p).at({20, 30, 500, 200}); d.begin();
+    { Rect r = d.page(0)[0].bounds; CHECK(r.x == 20 && r.y == 30 && r.w == 500 && absf(float(r.h) - 186) <= 2); }
+    part(P::ecam_n1_1).at({20, 30, 500, 200}); d.begin();   // round gauges stay round
+    { Rect r = d.page(0)[0].bounds; const PanelDesc& p = P::ecam_n1_1.design; CHECK(absf(r.cx() - 270) <= 1); CHECK(absf(r.cy() - 130) <= 1); CHECK(absf(float(r.w) / float(r.h) - float(p.w) / float(p.h)) < 0.02f); }
+    float text = d.page(0)[0].text_px(d.style());
+    CHECK(text > 0); CHECK(!has(d.report(), Rule::Overlap));
+
+    // Rolling digits per block: the same picture as with the option for the whole display, and independent of it.
+    Options rolling = o; rolling.rolling_digits = true;
+    v.tat.set(20.4f); v.fuel_l.set(437.4f); v.utc.set(64680.7f); v.local.set(39480.7f);
+    static const Block<clusters::Data>* some[] = {&P::ecam_epr1, &P::ecam_ff, &P::mvp_clocks, &P::strip_oil_p, &P::tank1, &P::b737_n1_1, &P::pfd_speed, &P::permanent_data, &P::eicas_oil_p1};
+    for (auto* b : some) {
+        part(*b).rolling(); uint32_t own = picture();
+        part(*b); d.options(rolling); uint32_t all = picture();
+        if (own != all) printf("  rolling differs: %s\n", b->id);
+        CHECK(own == all);
+        part(*b).rolling(Roll::Off); uint32_t off = picture();
+        part(*b).rolling(Roll::Off); d.options(rolling); CHECK(picture() == off); CHECK(off != own); if (off == own) printf("  not rolling: %s\n", b->id);
+        part(*b); d.rolling(Roll::Smooth); CHECK(picture() == own);
+    }
+    // Snap: starts from the old number, rests on the new one exactly like plain digits.
+    Signal<Percent> s{{-1000, 100000, 0}};
+    static const float pairs[][2] = {{12, 13}, {99, 100}, {100, 99}, {7, 85}, {-5, 5}, {1999, 2000}};
+    auto start = [&](Roll r) { d.clear_pages(); d.options(o); d.add(EngineGauge{s}.readout(1, 100, 600, 800, 200)).at({0, 0, 400, 400}).rolling(r); d.begin(); };
+    auto at = [&](float x, uint32_t t) { s.set(x); d.render(t); return fb_hash(panel); };
+    for (auto& q : pairs) {
+        start(Roll::Off); uint32_t from = at(q[0], 1000), to = at(q[1], 3000);
+        start(Roll::Snap); CHECK(at(q[0], 1000) == from);
+        uint32_t begin = at(q[1], 3000), mid = at(q[1], 3100);
+        CHECK(mid != begin && mid != to); CHECK(at(q[1], 3300) == to); CHECK(d.report().violations() == 0 || !has(d.report(), Rule::DigitRate));
+    }
+}
+static void link() {
+    Signal<Celsius> t; Signal<Percent> n1; bool gear = false;
+    Link<4> l;
+    l.add("egt", t).add("n1", n1).add("gear", gear);
+    auto send = [&](const char* s) { bool ok = false; for (; *s; ++s) ok = l.feed(*s) || ok; return ok; };
+    CHECK(send("egt=640.5 n1=88.25,gear=1\r\n")); CHECK(t.read(0).value == 640.5f); CHECK(n1.read(0).value == 88.25f); CHECK(gear); CHECK(l.lines() == 1); CHECK(l.errors() == 0);
+    CHECK(send("egt=-12;gear=0\n")); CHECK(t.read(0).value == -12); CHECK(!gear);
+    CHECK(send("egt=-\n")); CHECK(!t.read(0).ok()); CHECK(send("egt=1 other=5\n")); CHECK(l.unknown() == 1);
+    static const char* const wrong[] = {"egt=5 n1\n", "egt=5 n1=abc\n", "=5\n", "egt=\n", "egt=5 n1=1x\n", "egt=5*00\n", "egt=5*4\n", "egt=5*zz\n", "   \n"};
+    for (auto* w : wrong) { uint32_t before = l.errors(); CHECK(!send(w)); CHECK(l.errors() == before + 1); CHECK(t.read(0).value == 1); }   // nothing of a wrong line counts
+    char line[32]; const char* body = "egt=77"; int sum = 0; for (const char* c = body; *c; ++c) sum ^= *c;
+    snprintf(line, sizeof line, "%s*%02X\n", body, unsigned(sum)); CHECK(send(line)); CHECK(t.read(0).value == 77);
+    for (int i = 0; i < 1000; ++i) l.feed('7'); CHECK(!l.feed('\n')); CHECK(send("egt=3\n")); CHECK(t.read(0).value == 3);
+    unsigned r = 1;
+    for (int i = 0; i < 200000; ++i) { r = r * 1103515245u + 12345u; l.feed("egt=n1 .-*09AF,\n\0x"[r >> 16 & 15]); }   // noise must not crash
+    static clusters::Data v; static Link<clusters::kLinkSize> all; clusters::connect(all, v);
+    for (const char* c = "tank_t=12 cg=28.5 armed=1\n"; *c; ++c) all.feed(*c);
+    CHECK(v.tank_t.read(0).value == 12); CHECK(v.cg.read(0).value == 28.5f); CHECK(v.armed); CHECK(all.unknown() == 0);
 }
 static void failure_flags() {   // a dead signal must visibly change the instrument
     clusters::Data v;
@@ -382,7 +524,7 @@ static void keys_and_reasons() {
 
 int main(int argc, char** argv) {
     drum_motion(); rolling_digits(); keys_and_reasons();
-    clock_overflow(); numbers(); signals(); alerts(); rules(); rendering(); blocks(); failure_flags();
+    clock_overflow(); numbers(); signals(); alerts(); rules(); single_parts(); settings(); link(); rendering(); blocks(); failure_flags();
     golden(argc > 1 && !strcmp(argv[1], "--update") ? argv[1] : nullptr);
     printf("%d checks, %d failed\n", total, failed);
     return failed ? 1 : 0;

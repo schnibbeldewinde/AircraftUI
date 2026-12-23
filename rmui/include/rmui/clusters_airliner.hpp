@@ -16,6 +16,76 @@ inline void airliner_reasons(Frame& d) {
     for (Rule r : known) d.waive(r, why);
 }
 
+// The instruments of these displays without their place: used by the pages below and one by one in clusters_parts.hpp.
+namespace gauge {
+using M = EngineGauge::Mark;
+using V = StripGauge::Value;
+inline EngineGauge ecam_epr(Signal<Scalar>& s) { return EngineGauge{s}.dial(400, 560, 360).arc(225, 455).scale(1, 1.7f, 0.1f).numerals(1, 1.0f, 1.2f, 1.4f).limit(1.6f, Role::Caution, M::Tick).pointer(0, 1120).readout(3, 420, 660, 540, 230); }
+inline EngineGauge ecam_egt(Signal<Celsius>& s) { return EngineGauge{s}.dial(400, 560, 360).arc(270, 450).scale(0, 1000, 200).numerals(100, 400, 800).zone(850, 1000, Role::Warning).limit(850, Role::Caution, M::Tick).pointer(450, 1120).readout(0, 420, 660, 440, 230); }
+inline EngineGauge ecam_n1(Signal<Percent>& s) { return EngineGauge{s}.dial(400, 620, 360).arc(240, 460).scale(20, 110, 10).numerals(10, 40, 100).zone(102, 110, Role::Warning).pointer(0, 1120).readout(1, 480, 720, 480, 230, false); }
+inline EngineGauge wide_epr(Signal<Scalar>& s, Signal<Scalar>& command) { return EngineGauge{s}.dial(440, 560, 400).arc(225, 455).scale(1, 1.7f, 0.1f).numerals(1, 1.0f, 1.2f, 1.4f).limit(1.45f, Role::Caution, M::Block).bug(command, Role::Advisory).pointer(0, 1080).readout(3, 440, 660, 560, 230); }
+inline EngineGauge wide_egt(Signal<Celsius>& s) { return EngineGauge{s}.dial(440, 720, 400).arc(270, 450).scale(0, 1000, 500).zone(850, 1000, Role::Warning).limit(850, Role::Caution, M::Block).pointer(500, 1100).readout(0, 210, 690, 470, 290); }
+inline EngineGauge wide_n1(Signal<Percent>& s) { return EngineGauge{s}.dial(440, 600, 400).arc(240, 460).scale(20, 110, 20).numerals(10, 40, 100).zone(102, 110, Role::Warning).pointer(0, 1080).readout(1, 500, 700, 500, 240, false); }
+inline EngineGauge pack_arc(Signal<Percent>& s) { return EngineGauge{s}.dial(500, 1500, 620).arc(318, 402).scale(0, 100).pointer(700, 1060); }
+inline ActionList fire_actions(Data& v) {
+    return ActionList{}.title("ENG 1 FIRE", Role::Warning).step("-THR LEVER 1", "IDLE", v.step[0]).step("-ENG MASTER 1", "OFF", v.step[1]).step("-ENG 1 FIRE P/B", "PUSH", v.step[2])
+        .step("-AGENT 1", "DISCH", v.step[3]).step("-ATC", "NOTIFY", v.step[4]);
+}
+inline ActionList landing_memo(Data& v) {
+    return ActionList{}.prefix("LDG").step("LDG GEAR", "DN", v.gear, "LDG GEAR DN").step("SIGNS", "ON", v.yes, "SIGNS ON").step("CABIN", "CHECK", v.yes, "CABIN READY")
+        .step("SPLRS", "ARM", v.armed, "SPLRS ARM").step("FLAPS", "FULL", v.flaps_full, "FLAPS FULL");
+}
+inline ActionList takeoff_memo(Data& v) {
+    return ActionList{}.prefix("T.O", false).pending(Role::Normal).step("AUTO BRK", "MAX", v.no).step("SIGNS", "ON", v.yes, "SIGNS ON").step("CABIN", "CHECK", v.yes, "CABIN READY")
+        .step("SPLRS", "ARM", v.armed, "SPLRS ARM").step("FLAPS", "T.O", v.no).step("T.O CONFIG", "TEST", v.no);
+}
+inline SketchOf<20> permanent_data(Data& v) {   // lower edge of the system pages
+    return SketchOf<20>{}.line(10, 40, 990, 40, Role::Primary, 1).line(340, 40, 340, 980, Role::Primary, 1).line(625, 40, 625, 980, Role::Primary, 1)
+        .text(30, 270, "TAT", Role::Primary, HAlign::Left).value(225, 270, v.tat).plus().text(270, 270, "^C", Role::Advisory)
+        .text(30, 720, "SAT", Role::Primary, HAlign::Left).value(225, 720, v.sat).plus().text(270, 720, "^C", Role::Advisory)
+        .clock(585, 500, v.utc, Role::Normal)
+        .text(645, 270, "GW", Role::Primary, HAlign::Left).value(920, 270, v.gw).text(960, 270, "KG", Role::Advisory)
+        .text(645, 720, "CG", Role::Primary, HAlign::Left).value(920, 720, v.cg, 1).text(960, 720, "%", Role::Advisory);
+}
+inline Tape pfd_speed(Data& v) { return SpeedTape{v.ias}.window(100).shaded().bug(v.ias_cmd).drum(Drum{3}.smooth().glass()); }
+inline Attitude pfd_attitude(Data& v) { return Attitude{v.pitch, v.roll}.director(v.fd_pitch, v.fd_roll).slip(v.slip); }
+inline Tape pfd_altitude(Data& v) { return AltitudeTape{v.alt}.mirrored().window(800).shaded().bug(v.alt_cmd).drum(Drum{5}.step(20).smooth().glass()); }
+inline Tape standby_speed(Data& v) { return SpeedTape{v.ias}.window(80).shaded().drum(Drum{3}.smooth().glass()); }
+inline Attitude standby_attitude(Data& v) { return Attitude{v.pitch, v.roll}.slip(v.slip); }
+inline Tape standby_altitude(Data& v) { return AltitudeTape{v.alt}.mirrored().window(600).shaded().drum(Drum{5}.step(20).smooth().glass()); }
+inline KeyPanel baro_keys(Data& v) { return KeyPanel{v.baro_key}.lamps(false).key("-BARO", 10, 50, 320, 900, 1).key("STD", 345, 50, 310, 900, 2).key("BARO+", 670, 50, 320, 900, 3); }
+inline EngineGauge eicas_n1(Signal<Percent>& s) { return EngineGauge{s}.dial(480, 580, 420).arc(45, 285).scale(0, 105, 10).numerals(10, 20, 40, 60, 80, 100).wedge().limit(103, Role::Warning).readout(1, 440, 10, 530, 190).values(Role::Primary); }
+inline EngineGauge eicas_egt(Signal<Celsius>& s) { return EngineGauge{s}.dial(480, 580, 420).arc(90, 300).scale(0, 1000).wedge().limit(1000, Role::Warning).readout(0, 440, 10, 530, 190).values(Role::Primary); }
+inline EngineGauge eicas_n2(Signal<Percent>& s) { return EngineGauge{s}.dial(460, 520, 415).arc(90, 300).scale(0, 110).wedge().limit(110, Role::Warning).readout(1, 440, 40, 520, 190).values(Role::Primary); }
+inline StripGauge eicas_oil_p(Signal<Scalar>& s, V side) { return StripGauge{s}.scale(0, 200).limit(200, Role::Warning).limit(25, Role::Warning).readout(side); }
+inline StripGauge eicas_oil_t(Signal<Celsius>& s, V side) { return StripGauge{s}.scale(0, 160).limit(160, Role::Warning).readout(side); }
+inline EngineGauge tank(Signal<Scalar>& s, int i) {
+    static const char* const name[6] = {"TANK 1", "TANK 2", "CTR", "TANK 3", "TANK 4", "TRIM"};
+    return EngineGauge{s}.dial(500, 310, 360).arc(240, 480).scale(0, 1000, 500).wedge().readout(0, 150, 560, 700, 200).values(Role::Primary).named(name[i]);
+}
+template <class U> EngineGauge mvp(Signal<U>& s, int dec) { return EngineGauge{s}.text(1.5f).dial(400, 510, 330).arc(180, 410).ring(Role::Normal).pointer(600, 950, Role::Advisory).readout(dec, 250, 480, 740, 200, false); }
+inline EngineGauge mvp_ng(Signal<Percent>& s) { return mvp(s, 1).scale(0, 110).zone(102, 110, Role::Warning); }
+inline EngineGauge mvp_itt(Signal<Celsius>& s) { return mvp(s, 0).scale(0, 1000).zone(850, 1000, Role::Warning); }
+inline EngineGauge mvp_np(Signal<Scalar>& s) { return mvp(s, 0).scale(0, 2600).zone(100, 700, Role::Caution).zone(2300, 2600, Role::Warning); }
+inline EngineGauge mvp_trq(Signal<Percent>& s) { return mvp(s, 0).scale(0, 120).zone(95, 105, Role::Caution).zone(105, 120, Role::Warning); }
+template <class U> StripGauge strip(Signal<U>& s, const char* name, int dec) { return StripGauge{s}.arrow(Role::Advisory).readout(V::Below, dec, Role::Normal).named(name); }
+inline StripGauge strip_fuel_p(Signal<Scalar>& s) { return strip(s, "FUEL P", 1).scale(0, 60).zone(0, 5, Role::Warning).zone(5, 55, Role::Normal).zone(55, 60, Role::Warning); }
+inline StripGauge strip_oil_p(Signal<Scalar>& s) { return strip(s, "OIL P", 0).scale(0, 200).zone(0, 20, Role::Warning).zone(20, 50, Role::Caution).zone(50, 170, Role::Normal).zone(170, 190, Role::Caution).zone(190, 200, Role::Warning); }
+inline StripGauge strip_oil_t(Signal<Celsius>& s) { return strip(s, "OIL T", 0).scale(0, 160).zone(0, 20, Role::Caution).zone(20, 145, Role::Normal).zone(145, 160, Role::Warning); }
+inline StripGauge strip_fuel(Signal<Scalar>& s, const char* name) { return strip(s, name, 0).scale(0, 1000).zone(0, 80, Role::Warning).zone(80, 200, Role::Caution).zone(200, 1000, Role::Normal); }
+inline StripGauge strip_flow(Signal<Scalar>& s) { return strip(s, "F.FLOW", 1).scale(0, 100).zone(0, 100, Role::Normal); }
+template <class U> EngineGauge b737(Signal<U>& s, int dec) { return EngineGauge{s}.dial(400, 490, 285).arc(90, 300).values(Role::Primary).pointer(0, 1000, Role::Primary).readout(dec, 420, 60, 540, 260); }
+inline EngineGauge b737_n1(Signal<Percent>& s, Signal<Percent>& reference) { return b737(s, 1).scale(0, 105, 10).numerals(10, 0, 20, 40, 60, 80, 100).limit(101, Role::Caution).limit(105, Role::Warning).bug(reference, Role::Normal, M::Vee).drum(Drum{3, 1}.bare()); }
+inline EngineGauge b737_egt(Signal<Celsius>& s) { return b737(s, 0).scale(0, 1000).limit(930, Role::Caution).limit(970, Role::Warning); }
+inline EngineGauge b737_n2(Signal<Percent>& s) { return b737(s, 1).scale(0, 110).limit(105, Role::Warning).drum(Drum{3, 1}.bare()); }
+inline EngineGauge b737_ff(Signal<Scalar>& s) { return b737(s, 0).arc(90, 315).scale(0, 6000, 1000).numerals(1000, 0, 2000, 4000, 6000); }
+template <class U> EngineGauge b737_small(Signal<U>& s) { return EngineGauge{s}.dial(450, 500, 350).pointer(0, 900, Role::Primary).ring(Role::Primary); }
+inline EngineGauge b737_oil_p(Signal<Scalar>& s) { return b737_small(s).arc(110, 420).scale(0, 200).numerals(1, 0, 100, 200).zone(0, 25, Role::Warning); }
+inline EngineGauge b737_oil_t(Signal<Celsius>& s) { return b737_small(s).arc(110, 380).scale(0, 200).numerals(1, 0, 100).zone(160, 200, Role::Warning).limit(145, Role::Caution); }
+inline EngineGauge b737_vib(Signal<Scalar>& s) { return b737_small(s).arc(215, 460).scale(0, 5, 1).numerals(1, 0, 2, 4); }
+inline EngineGauge b737_hyd(Signal<Scalar>& s) { return b737_small(s).arc(135, 415).scale(0, 4000, 1000).numerals(1000, 1000, 3000).zone(0, 1500, Role::Warning).zone(3500, 4000, Role::Warning).limit(3500, Role::Caution); }
+}  // namespace gauge
+
 //[drums]
 inline void drums(Frame& d, Data& v) {   // counters that roll to the next number
     Rect a = d.area().inset(4);
@@ -39,15 +109,11 @@ inline void drums(Frame& d, Data& v) {   // counters that roll to the next numbe
 inline void ecam_engines(Frame& d, Data& v) {
     Rect a = d.area();
     auto p = d.page(0);
-    using M = EngineGauge::Mark;
     for (int i = 0; i < 2; ++i) {
         int x = i ? 370 : 15;
-        p.add(EngineGauge{i ? v.epr2 : v.epr1}.at(pm(a, x, 5, 250, 190)).dial(400, 560, 360).arc(225, 455).scale(1, 1.7f, 0.1f)
-                  .numerals(1, 1.0f, 1.2f, 1.4f).limit(1.6f, Role::Caution, M::Tick).pointer(0, 1120).readout(3, 420, 660, 540, 230));
-        p.add(EngineGauge{i ? v.egt2 : v.egt}.at(pm(a, x, 200, 250, 190)).dial(400, 560, 360).arc(270, 450).scale(0, 1000, 200)
-                  .numerals(100, 400, 800).zone(850, 1000, Role::Warning).limit(850, Role::Caution, M::Tick).pointer(450, 1120).readout(0, 420, 660, 440, 230));
-        p.add(EngineGauge{i ? v.rpm2 : v.rpm1}.at(pm(a, x, 395, 250, 165)).dial(400, 620, 360).arc(240, 460).scale(20, 110, 10)
-                  .numerals(10, 40, 100).zone(102, 110, Role::Warning).pointer(0, 1120).readout(1, 480, 720, 480, 230, false));
+        p.add(gauge::ecam_epr(i ? v.epr2 : v.epr1).at(pm(a, x, 5, 250, 190)));
+        p.add(gauge::ecam_egt(i ? v.egt2 : v.egt).at(pm(a, x, 200, 250, 190)));
+        p.add(gauge::ecam_n1(i ? v.rpm2 : v.rpm1).at(pm(a, x, 395, 250, 165)));
     }
     p.add(Sketch{}.at(a)
               .text(320, 80, "EPR").text(320, 285, "EGT").text(320, 325, "^C", Role::Advisory).text(320, 460, "N1").text(320, 500, "%", Role::Advisory)
@@ -63,15 +129,11 @@ inline void ecam_engines(Frame& d, Data& v) {
 inline void ecam_engines_wide(Frame& d, Data& v, const char* core) {
     Rect a = d.area();
     auto p = d.page(0);
-    using M = EngineGauge::Mark;
     for (int i = 0; i < 2; ++i) {
         int x = i ? 590 : 190;
-        p.add(EngineGauge{i ? v.epr2 : v.epr1}.at(pm(a, x, 15, 235, 190)).dial(440, 560, 400).arc(225, 455).scale(1, 1.7f, 0.1f)
-                  .numerals(1, 1.0f, 1.2f, 1.4f).limit(1.45f, Role::Caution, M::Block).bug(v.epr_cmd, Role::Advisory).pointer(0, 1080).readout(3, 440, 660, 560, 230));
-        p.add(EngineGauge{i ? v.egt2 : v.egt}.at(pm(a, x, 220, 235, 150)).dial(440, 720, 400).arc(270, 450).scale(0, 1000, 500)
-                  .zone(850, 1000, Role::Warning).limit(850, Role::Caution, M::Block).pointer(500, 1100).readout(0, 210, 690, 470, 290));
-        p.add(EngineGauge{i ? v.rpm2 : v.rpm1}.at(pm(a, x, 380, 235, 170)).dial(440, 600, 400).arc(240, 460).scale(20, 110, 20)
-                  .numerals(10, 40, 100).zone(102, 110, Role::Warning).pointer(0, 1080).readout(1, 500, 700, 500, 240, false));
+        p.add(gauge::wide_epr(i ? v.epr2 : v.epr1, v.epr_cmd).at(pm(a, x, 15, 235, 190)));
+        p.add(gauge::wide_egt(i ? v.egt2 : v.egt).at(pm(a, x, 220, 235, 150)));
+        p.add(gauge::wide_n1(i ? v.rpm2 : v.rpm1).at(pm(a, x, 380, 235, 170)));
     }
     p.add(Sketch{}.at(a)
               .text(505, 110, "EPR").text(505, 290, "EGT").text(505, 325, "^C", Role::Advisory).text(505, 460, "N1").text(505, 495, "%", Role::Advisory)
@@ -91,9 +153,7 @@ inline void ecam_fire(Frame& d, Data& v) {   // warning with its action list
     airliner_reasons(d);
     ecam_engines(d, v);
     Rect a = d.area();
-    d.page(0).add(ActionList{}.at(pm(a, 10, 645, 590, 350)).title("ENG 1 FIRE", Role::Warning)
-                      .step("-THR LEVER 1", "IDLE", v.step[0]).step("-ENG MASTER 1", "OFF", v.step[1]).step("-ENG 1 FIRE P/B", "PUSH", v.step[2])
-                      .step("-AGENT 1", "DISCH", v.step[3]).step("-ATC", "NOTIFY", v.step[4]));
+    d.page(0).add(gauge::fire_actions(v).at(pm(a, 10, 645, 590, 350)));
     d.page(0).add(Sketch{}.at(pm(a, 650, 645, 350, 350)).text(10, 60, "IGNITION", Role::Normal, HAlign::Left).text(10, 180, "ENG A.ICE", Role::Normal, HAlign::Left));
 }
 //[/ecam_fire]
@@ -103,9 +163,7 @@ inline void ecam_ldg(Frame& d, Data& v) {   // landing memo
     airliner_reasons(d);
     ecam_engines(d, v);
     Rect a = d.area();
-    d.page(0).add(ActionList{}.at(pm(a, 10, 645, 590, 350)).prefix("LDG")
-                      .step("LDG GEAR", "DN", v.gear, "LDG GEAR DN").step("SIGNS", "ON", v.yes, "SIGNS ON").step("CABIN", "CHECK", v.yes, "CABIN READY")
-                      .step("SPLRS", "ARM", v.armed, "SPLRS ARM").step("FLAPS", "FULL", v.flaps_full, "FLAPS FULL"));
+    d.page(0).add(gauge::landing_memo(v).at(pm(a, 10, 645, 590, 350)));
     d.page(0).add(Sketch{}.at(pm(a, 650, 645, 350, 350)).text(10, 60, "PARK BRK", Role::Caution, HAlign::Left).text(10, 180, "IGNITION", Role::Normal, HAlign::Left));
 }
 //[/ecam_ldg]
@@ -124,9 +182,7 @@ inline void ecam_ewd(Frame& d, Data& v) {   // memo page, wide layout
 inline void ecam_to(Frame& d, Data& v) {   // take-off memo: open steps in blue
     airliner_reasons(d);
     ecam_engines_wide(d, v, "N3");
-    d.page(0).add(ActionList{}.at(pm(d.area(), 10, 705, 600, 290)).prefix("T.O", false).pending(Role::Normal)
-                      .step("AUTO BRK", "MAX", v.no).step("SIGNS", "ON", v.yes, "SIGNS ON").step("CABIN", "CHECK", v.yes, "CABIN READY")
-                      .step("SPLRS", "ARM", v.armed, "SPLRS ARM").step("FLAPS", "T.O", v.no).step("T.O CONFIG", "TEST", v.no));
+    d.page(0).add(gauge::takeoff_memo(v).at(pm(d.area(), 10, 705, 600, 290)));
     d.page(0).add(Sketch{}.at(pm(d.area(), 650, 705, 350, 290)).text(20, 40, "PARK BRK", Role::Normal, HAlign::Left).text(20, 175, "CABIN READY", Role::Normal, HAlign::Left));
 }
 //[/ecam_to]
@@ -157,8 +213,8 @@ inline void bleed_page(Frame& d, Frame::PageRef p, Rect a, Data& v) {
     p.add(k);
     for (int i = 0; i < 2; ++i) {
         int x = i ? 725 : 205;
-        p.add(EngineGauge{i ? v.pack_mix2 : v.pack_mix1}.at(pm(a, x, 215, 150, 75)).dial(500, 1500, 620).arc(318, 402).scale(0, 100).pointer(700, 1060));
-        p.add(EngineGauge{i ? v.pack_flow2 : v.pack_flow1}.at(pm(a, x, 332, 150, 75)).dial(500, 1500, 620).arc(318, 402).scale(0, 100).pointer(700, 1060));
+        p.add(gauge::pack_arc(i ? v.pack_mix2 : v.pack_mix1).at(pm(a, x, 215, 150, 75)));
+        p.add(gauge::pack_arc(i ? v.pack_flow2 : v.pack_flow1).at(pm(a, x, 332, 150, 75)));
     }
 }
 inline void bleed(Frame& d, Data& v) { bleed_page(d, d.page(0), d.area(), v); }
@@ -187,12 +243,7 @@ inline void elec(Frame& d, Data& v) {   // electrical synoptic; page 2 is the bl
     d.page(0).add(k);
     bleed_page(d, d.page(1), a, v);
     // Permanent data at the lower edge.
-    d.page(0).add(Sketch{}.at(pm(a, 0, 880, 1000, 120)).line(10, 40, 990, 40, Role::Primary, 1).line(340, 40, 340, 980, Role::Primary, 1).line(625, 40, 625, 980, Role::Primary, 1)
-                          .text(30, 270, "TAT", Role::Primary, HAlign::Left).value(225, 270, v.tat).plus().text(270, 270, "^C", Role::Advisory)
-                          .text(30, 720, "SAT", Role::Primary, HAlign::Left).value(225, 720, v.sat).plus().text(270, 720, "^C", Role::Advisory)
-                          .clock(585, 500, v.utc, Role::Normal)
-                          .text(645, 270, "GW", Role::Primary, HAlign::Left).value(920, 270, v.gw).text(960, 270, "KG", Role::Advisory)
-                          .text(645, 720, "CG", Role::Primary, HAlign::Left).value(920, 720, v.cg, 1).text(960, 720, "%", Role::Advisory));
+    d.page(0).add(gauge::permanent_data(v).at(pm(a, 0, 880, 1000, 120)));
     d.follow(v.sys_page);
 }
 //[/elec]
@@ -219,10 +270,10 @@ inline void pfd_air(Frame& d, Data& v) {
     airliner_reasons(d);
     Rect a = d.area();
     auto p = d.page(0);
-    p.add(SpeedTape{v.ias}.at(pm(a, 30, 150, 160, 600)).window(100).shaded().bug(v.ias_cmd).drum(Drum{3}.smooth().glass()));
-    p.add(Attitude{v.pitch, v.roll}.at(pm(a, 230, 150, 460, 560)).director(v.fd_pitch, v.fd_roll).slip(v.slip));
+    p.add(gauge::pfd_speed(v).at(pm(a, 30, 150, 160, 600)));
+    p.add(gauge::pfd_attitude(v).at(pm(a, 230, 150, 460, 560)));
     p.add(DeviationScale{v.glide}.at(pm(a, 700, 280, 45, 300)));
-    p.add(AltitudeTape{v.alt}.at(pm(a, 755, 150, 160, 600)).mirrored().window(800).shaded().bug(v.alt_cmd).drum(Drum{5}.step(20).smooth().glass()));
+    p.add(gauge::pfd_altitude(v).at(pm(a, 755, 150, 160, 600)));
     p.add(VerticalSpeed{v.vs}.at(pm(a, 922, 210, 75, 480)));
     p.add(CompassArc{v.hdg}.at(pm(a, 200, 810, 520, 190)).bug(v.course));
     p.add(Sketch{}.at(a).value(150, 110, v.ias_cmd, 0, Role::Command).value(900, 110, v.alt_cmd, 0, Role::Command).text(460, 110, "CMD", Role::Normal, HAlign::Center, 1.5f)
@@ -237,10 +288,8 @@ inline void eicas_upper(Frame& d, Data& v) {   // grey area = distance from zero
     auto p = d.page(0);
     for (int i = 0; i < 2; ++i) {
         int x = i ? 355 : 5;
-        p.add(EngineGauge{i ? v.rpm2 : v.rpm1}.at(pm(a, x, 105, 250, 265)).dial(480, 580, 420).arc(45, 285).scale(0, 105, 10).numerals(10, 20, 40, 60, 80, 100)
-                  .wedge().limit(103, Role::Warning).readout(1, 440, 10, 530, 190).values(Role::Primary));
-        p.add(EngineGauge{i ? v.egt2 : v.egt}.at(pm(a, x, 415, 250, 265)).dial(480, 580, 420).arc(90, 300).scale(0, 1000)
-                  .wedge().limit(1000, Role::Warning).readout(0, 440, 10, 530, 190).values(Role::Primary));
+        p.add(gauge::eicas_n1(i ? v.rpm2 : v.rpm1).at(pm(a, x, 105, 250, 265)));
+        p.add(gauge::eicas_egt(i ? v.egt2 : v.egt).at(pm(a, x, 415, 250, 265)));
     }
     p.add(Sketch{}.at(a).text(65, 50, "TAT", Role::Advisory).value(180, 50, v.tat, 0, Role::Primary).plus().text(205, 50, "C")
               .text(307, 290, "N1", Role::Advisory).text(307, 600, "EGT", Role::Advisory).text(307, 757, "FF", Role::Advisory)
@@ -257,12 +306,11 @@ inline void eicas_lower(Frame& d, Data& v) {
     auto p = d.page(0);
     using V = StripGauge::Value;
     for (int i = 0; i < 2; ++i) {
-        p.add(EngineGauge{i ? v.n2_2 : v.n2_1}.at(pm(a, i ? 660 : 75, 50, 290, 270)).dial(460, 520, 415).arc(90, 300).scale(0, 110)
-                  .wedge().limit(110, Role::Warning).readout(1, 440, 40, 520, 190).values(Role::Primary));
+        p.add(gauge::eicas_n2(i ? v.n2_2 : v.n2_1).at(pm(a, i ? 660 : 75, 50, 290, 270)));
         int x = i ? 780 : 50, w = 180;
         V side = i ? V::Right : V::Left;
-        p.add(StripGauge{i ? v.oil_p2 : v.oil_p1}.at(pm(a, x, 490, w, 125)).scale(0, 200).limit(200, Role::Warning).limit(25, Role::Warning).readout(side));
-        p.add(StripGauge{i ? v.oil_t2 : v.oil_t1}.at(pm(a, x, 660, w, 125)).scale(0, 160).limit(160, Role::Warning).readout(side));
+        p.add(gauge::eicas_oil_p(i ? v.oil_p2 : v.oil_p1, side).at(pm(a, x, 490, w, 125)));
+        p.add(gauge::eicas_oil_t(i ? v.oil_t2 : v.oil_t1, side).at(pm(a, x, 660, w, 125)));
     }
     p.add(Sketch{}.at(a).text(502, 265, "N2", Role::Advisory).text(502, 400, "FF", Role::Advisory).text(502, 535, "OIL", Role::Advisory).text(502, 575, "PRESS", Role::Advisory)
               .text(502, 705, "OIL", Role::Advisory).text(502, 745, "TEMP", Role::Advisory).text(502, 880, "OIL QTY", Role::Advisory)
@@ -276,11 +324,9 @@ inline void fuel_air(Frame& d, Data& v) {
     airliner_reasons(d);
     Rect a = d.area();
     auto p = d.page(0);
-    static const char* const name[6] = {"TANK 1", "TANK 2", "CTR", "TANK 3", "TANK 4", "TRIM"};
     Signal<Scalar>* s[6] = {&v.fuel_l, &v.tank2, &v.tank_c, &v.tank3, &v.fuel_r, &v.tank_t};
     for (int i = 0; i < 6; ++i)
-        p.add(EngineGauge{*s[i]}.at(pm(a, 5 + 165 * i, 130, 164, 440)).dial(500, 310, 360).arc(240, 480).scale(0, 1000, 500).wedge()
-                  .readout(0, 150, 560, 700, 200).values(Role::Primary).named(name[i]));
+        p.add(gauge::tank(*s[i], i).at(pm(a, 5 + 165 * i, 130, 164, 440)));
     p.add(Sketch{}.at(a).text(500, 65, "FUEL", Role::Advisory).text(980, 65, "KG", Role::Advisory, HAlign::Right)
               .text(165, 710, "TOTAL", Role::Advisory).box(40, 780, 250, 130).value(230, 845, v.fob, 0, Role::Primary)
               .text(500, 710, "USED", Role::Advisory).box(375, 780, 250, 130).value(565, 845, v.fuel_used, 0, Role::Primary)
@@ -293,10 +339,10 @@ inline void standby(Frame& d, Data& v) {   // the three keys work: click or touc
     airliner_reasons(d);
     Rect a = d.area();
     auto p = d.page(0);
-    p.add(SpeedTape{v.ias}.at(pm(a, 5, 95, 195, 735)).window(80).shaded().drum(Drum{3}.smooth().glass()));
-    p.add(Attitude{v.pitch, v.roll}.at(pm(a, 205, 95, 485, 735)).slip(v.slip));
-    p.add(AltitudeTape{v.alt}.at(pm(a, 695, 95, 300, 735)).mirrored().window(600).shaded().drum(Drum{5}.step(20).smooth().glass()));
-    p.add(KeyPanel{v.baro_key}.at(pm(a, 0, 850, 1000, 150)).lamps(false).key("-BARO", 10, 50, 320, 900, 1).key("STD", 345, 50, 310, 900, 2).key("BARO+", 670, 50, 320, 900, 3));
+    p.add(gauge::standby_speed(v).at(pm(a, 5, 95, 195, 735)));
+    p.add(gauge::standby_attitude(v).at(pm(a, 205, 95, 485, 735)));
+    p.add(gauge::standby_altitude(v).at(pm(a, 695, 95, 300, 735)));
+    p.add(gauge::baro_keys(v).at(pm(a, 0, 850, 1000, 150)));
     p.add(Sketch{}.at(a).text(20, 48, "STBY", Role::Primary, HAlign::Left).text(980, 48, "STD", Role::Normal, HAlign::Right).when(v.baro_std)
               .value(850, 48, v.baro, 2).when(v.baro_qnh).text(985, 48, "IN", Role::Normal, HAlign::Right).when(v.baro_qnh));
 }
@@ -307,23 +353,17 @@ inline void mvp(Frame& d, Data& v) {   // engine monitor with annunciator tiles
     airliner_reasons(d);
     Rect a = d.area();
     auto p = d.page(0);
-    auto gauge = [&](auto& s, int x, int y, int dec) {
-        return EngineGauge{s}.at(pm(a, x, y, 250, 235)).text(1.5f).dial(400, 510, 330).arc(180, 410).ring(Role::Normal).pointer(600, 950, Role::Advisory)
-            .readout(dec, 250, 480, 740, 200, false);
-    };
-    p.add(gauge(v.rpm1, 5, 165, 1).scale(0, 110).zone(102, 110, Role::Warning));
-    p.add(gauge(v.egt, 255, 165, 0).scale(0, 1000).zone(850, 1000, Role::Warning));
-    p.add(gauge(v.prop, 5, 455, 0).scale(0, 2600).zone(100, 700, Role::Caution).zone(2300, 2600, Role::Warning));
-    p.add(gauge(v.torque, 255, 455, 0).scale(0, 120).zone(95, 105, Role::Caution).zone(105, 120, Role::Warning));
-    auto strip = [&](auto& s, int i, int j, const char* name, int dec) {
-        return StripGauge{s}.at(pm(a, 520 + 160 * i, j ? 470 : 175, 155, 265)).arrow(Role::Advisory).readout(StripGauge::Value::Below, dec, Role::Normal).named(name);
-    };
-    p.add(strip(v.fuel_p, 0, 0, "FUEL P", 1).scale(0, 60).zone(0, 5, Role::Warning).zone(5, 55, Role::Normal).zone(55, 60, Role::Warning));
-    p.add(strip(v.oil_p1, 1, 0, "OIL P", 0).scale(0, 200).zone(0, 20, Role::Warning).zone(20, 50, Role::Caution).zone(50, 170, Role::Normal).zone(170, 190, Role::Caution).zone(190, 200, Role::Warning));
-    p.add(strip(v.oil_t1, 2, 0, "OIL T", 0).scale(0, 160).zone(0, 20, Role::Caution).zone(20, 145, Role::Normal).zone(145, 160, Role::Warning));
-    p.add(strip(v.fuel_l, 0, 1, "FUEL L", 0).scale(0, 1000).zone(0, 80, Role::Warning).zone(80, 200, Role::Caution).zone(200, 1000, Role::Normal));
-    p.add(strip(v.flow, 1, 1, "F.FLOW", 1).scale(0, 100).zone(0, 100, Role::Normal));
-    p.add(strip(v.fuel_r, 2, 1, "FUEL R", 0).scale(0, 1000).zone(0, 80, Role::Warning).zone(80, 200, Role::Caution).zone(200, 1000, Role::Normal));
+    p.add(gauge::mvp_ng(v.rpm1).at(pm(a, 5, 165, 250, 235)));
+    p.add(gauge::mvp_itt(v.egt).at(pm(a, 255, 165, 250, 235)));
+    p.add(gauge::mvp_np(v.prop).at(pm(a, 5, 455, 250, 235)));
+    p.add(gauge::mvp_trq(v.torque).at(pm(a, 255, 455, 250, 235)));
+    auto cell = [&](int i, int j) { return pm(a, 520 + 160 * i, j ? 470 : 175, 155, 265); };
+    p.add(gauge::strip_fuel_p(v.fuel_p).at(cell(0, 0)));
+    p.add(gauge::strip_oil_p(v.oil_p1).at(cell(1, 0)));
+    p.add(gauge::strip_oil_t(v.oil_t1).at(cell(2, 0)));
+    p.add(gauge::strip_fuel(v.fuel_l, "FUEL L").at(cell(0, 1)));
+    p.add(gauge::strip_flow(v.flow).at(cell(1, 1)));
+    p.add(gauge::strip_fuel(v.fuel_r, "FUEL R").at(cell(2, 1)));
     Sketch k;
     struct Tile { const char* t; Role r; };
     static const Tile tile[12] = {{nullptr, Role::Caution}, {"MIN OP", Role::Warning}, {"OIL BP", Role::Caution}, {"EHT", Role::Caution}, {"CHIP", Role::Caution}, {"BETA", Role::Caution},
@@ -346,22 +386,17 @@ inline void b737(Frame& d, Data& v) {   // engine displays with rolling digits i
     airliner_reasons(d);
     Rect a = d.area();
     auto p = d.page(0);
-    using M = EngineGauge::Mark;
     for (int i = 0; i < 2; ++i) {
         int x = i ? 300 : 15;
-        auto gauge = [&](auto& s, int y, int dec) {
-            return EngineGauge{s}.at(pm(a, x, y, 270, 195)).dial(400, 490, 285).arc(90, 300).values(Role::Primary).pointer(0, 1000, Role::Primary).readout(dec, 420, 60, 540, 260);
-        };
-        p.add(gauge(i ? v.rpm2 : v.rpm1, 75, 1).scale(0, 105, 10).numerals(10, 0, 20, 40, 60, 80, 100).limit(101, Role::Caution).limit(105, Role::Warning).bug(v.n1_ref, Role::Normal, M::Vee).drum(Drum{3, 1}.bare()));
-        p.add(gauge(i ? v.egt2 : v.egt, 270, 0).scale(0, 1000).limit(930, Role::Caution).limit(970, Role::Warning));
-        p.add(gauge(i ? v.n2_2 : v.n2_1, 465, 1).scale(0, 110).limit(105, Role::Warning).drum(Drum{3, 1}.bare()));
-        p.add(gauge(i ? v.ff2 : v.ff1, 660, 0).arc(90, 315).scale(0, 6000, 1000).numerals(1000, 0, 2000, 4000, 6000));
+        p.add(gauge::b737_n1(i ? v.rpm2 : v.rpm1, v.n1_ref).at(pm(a, x, 75, 270, 195)));
+        p.add(gauge::b737_egt(i ? v.egt2 : v.egt).at(pm(a, x, 270, 270, 195)));
+        p.add(gauge::b737_n2(i ? v.n2_2 : v.n2_1).at(pm(a, x, 465, 270, 195)));
+        p.add(gauge::b737_ff(i ? v.ff2 : v.ff1).at(pm(a, x, 660, 270, 195)));
         int q = i ? 810 : 600;
-        auto small = [&](auto& s, int y) { return EngineGauge{s}.at(pm(a, q, y, 185, 165)).dial(450, 500, 350).pointer(0, 900, Role::Primary).ring(Role::Primary); };
-        p.add(small(i ? v.oil_p2 : v.oil_p1, 135).arc(110, 420).scale(0, 200).numerals(1, 0, 100, 200).zone(0, 25, Role::Warning));
-        p.add(small(i ? v.oil_t2 : v.oil_t1, 310).arc(110, 380).scale(0, 200).numerals(1, 0, 100).zone(160, 200, Role::Warning).limit(145, Role::Caution));
-        p.add(small(i ? v.vib2 : v.vib1, 540).arc(215, 460).scale(0, 5, 1).numerals(1, 0, 2, 4));
-        p.add(small(i ? v.hyd_b : v.hyd_a, 745).arc(135, 415).scale(0, 4000, 1000).numerals(1000, 1000, 3000).zone(0, 1500, Role::Warning).zone(3500, 4000, Role::Warning).limit(3500, Role::Caution));
+        p.add(gauge::b737_oil_p(i ? v.oil_p2 : v.oil_p1).at(pm(a, q, 135, 185, 165)));
+        p.add(gauge::b737_oil_t(i ? v.oil_t2 : v.oil_t1).at(pm(a, q, 310, 185, 165)));
+        p.add(gauge::b737_vib(i ? v.vib2 : v.vib1).at(pm(a, q, 540, 185, 165)));
+        p.add(gauge::b737_hyd(i ? v.hyd_b : v.hyd_a).at(pm(a, q, 745, 185, 165)));
     }
     p.add(Sketch{}.at(a).text(260, 30, "TO", Role::Normal).text(410, 30, "TAT", Role::Advisory).value(520, 30, v.tat, 0, Role::Primary).plus().text(545, 30, "C")
               .text(80, 80, "TAI", Role::Caution).text(365, 80, "TAI", Role::Caution).value(255, 61, v.n1_ref, 1).value(540, 61, v.n1_ref, 1)
@@ -481,3 +516,5 @@ inline const Example* list(int& n) {   // for tools; a program names the blocks 
 }
 
 }  // namespace rmui::clusters
+
+#include "clusters_parts.hpp"

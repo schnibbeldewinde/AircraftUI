@@ -16,9 +16,10 @@ Ohne Schritt läuft alles außer `docs`. Benutzt und geprüft unter Windows.
 | `test` | Unit-, Norm-, Bild- und Treibertests |
 | `collide` | Kollisionsprüfung für rollende Ziffern |
 | `wasm` | Emulator nach `dist/emulator.html` |
-| `arm` | Übersetzung für Cortex-M33 und M7, Größe, Ports |
+| `kitcode` | Vergleicht den Code des Baukastens mit dem Emulator. Braucht Node.js, sonst übersprungen |
+| `arm` | Übersetzung für Cortex-M33 und M7, Größe, Ports, Board-Projekte |
 | `arduino` | Arduino-Bibliothek nach `dist/arduino/rmui`. Läuft mit jedem Python 3 |
-| `docs` | Bilder in `docs/images` erneuern |
+| `docs` | Bilder in `docs/images` und `docs/PARTS.md` erneuern |
 
 `arm` und die Größenmessung bei `arduino` benutzen den ARM-Compiler aus STM32CubeIDE unter `C:/ST`. Fehlt er, werden sie übersprungen.
 

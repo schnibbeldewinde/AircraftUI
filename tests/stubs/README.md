@@ -8,4 +8,4 @@ Damit lassen sich die Ports ohne SDK übersetzen. Das findet Fehler im eigenen C
 | [`driver/`](driver), [`freertos/`](freertos), `esp_*.h` | ESP-IDF |
 | [`hardware/`](hardware), [`pico/`](pico) | Pico SDK |
 
-Außer bei Arduino sind die Dateien leer, die Deklarationen stehen in [`../ports.cpp`](../ports.cpp).
+Außer bei Arduino sind diese Dateien leer. Die Deklarationen stehen von Hand geschrieben in `sdk_rp2350.h`, `sdk_esp32.h` und `sdk_stm32.h`.

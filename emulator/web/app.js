@@ -65,6 +65,7 @@ const RULES = {   // keyed by the core's English text
   "Instruments overlap or leave the display": "Instrumente überlappen oder ragen über den Rand",
   "No standard found for this kind of display": "Für diese Darstellung liegt keine Norm vor",
   "Fixed storage exhausted, element dropped": "Fester Speicher voll, Element entfällt",
+  "A setting names a property that this block does not have": "Eine Einstellung nennt eine Eigenschaft, die dieser Baustein nicht hat",
 };
 const PANELS = [   // name, w, h, mm, mm, format, round, pages, bus, Hz, TE
   ["ST7789 320×240, 2,4″", 320, 240, 48.96, 36.72, 0, 0, 0, 0, 62.5e6, 1], ["ST7789 240×240, 1,3″", 240, 240, 23.4, 23.4, 0, 0, 0, 0, 62.5e6, 1],
@@ -81,7 +82,29 @@ const CONTEXTS = ["Cockpit (24′)", "HUD (28′)", "Hubschrauber (24′)", "Bod
 const THEMES = ["Farb-MFD", "HUD-Grün", "Klassisch", "NVIS-Look A", "NVIS-Look B", "Mono Grün", "Mono Gelb", "Mono Orange", "Mono Rot", "Mono Weiß", "Mono Blau", "Verkehrsflugzeug"];
 const THEME_CPP = ["ColorMfd", "HudGreen", "Classic", "NvisA", "NvisB", "MonoGreen", "MonoYellow", "MonoOrange", "MonoRed", "MonoWhite", "MonoBlue", "Airliner"];
 const STATES = ["", "keine Daten", "ungültig", "außer Bereich", "veraltet"];
-const FLAGS = ["Ventil links", "Ventil rechts", "Querventil", "Pumpe links", "Pumpe rechts", "Fahrwerk", "Bewaffnung"];
+const FLAG_CPP = [], FLAGS = [];   // switches of the core, filled at the start
+
+// Properties of finished instruments. Names, types and values come from the core (RMUI_PROPS in edit.hpp); here are only the German words.
+const PROP_DE = {
+  Signal: "Signal", Command: "Sollwert", Pitch: "Längsneigung", Bank: "Querneigung", Slip: "Schieben", Course: "Sollkurs", Deviation: "Ablage", Bearing: "Peilung", Trend: "Trend", Label: "Beschriftung",
+  Low: "Skala von", High: "Skala bis", Step: "Teilung", Numerals: "Skalenzahlen", Unit: "Skalenzahlen geteilt durch", Window: "Sichtbarer Bereich", Readout: "Zahlenwert anzeigen", Decimals: "Nachkommastellen", Framed: "Rahmen um den Wert",
+  ValueColor: "Farbe des Werts", Plus: "Pluszeichen", Below: "Gelb unter", Side: "Zahlenwert", Wedge: "Fläche statt Zeiger", Bar: "Balken", Arrow: "Pfeil statt Dreieck", PointerColor: "Farbe des Zeigers", PointerFrom: "Zeiger von, ‰", PointerTo: "Zeiger bis, ‰", RingColor: "Farbe der Skala",
+  ZoneFrom: "Von", ZoneTo: "Bis", ZoneColor: "Farbe", LimitAt: "Bei", LimitSignal: "Folgt Signal", LimitColor: "Farbe", LimitMark: "Form", Mirrored: "Striche links", Shaded: "Grauer Hintergrund", Thousands: "Tausendertrennung", Ladder: "Nur Linien (HUD)", Round: "Rund", BankScale: "Querneigungsskala",
+  Degrees: "Sichtbare Grad", Lamps: "Lampen", Value: "Wert beim Drücken", Text: "Text", Action: "Handlung", Result: "Text, wenn erledigt", Color: "Farbe", Flag: "Schalter", Size: "Schriftgröße, Faktor", Align: "Ausrichtung", Weight: "Strichstärke", Direction: "Richtung", Upright: "Senkrechte Leitung",
+  AngleFrom: "Winkel von", AngleTo: "Winkel bis", CenterX: "Mitte X, ‰", CenterY: "Mitte Y, ‰", Radius: "Radius, ‰", X: "X, ‰", Y: "Y, ‰", W: "Breite, ‰", H: "Höhe, ‰", X2: "Ende X, ‰", Y2: "Ende Y, ‰",
+};
+const GROUP_DE = { Gauge: "Anzeige", Strip: "Kurzskala", Tape: "Band", Horizon: "Horizont", Compass: "Kompass", Scale: "Skala", Zone: "Bereich", Limit: "Marke", Frame: "Geometrie", Caption: "Text", Number: "Zahl", Clock: "Uhr", Line: "Linie", Box: "Rahmen", Area: "Fläche", Tile: "Meldefeld", Arrow: "Pfeil", Valve: "Ventil", List: "Liste", Row: "Zeile", Keys: "Tasten", Key: "Taste" };
+const ROLES = ["Background", "Primary", "Secondary", "Command", "Normal", "Caution", "Warning", "Advisory", "OnAlert", "Sky", "Ground", "Shade"];
+const ROLES_DE = ["Hintergrund", "Weiß", "Grau", "Magenta", "Grün", "Gelb", "Rot", "Cyan", "Schwarz auf Meldung", "Himmel", "Boden", "Dunkelgrau"];
+const CHOICES = {   // German words, C++ names
+  Numerals: [["keine", "wie entworfen", "passend zur Skala"], null], Side: [["ohne", "darunter", "links", "rechts"], "StripGauge::Value::", ["None", "Below", "Left", "Right"]],
+  LimitMark: [["Strich", "Block", "Punkt", "Winkel"], "EngineGauge::Mark::", ["Tick", "Block", "Dot", "Vee"]], Align: [["links", "mittig", "rechts"], "HAlign::", ["Left", "Center", "Right"]],
+  Direction: [["Oben", "Rechts", "Unten", "Links"], "ArrowSymbol::Dir::", ["Up", "Right", "Down", "Left"]],
+};
+const T = { Signal: 0, Text: 1, Number: 2, Whole: 3, Switch: 4, Color: 5, Flag: 6, Choice: 7 };
+let props = [], groups = [];   // [name, type] and names, from the core
+const ROLLS = ["wie in der Kopfleiste", "aus", "rollt und rastet ein", "stufenlos"], ROLL_CPP = ["Inherit", "Off", "Snap", "Smooth"];
+const DIGITS = [0, 1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 26, 27, 34, 40, 44, 47, 54];   // kinds with numbers that can roll
 
 // Construction kit. `f` lists the editable fields; order must match kit_add() in bridge.cpp.
 const KINDS = [
@@ -90,12 +113,38 @@ const KINDS = [
   ["Zahl", "spd", 0, 4], ["7-Segment", "spd", 0, 3], ["Trommelzählwerk", "spdq", 0, 5, "alt"], ["Horizont", "o", 0, 0], ["HUD-Pitch-Leiter", "", 0, 0], ["HSI", "", 0, 0], ["Zeitverlauf", "slhtw", 0, 1000, "egt"],
   ["Alarmliste", "", 0, 0], ["Warntafel", "n", 0, 3], ["Master Warning", "", 0, 0], ["Master Caution", "", 0, 0], ["Schwebeanzeige", "", 0, 0], ["Taktische Karte", "", 0, 0], ["Text", "x", 0, 0],
   ["Triebwerksanzeige", "slhcwrajq", 0, 100], ["Kurzskala", "slhcwr", 0, 100, "oil_p1"], ["Variometer", "", 0, 0], ["Gleitpfadanzeige", "", 0, 0], ["Klappenanzeige", "", 0, 0], ["Kompassbogen", "", 0, 0],
+  ["Schiebeanzeige", "", 0, 0], ["Balkendiagramm", "zlhtcwv", 0, 150], ["Kreisdiagramm", "z", 0, 0, "fuel_l"], ["Streudiagramm", "sy", 0, 0], ["Polarprofil", "", 0, 0], ["Radar, B-Bild", "", 0, 0], ["Radar, Rundsicht", "", 0, 0], ["Bedrohungsring", "", 0, 0],
+  ["Tabelle", "z", 0, 0, "oil"], ["Meldelampe", "g", 0, 3], ["Softkeys", "k", 0, 0], ["Checkliste", "", 0, 0], ["Kraftstoffschema", "", 0, 0], ["Handlungsliste", "", 0, 0],
+  ["Beschriftung, farbig", "C", 0, 3], ["Wert mit Einheit", "sCdPR", 0, 2, "egt"], ["Linie", "CWL", 2, 0], ["Rahmen mit Titel", "C", 0, 3], ["Sammelschiene", "C", 0, 2], ["Pfeil", "CA", 0, 0], ["Ventil", "CVF", 0, 2], ["Meldefeld", "CF", 0, 5], ["Uhr", "sC", 0, 2, "utc"], ["Taste mit Lampe", "CK", 0, 0],
 ];
-const state = { mode: "examples", tab: "display", ex: "engine", slots: ["engine"], sel: 0, scenario: "flight", paused: false, t: 0, zoom: "fit", view: "", off: new Set(), manual: {}, page: 0, kit: null, kitSel: -1 };
+const FREE = [48, 49, 50], GRAPHICS = [46, 47, 48, 49, 50, 51, 52, 53, 54, 55];   // free proportions; may lie over other instruments
+const COLOURS = ["Weiß", "Grau", "Grün", "Cyan", "Magenta", "Gelb", "Rot"], COLOUR_CPP = ["Primary", "Secondary", "Normal", "Advisory", "Command", "Caution", "Warning"];
+// Single airliner instruments, clusters::parts in the core: id, name, how many numbers (engine, side or tank) the id takes.
+const PARTS = [
+  ["ECAM", [["ecam_epr", "EPR", 2], ["ecam_egt", "EGT", 2], ["ecam_n1_", "N1", 2], ["wide_epr", "EPR, breite Anordnung", 2], ["wide_egt", "EGT, breite Anordnung", 2], ["wide_n1_", "N1, breite Anordnung", 2], ["ecam_n2", "N2 als Zahlen"], ["ecam_ff", "Durchfluss F.F"], ["ecam_fob", "Kraftstoff FOB"], ["ecam_limit", "Schubgrenze CL"], ["fire_actions", "Handlungsliste ENG FIRE"], ["landing_memo", "Memo Landung"], ["takeoff_memo", "Memo Start"], ["ecam_memo", "Memo-Zeilen"]]],
+  ["Systemseiten", [["generator", "Generator", 2], ["idg", "IDG-Temperatur", 2], ["pack", "Klimaanlage (Pack)", 2], ["pack_arc", "Kleiner Bogen", 2], ["supply", "Zapfluft, Druck und Temperatur", 2], ["ram_air", "Stauluft RAM AIR"], ["permanent_data", "Statuszeile TAT, SAT, Uhr, GW, CG"], ["ecam_keys", "ECAM-Tastenfeld"]]],
+  ["PFD, Reserve", [["pfd_speed", "Fahrtband"], ["pfd_attitude", "Horizont mit Flugkommando"], ["pfd_altitude", "Höhenband"], ["pfd_baro", "Luftdruck"], ["standby_speed", "Reserve: Fahrt"], ["standby_attitude", "Reserve: Horizont"], ["standby_altitude", "Reserve: Höhe"], ["baro_keys", "Baro-Tasten"]]],
+  ["EICAS", [["eicas_n1_", "N1 mit Fläche", 2], ["eicas_egt", "EGT mit Fläche", 2], ["eicas_n2_", "N2 mit Fläche", 2], ["eicas_oil_p", "Öldruck", 2], ["eicas_oil_t", "Öltemperatur", 2], ["eicas_ff", "Durchfluss", 2], ["eicas_oil_q", "Ölmenge", 2], ["eicas_fuel", "Kraftstoffmenge"], ["eicas_tat", "Außentemperatur TAT"], ["tank", "Tankanzeige", 6], ["fuel_box", "Kraftstoff: Summe, Verbrauch, Fluss", 3]]],
+  ["Triebwerksmonitor", [["mvp_ng", "NG"], ["mvp_itt", "ITT"], ["mvp_np", "Propeller NP"], ["mvp_trq", "Drehmoment TRQ"], ["strip_fuel_p", "Kraftstoffdruck"], ["strip_oil_p", "Öldruck"], ["strip_oil_t", "Öltemperatur"], ["strip_fuel", "Kraftstoff", 2], ["strip_flow", "Kraftstofffluss"], ["mvp_tiles", "Meldefelder"], ["mvp_clocks", "Uhren"], ["mvp_power", "Volt, Ampere, OAT"], ["mvp_boom", "BOOM P, G-Meter"]]],
+  ["Zeiger mit Zahl", [["b737_n1_", "N1 mit Sollwert", 2], ["b737_egt", "EGT", 2], ["b737_n2_", "N2", 2], ["b737_ff", "Durchfluss", 2], ["b737_oil_p", "Öldruck", 2], ["b737_oil_t", "Öltemperatur", 2], ["b737_vib", "Vibration", 2], ["b737_hyd", "Hydraulik", 2], ["b737_fuel", "Kraftstoffmenge"]]],
+];
+const SINGLES = KINDS.length;   // from here on blocks of the core, known by their id in KINDS[..][5]
+for (const [, list] of PARTS) for (const [id, name, n] of list) KINDS.push([name, n ? "N" : "", 0, 0, null, id, n || 0]);
+const GROUPS_AT = KINDS.length;   // from here on: whole clusters, only for layouts saved earlier
+const TYPES = [["Rund", [0, 1, 2, 5, 3, 4, 11]], ["Skalen, Bänder", [6, 7, 27, 8, 9, 10]], ["Zahlen", [12, 13, 14, 40]], ["Fluglage", [15, 16, 32, 28, 23]], ["Navigation", [17, 31, 29]],
+  ["Triebwerk", [26, 30, 44]], ["Alarme, Listen", [19, 20, 21, 22, 41, 45, 43]], ["Diagramme", [18, 33, 34, 35, 36]], ["Karte, Radar", [24, 37, 38, 39]], ["Text, Tasten", [25, 42]]];
+const AIR_AT = TYPES.length;   // types of the section "Verkehrsflugzeug"
+TYPES.push(["Grafikelemente", GRAPHICS], ...PARTS.map(([t, list]) => [t, list.map(p => KINDS.findIndex(k => k[5] === p[0]))]));
+const START = {   // values of a new instrument that differ from the usual ones
+  25: { label: "NAV" }, 33: { aux: "rpm2", more: ["torque"] }, 34: { aux: "fuel_r" }, 35: { aux: "egt" }, 40: { aux: "egt", more: ["volts"] }, 41: { label: "PUMP L" }, 42: { label: "FUEL,ENG,CHECK" }, 43: { label: "BEFORE LANDING" },
+  46: { label: "EGT" }, 47: { label: "EGT", caution: 4 }, 49: { label: "FUEL QTY-KG" }, 50: { label: "AC 1" }, 53: { label: "LOW OIL,PRESSURE" }, 55: { label: "EL/AC" },
+};
+const state = { mode: "examples", tab: "display", ex: "engine", slots: ["engine"], sel: 0, scenario: "flight", paused: false, t: 0, zoom: "fit", view: "", off: new Set(), manual: {}, page: 0, kit: null, kitSel: -1, type: 0, pend: null };
+const rest = {};   // signals the demo does not move, with their first value
 let sigIds = [], exIds = [], screens = [], last = 0, due = [], clock = 0;
 
 // ---- start ---------------------------------------------------------------------
-async function boot() {
+async function start() {   // the core and the names it brings along
   const bin = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
   const wasi = new Proxy({}, { get: () => () => 0 });
   const m = await WebAssembly.instantiate(bin, { wasi_snapshot_preview1: wasi, env: wasi });
@@ -104,7 +153,13 @@ async function boot() {
   W.init();
   for (let i = 0; i < W.signal_count(); i++) sigIds.push(str(W.signal_text(i, 0)));
   for (let i = 0; i < W.example_count(); i++) exIds.push(str(W.example_id(i)));
+  for (let i = 0; i < W.flag_count(); i++) { FLAG_CPP.push(str(W.flag_text(i, 0))); FLAGS.push(umlaut(str(W.flag_text(i, 1)))); }
+  props = Array.from({ length: W.prop_count() }, (_, i) => [str(W.prop_name(i)), W.prop_type(i)]); groups = Array.from({ length: W.group_count() }, (_, i) => str(W.group_name(i)));
+  sigIds.forEach((id, i) => { if (!W.signal_state(i, 0)) rest[id] = W.signal_value(i, 0); });
   exIds.forEach(id => KINDS.push([EX[id]?.[0] || id, "B", 0, 0, null, id]));   // whole clusters are blocks as well
+}
+async function boot() {
+  await start();
   for (const id of ["negative", "collage", "single"]) exIds.splice(exIds.indexOf(id), 1);
   exIds.unshift("single", "collage");
   exIds.splice(exIds.indexOf("ecam_fire"), 0, "cockpit", "negative", "ecam", "eicas");
@@ -135,13 +190,13 @@ function buildScreens() {
     slot(i);
     const w = W.panel_get(0), h = W.panel_get(1);
     const cv = el("canvas", { width: w, height: h, "aria-label": "Display " + (i + 1) });
-    const d = el("div", { class: "screen" + (W.panel_get(5) ? " round" : "") + (state.slots.length > 1 && i === state.sel ? " sel" : ""), onpointerdown: ev => { if (state.mode === "examples") { const r = d.getBoundingClientRect(), k = screens[i].k; slot(i).touch(Math.floor((ev.clientX - r.left) / k), Math.floor((ev.clientY - r.top) / k)); state.page = slot(state.sel).page_now(); } if (state.slots.length > 1 && state.sel !== i) { state.sel = i; buildScreens(); renderPanel(); } } }, cv);
+    const d = el("div", { class: "screen" + (W.panel_get(5) ? " round" : "") + (state.slots.length > 1 && i === state.sel ? " sel" : ""), onpointerdown: ev => { if (state.mode === "kit") kitDown(ev); else { const r = d.getBoundingClientRect(), k = screens[i].k; slot(i).touch(Math.floor((ev.clientX - r.left) / k), Math.floor((ev.clientY - r.top) / k)); state.page = slot(state.sel).page_now(); } if (state.slots.length > 1 && state.sel !== i) { state.sel = i; buildScreens(); renderPanel(); } } }, cv);
     box.append(d);
     return { cv, ctx: cv.getContext("2d"), d, w, h, mm: W.panel_get(2) };
   });
   due = screens.map(() => 0);
   fitScreens();
-  if (state.mode === "kit") kitOverlay();
+  if (state.mode === "kit") { kitOverlay(); screens[0].d.addEventListener("wheel", kitWheel, { passive: false }); }
 }
 function fitScreens() {
   const box = $("#screens"), n = screens.length, cols = n > 4 ? 3 : Math.min(n, 2), rows = Math.ceil(n / cols);
@@ -176,6 +231,7 @@ function frame(now) {
   });
   slot(state.sel);
   if (drawn) refreshLive(now);
+  boardSend(now);
 }
 function feed() {
   const sc = state.scenario;
@@ -186,6 +242,7 @@ function feed() {
   for (const id of state.off) W.signal_invalidate(sigIds.indexOf(id));
 }
 function setScenario(v) {
+  if (state.scenario === "manual" && v !== "manual") for (const [id, x] of Object.entries(rest)) W.signal_set(sigIds.indexOf(id), x);
   state.scenario = v;
   if (v === "manual") sigIds.forEach((id, i) => { state.manual[id] = clampN(W.signal_value(i, clock), W.signal_limit(i, 0), W.signal_limit(i, 1)); });
   W.alert_set(0, v === "fire"); W.alert_set(2, v === "fire");
@@ -218,7 +275,14 @@ function renderLeft() {
     const list = a => a.map(id => el("button", { "aria-current": String(id === state.ex), title: EX[id]?.[1] || "", onclick: () => loadExample(id) }, EX[id]?.[0] || id)), cut = exIds.indexOf("ecam");
     nav.replaceChildren(el("h2", {}, "Beispiele"), ...list(exIds.slice(0, cut)), el("h2", {}, "Verkehrsflugzeug"), ...list(exIds.slice(cut)));
   } else {
-    nav.replaceChildren(el("h2", {}, "Instrument hinzufügen"), ...KINDS.slice(0, 32).map((k, i) => el("button", { onclick: () => addKit(i) }, k[0])), el("h2", {}, "Fertige Gruppe hinzufügen"), ...KINDS.slice(32).map((k, i) => el("button", { onclick: () => addKit(i + 32) }, k[0])));
+    const kind = i => el("button", { "data-kind": i, title: "Ins Display ziehen, oder anklicken und dann ins Display klicken", onpointerdown: ev => { viaTouch = ev.pointerType === "touch"; if (ev.button || viaTouch) return; toggleArm(i); drag = !!state.pend; }, onclick: ev => { if (!ev.detail) placeFree(i); else if (viaTouch) toggleArm(i); } }, thumbs[i], KINDS[i][0]);
+    const types = (from, to) => el("div", { class: "types" }, ...TYPES.slice(from, to).map((t, k) => el("button", { "aria-pressed": String(!q && k + from === state.type), onclick: () => { disarm(); state.type = k + from; state.find = ""; renderLeft(); } }, t[0])));
+    const q = (state.find || "").trim().toLowerCase(), all = TYPES.flatMap(t => t[1]);
+    const list = q ? all.filter(i => (KINDS[i][0] + " " + (KINDS[i][5] || "") + " " + TYPES.find(t => t[1].includes(i))[0]).toLowerCase().includes(q)) : TYPES[state.type][1];
+    nav.replaceChildren(el("div", { class: "pick" }, el("input", { type: "search", id: "find", placeholder: "Instrument suchen", "aria-label": "Instrument suchen", value: state.find || "", oninput: e => { state.find = e.target.value; disarm(); renderLeft(); const f = $("#find"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }), el("h2", {}, "Typ"), types(0, AIR_AT), el("h2", {}, "Verkehrsflugzeug"), types(AIR_AT),
+      state.type >= AIR_AT && W.options_get(1) !== AIRLINER ? el("button", { id: "airtheme", title: "Stellt unter Display das Theme um", onclick: () => { opt(1, AIRLINER); renderLeft(); renderPanel(); } }, "Farben wie im Original einstellen") : "",
+      el("h2", {}, q ? `Gefunden (${list.length})` : "Instrument"), el("div", { class: "kinds" }, ...list.map(kind))), el("h2", { id: "placedhead" }), el("div", { class: "placed", id: "placed" }));
+    kitUi();
   }
 }
 
@@ -227,7 +291,11 @@ function renderPanel() {
   const p = $("#panel");
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tab === state.tab)));
   slot(state.sel);
+  const at = document.activeElement?.dataset?.k, top = p.scrollTop;
   p.replaceChildren(...({ display: displayTab, data: dataTab, norm: normTab, code: codeTab })[state.tab]());
+  p.scrollTop = top;
+  if (at) p.querySelector(`[data-k="${at}"]`)?.focus({ preventScroll: true });
+  if (state.tab === "data") findSignals();
   screens.forEach(s => s.d.querySelectorAll(".mark").forEach(m => m.remove()));
 }
 const row = (name, ctl) => el("label", { class: "row" }, el("span", {}, name), ctl);
@@ -271,18 +339,20 @@ function dataTab() {
   const manual = state.scenario === "manual";
   return [el("p", { class: "hint" }, manual ? "Werte mit den Reglern setzen. Das Häkchen schaltet ein Signal gültig oder ungültig." : "Die Werte laufen aus dem Szenario. Sobald du einen Regler bewegst, wechselt es auf „Manuell“."),
     el("h2", {}, "Signale"),
+    el("input", { type: "search", id: "sigfind", placeholder: "Signal suchen", "aria-label": "Signal suchen", value: state.sigFind || "", oninput: e => { state.sigFind = e.target.value; findSignals(); } }),
     ...sigIds.map((id, i) => {
       const a = W.signal_limit(i, 0), b = W.signal_limit(i, 1), v = manual ? state.manual[id] : W.signal_value(i, clock), name = umlaut(str(W.signal_text(i, 1)));
       return el("div", { class: "sig", "data-sig": id }, el("span", {}, name),
         el("input", { type: "range", min: a, max: b, step: (b - a) / 200, value: v, "aria-label": name, oninput: e => { if (state.scenario !== "manual") { setScenarioUi("manual", false); } state.manual[id] = +e.target.value; } }),
-        el("output", {}, ""), el("input", { type: "checkbox", checked: !state.off.has(id), title: "Signal gültig", "aria-label": name + " gültig", onchange: e => { e.target.checked ? state.off.delete(id) : state.off.add(id); } }));
+        el("output", {}, ""), el("input", { type: "checkbox", checked: !state.off.has(id), title: "Signal gültig", "aria-label": name + " gültig", onchange: e => { e.target.checked ? state.off.delete(id) : state.off.add(id); if (e.target.checked && id in rest) W.signal_set(i, state.manual[id] ?? rest[id]); } }));
     }),
     el("h2", {}, "Alarme"),
     ...Array.from({ length: W.alert_count() }, (_, i) => el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!W.alert_active(i), onchange: e => W.alert_set(i, +e.target.checked) }), str(W.alert_name(i)), el("span", { class: ["shall", "should", "project"][W.alert_level(i)] }, ["Warnung", "Vorsicht", "Hinweis"][W.alert_level(i)]))),
     el("h2", {}, "Schalter"),
-    ...FLAGS.map((n, i) => el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!W.flag_get(i), onchange: e => W.flag_set(i, +e.target.checked) }), n))];
+    ...FLAGS.map((n, i) => FLAG_CPP[i] === "yes" || FLAG_CPP[i] === "no" ? "" : el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!W.flag_get(i), onchange: e => W.flag_set(i, +e.target.checked) }), n)), ...boardTab()];
 }
-const umlaut = s => s.replace(/oe/g, "ö").replace(/ae/g, "ä").replace(/Oe/g, "Ö").replace(/luegel/g, "lügel");
+const umlaut = s => s.replace(/oe/g, "ö").replace(/ae/g, "ä").replace(/Oe/g, "Ö").replace(/luegel/g, "lügel").replace(/Aussen/g, "Außen");
+function findSignals() { const q = (state.sigFind || "").toLowerCase(); document.querySelectorAll("[data-sig]").forEach(r => { r.hidden = !!q && !(r.dataset.sig + " " + r.firstChild.textContent).toLowerCase().includes(q); }); }
 function setScenarioUi(v, rebuild = true) { $("#scenario").value = v; const t = state.tab; if (!rebuild) state.tab = ""; setScenario(v); state.tab = t; }
 function refreshData() {
   document.querySelectorAll("[data-sig]").forEach(r => {
@@ -341,88 +411,296 @@ const kitDefault = () => ({ panel: PANELS[7].slice(1), options: [0, 0, 400, 1, 1
   { kind: 8, x: 420, y: 10, w: 150, h: 380, s: "ias", aux: "ias_cmd", lo: 0, hi: 100, step: 0, caution: null, warning: null, text: 1, opts: 0, label: "" },
   { kind: 19, x: 10, y: 400, w: 560, h: 70, s: "ias", aux: "", lo: 0, hi: 0, step: 0, caution: null, warning: null, text: 1, opts: 0, label: "" }] });
 function loadKit() { try { state.kit = JSON.parse(localStorage.getItem("rmui-kit")); } catch { } if (!validKit(state.kit)) state.kit = kitDefault(); }
-function saveKit() { if (state.mode !== "kit") return; state.kit.panel = panelNow(); state.kit.options = Array.from({ length: 11 }, (_, i) => W.options_get(i)); try { localStorage.setItem("rmui-kit", JSON.stringify(state.kit)); } catch { } }
+// Every saved change is one step of the history. Changes of the same field in quick succession (sliders, typing,
+// arrow keys) count as one, unless `step` is set.
+const hist = { now: null, undo: [], redo: [], tag: "", at: 0 };
+const readBack = () => { state.kit.panel = panelNow(); state.kit.options = Array.from({ length: 11 }, (_, i) => W.options_get(i)); return JSON.stringify(state.kit); };
+function saveKit(step) {
+  if (state.mode !== "kit") return;
+  const now = readBack();
+  if (now !== hist.now) {
+    const tag = step === true ? "" : changeTag(JSON.parse(hist.now), state.kit), t = performance.now();
+    if (!(tag && tag === hist.tag && t - hist.at < 700)) hist.undo.push(hist.now);
+    if (hist.undo.length > 200) hist.undo.shift();
+    hist.now = now; hist.redo = []; hist.tag = tag; hist.at = t;
+    if (hist.undo.at(-1) === now) { hist.undo.pop(); hist.tag = ""; }   // back where it started
+    storeKit();
+  }
+  kitUi();
+}
+const storeKit = () => { try { localStorage.setItem("rmui-kit", hist.now); } catch { } };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function changeTag(a, b) {
+  if (a.items.length !== b.items.length) return "";
+  return ["panel", "options"].filter(k => !same(a[k], b[k])).join() + "|" + b.items.map((e, i) => same(e, a.items[i]) ? "" : i + Object.keys(e).filter(k => !same(e[k], a.items[i][k])).join()).join("");
+}
+function travel(from, to) {
+  if (state.mode !== "kit" || !from.length) return;
+  disarm();
+  const old = state.kit.items;
+  to.push(hist.now); hist.now = from.pop(); hist.tag = "";
+  state.kit = JSON.parse(hist.now);
+  const n = state.kit.items, i = n.findIndex((e, k) => !same(e, old[k]));
+  state.kitSel = i >= 0 && n.length >= old.length ? i : n.length === old.length ? state.kitSel : -1;   // show what came back
+  showKit(); storeKit();
+}
+const undo = () => travel(hist.undo, hist.redo), redo = () => travel(hist.redo, hist.undo);
+const validProp = q => {
+  if (!Array.isArray(q) || q.length !== 3 || !Number.isInteger(q[1]) || q[1] < 0) return false;
+  const t = props.find(x => x[0] === q[0])?.[1], v = q[2];
+  return t === T.Signal ? sigIds.includes(v) : t === T.Flag ? FLAG_CPP.includes(v) : t === T.Text ? typeof v === "string" : t !== undefined && typeof v === "number" && Number.isFinite(v);
+};
 function validKit(k) {
   if (Array.isArray(k?.items)) for (const e of k.items) if (e?.block) e.kind = KINDS.findIndex(q => q[5] === e.block);   // the list of clusters may grow
   const num = x => typeof x === "number" && Number.isFinite(x);
   return !!k && Array.isArray(k.panel) && k.panel.length === 10 && k.panel.every(num) && Array.isArray(k.options) && k.options.length === 11 && k.options.every(num) && Array.isArray(k.items) && k.items.length <= 48 &&
-    k.items.every(e => KINDS[e.kind] && [e.x, e.y, e.w, e.h, e.lo, e.hi, e.step, e.text, e.opts].every(num) && sigIds.includes(e.s) && (e.aux === "" || sigIds.includes(e.aux)) && typeof e.label === "string");
+    k.items.every(e => KINDS[e.kind] && (e.side === undefined || Number.isInteger(e.side) && e.side >= (KINDS[e.kind][6] ? 1 : 0) && e.side <= (KINDS[e.kind][6] || 0)) && [e.x, e.y, e.w, e.h, e.lo, e.hi, e.step, e.text, e.opts].every(num) && sigIds.includes(e.s) && (e.aux === "" || sigIds.includes(e.aux)) && typeof e.label === "string" &&
+      (e.roll === undefined || Number.isInteger(e.roll) && e.roll >= 0 && e.roll <= 3) && (e.props === undefined || Array.isArray(e.props) && e.props.length <= 400 && e.props.every(validProp)) &&
+      (e.more === undefined || Array.isArray(e.more) && e.more.length <= 2 && e.more.every(x => x === "" || sigIds.includes(x))));
 }
 function openKit() {
-  state.slots = ["kit"]; state.sel = 0; slot(0);
-  W.panel_set(...state.kit.panel); state.kit.options.forEach((v, i) => W.options_set(i, v));
+  state.slots = ["kit"]; state.sel = 0;
+  if (!thumbs.length) makeThumbs();
+  showKit(); renderLeft();
+  hist.now ??= readBack();
+}
+function showKit() {
+  slot(0); W.panel_set(...state.kit.panel); state.kit.options.forEach((v, i) => W.options_set(i, v));
   applyRoll();
-  applyKit(); buildScreens(); renderLeft(); renderPanel();
+  applyKit(); buildScreens(); renderPanel(); kitUi();
+}
+const partId = e => KINDS[e.kind][5] + (e.side || "");
+const partNo = {};
+function coreKind(e, i) {
+  if (e.kind < SINGLES) return e.kind;
+  if (e.kind >= GROUPS_AT) return 100 + e.kind - GROUPS_AT;
+  const id = partId(e);
+  if (!(id in partNo)) { new Uint8Array(W.memory.buffer).set([...new TextEncoder().encode(id), 0], W.kit_text(i)); partNo[id] = W.part_index(i); }
+  return 200 + partNo[id];
+}
+function addItem(e, i) {
+  const kind = coreKind(e, i), p = W.kit_text(i), b = new TextEncoder().encode(e.label.replace(/[^\x20-\x7e]/g, "").slice(0, 23));
+  new Uint8Array(W.memory.buffer).set([...b, 0], p);
+  const n = x => x == null || x === "" ? 1e20 : x;
+  (e.more || []).forEach(m => W.kit_more(sigIds.indexOf(m)));
+  W.kit_add(kind, i, e.x, e.y, e.w, e.h, sigIds.indexOf(e.s), e.aux ? sigIds.indexOf(e.aux) : -1, e.lo, e.hi, e.step, n(e.caution), n(e.warning), e.text, e.opts);
+  if (e.roll) W.kit_roll(i, e.roll);
+  for (const [name, k, v] of sorted(e.props)) {
+    const p = props.findIndex(q => q[0] === name), t = props[p]?.[1];
+    if (t === T.Signal) W.kit_signal(i, p, k, sigIds.indexOf(v));
+    else if (t === T.Flag) W.kit_flag(i, p, k, FLAG_CPP.indexOf(v));
+    else if (t === T.Text) { new Uint8Array(W.memory.buffer).set([...new TextEncoder().encode(asText(v)), 0], W.kit_scratch()); W.kit_string(i, p, k); }
+    else if (t !== undefined) W.kit_number(i, p, k, v);
+  }
+}
+const asText = v => String(v).replaceAll("|", "\n").replace(/[^\x20-\x7e\n]/g, "").slice(0, 60);
+const sorted = list => [...(list || [])].sort((a, b) => props.findIndex(q => q[0] === a[0]) - props.findIndex(q => q[0] === b[0]) || a[1] - b[1]);   // scale before sections
+function setProp(e, name, n, v) {   // undefined = as designed
+  const rest = (e.props || []).filter(q => q[0] !== name || q[1] !== n);
+  if (v !== undefined) rest.push([name, n, v]);
+  if (rest.length) e.props = rest; else delete e.props;
+  kitChanged(true);
 }
 function applyKit() {
   slot(0); W.kit_clear();
-  state.kit.items.forEach((e, i) => {
-    const p = W.kit_text(i), b = new TextEncoder().encode(e.label.replace(/[^\x20-\x7e]/g, "").slice(0, 23));
-    new Uint8Array(W.memory.buffer).set([...b, 0], p);
-    const n = x => x == null || x === "" ? 1e20 : x;
-    W.kit_add(e.kind, i, e.x, e.y, e.w, e.h, sigIds.indexOf(e.s), e.aux ? sigIds.indexOf(e.aux) : -1, e.lo, e.hi, e.step, n(e.caution), n(e.warning), e.text, e.opts);
-  });
+  state.kit.items.forEach(addItem);
+  if (state.pend?.on) addItem(state.pend.e, state.kit.items.length);
 }
-function addKit(kind) {
-  if (state.kit.items.length >= 48) return;
-  const k = KINDS[kind], W0 = W.panel_get(0), H0 = W.panel_get(1);
-  state.kit.items.push({ kind, x: 0, y: 0, w: W0, h: H0, s: k[4] || "rpm1", aux: "", lo: k[2], hi: k[3], step: 0, caution: null, warning: null, text: 1, opts: kind < 32 && kind !== 25 && k[1].includes("r") ? 257 : 256, label: kind === 25 ? "NAV" : "", ...(k[5] ? { block: k[5] } : {}) });
-  applyKit();
-  const n0 = natural(state.kit.items.length - 1), fit = Math.min(1, W0 / n0[0], H0 / n0[1]), w = n0[0] * fit, h = n0[1] * fit;
-  Object.assign(state.kit.items.at(-1), { w: Math.round(w), h: Math.round(h) });
-  const e = state.kit.items.at(-1), free = (x, y, w, h) => !state.kit.items.some(o => o !== e && x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h);
-  search: for (const k of [1, .75, .55]) {   // first free place, smaller if necessary
-    const a = Math.round(w * k), b = Math.round(h * k);
-    for (let y = 0; y + b <= H0; y += 8) for (let x = 0; x + a <= W0; x += 8) if (free(x, y, a, b)) { Object.assign(e, { x, y, w: a, h: b }); break search; }
+const newItem = kind => { const k = KINDS[kind]; return { kind, x: 0, y: 0, w: W.panel_get(0), h: W.panel_get(1), s: k[4] || "rpm1", aux: "", lo: k[2], hi: k[3], step: 0, caution: null, warning: null, text: 1, opts: (FREE.includes(kind) ? 0 : 256) | +(k[1].includes("r")), label: "", ...(k[5] ? { block: k[5], side: k[6] ? 1 : 0 } : {}), ...START[kind] }; };
+
+const AIRLINER = 11;   // index in THEMES
+// Pictures for the list, drawn by the core in a slot that the kit does not use.
+const thumbs = [];
+function makeThumbs() {
+  const w = 208, h = 144;
+  slot(4); W.panel_set(w, h, 60, 60 * h / w, 0, 0, 0, 0, 62.5e6, 1); W.options_set(11, 0);
+  for (let kind = 0; kind < GROUPS_AT; kind++) {
+    const e = newItem(kind);
+    W.options_set(1, kind < 46 ? 0 : AIRLINER);
+    Object.assign(e, { x: 4, y: 4, w: w - 8, h: h - 8, opts: e.opts | 256 });
+    W.kit_clear(); addItem(e, 63);
+    for (let n = kind === 18 || kind === 35 ? 60 : 1; n--;) { W.demo(state.t - n * .5); W.render(clock += 500); }   // curves need a history
+    const cv = el("canvas", { width: w, height: h, "aria-hidden": "true" });
+    cv.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(W.memory.buffer, W.framebuffer(), w * h * 4), w, h), 0, 0);
+    thumbs.push(cv);
   }
+  W.kit_clear(); slot(0);
+}
+
+// Placing: the new instrument hangs on the pointer, drawn by the core, until it is put down.
+let drag = false, viaTouch = false;
+const FULL = 48;
+function arm(kind) {
+  if (state.kit.items.length >= FULL) { $("#kithint").textContent = `Mehr als ${FULL} Instrumente sind nicht möglich.`; return; }
+  slot(0);
+  const e = newItem(kind), i = state.kit.items.length, s = screens[0];
+  selectKit(-1);
+  state.pend = { e, on: true }; applyKit();
+  const n = natural(i), z = Math.min(1, s.w / n[0], s.h / n[1]);
+  e.w = Math.round(n[0] * z); e.h = Math.round(n[1] * z);
+  state.pend.on = false; applyKit(); decorate(); kitUi();
+}
+function toggleArm(kind) { const again = state.pend?.e.kind === kind; disarm(); if (!again) arm(kind); }
+function disarm() { drag = false; if (!state.pend) return; const on = state.pend.on; state.pend = null; if (on) applyKit(); decorate(); kitUi(); }
+function movePend(ev) {
+  const p = state.pend, s = screens[0], r = s.d.getBoundingClientRect(), x = (ev.clientX - r.left) / s.k, y = (ev.clientY - r.top) / s.k, was = p.on;
+  p.on = x >= 0 && y >= 0 && x < s.w && y < s.h;
+  if (!p.on) { if (was) { applyKit(); decorate(); } return; }
+  p.e.x = clampN(Math.round(x - p.e.w / 2), 0, s.w - p.e.w); p.e.y = clampN(Math.round(y - p.e.h / 2), 0, s.h - p.e.h);
+  const g = ev.altKey ? [] : snap(p.e);
+  applyKit(); decorate(g);
+}
+function putDown(more) {
+  const e = state.pend.e;
+  state.pend = null; drag = false;
+  state.kit.items.push(e);
+  if (more) { kitChanged(false, true); arm(e.kind); return; }
   state.kitSel = state.kit.items.length - 1; state.tab = "display";
-  kitChanged(true);
+  kitChanged(true, true); focusBox();
+}
+function placeFree(kind) {   // keyboard: first free place, smaller if necessary
+  disarm(); arm(kind);
+  if (!state.pend) return;
+  const e = state.pend.e, s = screens[0], w = e.w, h = e.h;
+  const blocked = r => state.kit.items.some(o => r.x < o.x + o.w && o.x < r.x + r.w && r.y < o.y + o.h && o.y < r.y + r.h);
+  search: for (const k of [1, .75, .55, .4]) {
+    const a = Math.round(w * k), b = Math.round(h * k);
+    for (let y = 0; y + b <= s.h; y += 8) for (let x = 0; x + a <= s.w; x += 8) if (!blocked({ x, y, w: a, h: b })) { Object.assign(e, { x, y, w: a, h: b }); break search; }
+  }
+  putDown();
+}
+function kitDown(ev) {
+  if (ev.button) return;
+  if (state.pend) { ev.preventDefault(); movePend(ev); if (state.pend.on) putDown(ev.shiftKey); }
+  else if (ev.target.tagName === "CANVAS") selectKit(-1);
+}
+function kitWheel(ev) {
+  const p = state.pend;
+  if (!p?.on) return;
+  ev.preventDefault();
+  const n = natural(state.kit.items.length), s = screens[0], z = clampN(p.e.w / n[0] * (ev.deltaY < 0 ? 1.08 : 1 / 1.08), 12 / Math.min(...n), Math.min(s.w / n[0], s.h / n[1]));
+  p.e.w = Math.round(n[0] * z); p.e.h = Math.round(n[1] * z);
+  movePend(ev);
+}
+const loose = e => GRAPHICS.includes(e.kind);
+const hits = (e, own) => !loose(e) && state.kit.items.some(o => o !== own && !loose(o) && e.x < o.x + o.w && o.x < e.x + e.w && e.y < o.y + o.h && o.y < e.y + e.h);
+// Pulls e to edges and centre lines of the display and the other instruments; returns the lines to show.
+function snap(e) {
+  const s = screens[0], out = [];
+  for (const [p, l, full] of [["x", "w", s.w], ["y", "h", s.h]]) {
+    let best = null;
+    for (const line of [0, full / 2, full, ...state.kit.items.filter(o => o !== e).flatMap(o => [o[p], o[p] + o[l] / 2, o[p] + o[l]])])
+      for (const part of [0, .5, 1]) { const d = line - e[p] - e[l] * part; if (Math.abs(d) <= 6 / s.k && (!best || Math.abs(d) < Math.abs(best[0]))) best = [d, line]; }
+    if (!best) continue;
+    const at = Math.round(e[p] + best[0]);
+    if (at >= 0 && at + e[l] <= full) { e[p] = at; out.push([p, best[1]]); }
+  }
+  return out;
+}
+function decorate(guides = []) {   // frame of the new instrument, guide lines, red frames where instruments overlap
+  const s = screens[0], p = state.pend, px = v => v * s.k + "px";
+  s.d.querySelectorAll(".ghost,.guide").forEach(x => x.remove());
+  $("#screens").classList.toggle("placing", !!p);
+  if (p?.on) { const b = el("div", { class: "box ghost" + (hits(p.e) ? " over" : "") }); Object.assign(b.style, { left: px(p.e.x), top: px(p.e.y), width: px(p.e.w), height: px(p.e.h) }); s.d.append(b); }
+  for (const [a, v] of guides) { const g = el("div", { class: "guide" }); Object.assign(g.style, a === "x" ? { left: px(v), top: 0, width: "1px", height: "100%" } : { top: px(v), left: 0, height: "1px", width: "100%" }); s.d.append(g); }
+  s.d.querySelectorAll(".box:not(.ghost)").forEach((b, i) => { const e = state.kit.items[i]; if (!e) return; b.classList.toggle("over", hits(e, e)); b.style.zIndex = i === state.kitSel ? 50 : state.kit.items.filter(o => o.w * o.h > e.w * e.h).length + 1; });
+}
+function selectKit(i) {
+  if (state.kitSel === i) return;
+  state.kitSel = i; if (i >= 0) state.tab = "display";
+  screens[0].d.querySelectorAll(".box:not(.ghost)").forEach((x, j) => x.classList.toggle("sel", j === i));
+  decorate(); renderPanel(); kitUi();
+}
+const focusBox = () => screens[0].d.querySelector(".box.sel")?.focus({ preventScroll: true });
+function duplicate() {
+  const e = state.kit.items[state.kitSel];
+  if (!e || state.kit.items.length >= FULL) return;
+  state.kit.items.push({ ...e, x: clampN(e.x + 10, 0, screens[0].w - e.w), y: clampN(e.y + 10, 0, screens[0].h - e.h) });
+  state.kitSel = state.kit.items.length - 1;
+  kitChanged(true, true); focusBox();
+}
+// Toolbar, list of the placed instruments, chosen instrument on the left.
+function kitUi() {
+  const kit = state.mode === "kit", n = state.kit.items, p = state.pend;
+  $("#kitbar").hidden = !kit; $("main").classList.toggle("kit", kit);
+  if (!kit) return;
+  $("#undo").disabled = !hist.undo.length; $("#redo").disabled = !hist.redo.length;
+  $("#dup").disabled = $("#del").disabled = state.kitSel < 0; $("#clear").disabled = !n.length;
+  $("#kithint").textContent = p ? "Ins Display klicken zum Ablegen. Mausrad: Größe. Umschalt: mehrere. Esc: abbrechen." : "Links einen Typ wählen und ein Instrument ins Display ziehen, oder anklicken und dann ins Display klicken.";
+  document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.kind === p?.e.kind)));
+  const box = $("#placed"); if (!box) return;
+  $("#placedhead").textContent = `Im Display (${n.length})`;
+  box.replaceChildren(...n.flatMap((e, i) => { const k = KINDS[e.kind], t = k[0] + (e.side ? " " + e.side : "") + (e.label ? ": " + e.label : /[sz]/.test(k[1]) ? ": " + e.s : ""); return [el("button", { "aria-current": String(i === state.kitSel), title: t, onclick: () => { selectKit(i); focusBox(); } }, t), el("button", { class: "rm", title: "Entfernen", "aria-label": t + " entfernen", onclick: () => removeKit(i) }, "✕")]; }));
+}
+function kitKeys(ev) {
+  if (state.mode !== "kit") return;
+  const t = ev.target, typing = t.matches?.("input[type=text],input[type=number]"), ctrl = ev.ctrlKey || ev.metaKey, k = ev.key.toLowerCase();
+  if (ev.key === "Escape" && state.pend) { disarm(); return; }
+  if (typing) return;   // fields keep their own undo
+  if (ctrl && k === "z") { ev.preventDefault(); ev.shiftKey ? redo() : undo(); }
+  else if (ctrl && k === "y") { ev.preventDefault(); redo(); }
+  else if (ctrl && k === "d") { ev.preventDefault(); duplicate(); }
+  else if ((ev.key === "Delete" || ev.key === "Backspace") && !t.matches?.("select") && state.kitSel >= 0) { ev.preventDefault(); removeKit(state.kitSel); }
 }
 // Size of item i at zoom 1 (the size of the norm), and the zoom it has now.
 const natural = i => [Math.max(1, W.kit_natural(i, 0)), Math.max(1, W.kit_natural(i, 1))];
 const zoomOf = (e, i) => { const n = natural(i); return e.w === Math.round(n[0]) && e.h === Math.round(n[1]) ? 1 : Math.min(e.w / n[0], e.h / n[1]); };
 function setZoom(e, i, z) { const n = natural(i), s = screens[0]; z = clampN(z, 8 / Math.min(...n), Math.min((s.w - e.x) / n[0], (s.h - e.y) / n[1])); e.w = Math.round(n[0] * z); e.h = Math.round(n[1] * z); }
-const scaled = e => !!(e.opts & 256) || e.kind >= 32;
-function kitChanged(rebuild) { applyKit(); saveKit(); kitOverlay(); if (rebuild) renderPanel(); }
+const scaled = e => e.kind >= SINGLES ? !(e.opts & 4096) : !!(e.opts & 256);
+function kitChanged(rebuild, step) { applyKit(); saveKit(step); kitOverlay(); if (rebuild) renderPanel(); }
 function kitOverlay() {
   const s = screens[0];
   s.d.querySelectorAll(".box").forEach(b => b.remove());
   state.kit.items.forEach((e, i) => {
-    const b = el("div", { class: "box" + (i === state.kitSel ? " sel" : ""), tabIndex: 0, title: KINDS[e.kind][0] }, el("i"));
+    const b = el("div", { class: "box" + (i === state.kitSel ? " sel" : ""), tabIndex: 0, title: KINDS[e.kind][0], "aria-label": KINDS[e.kind][0] }, el("i"),
+      el("button", { class: "x", tabIndex: -1, title: "Entfernen (Entf)", "aria-label": "Entfernen", onpointerdown: ev => ev.stopPropagation(), onclick: () => removeKit(i) }, "✕"));
     const place = () => { b.style.left = e.x * s.k + "px"; b.style.top = e.y * s.k + "px"; b.style.width = e.w * s.k + "px"; b.style.height = e.h * s.k + "px"; };
     place();
     b.addEventListener("pointerdown", ev => {
       ev.preventDefault();
-      if (state.kitSel !== i) { state.kitSel = i; state.tab = "display"; s.d.querySelectorAll(".box").forEach((x, j) => x.classList.toggle("sel", j === i)); renderPanel(); }
+      if (ev.button) return;
+      selectKit(i);
       b.focus();
       const size = ev.target.tagName === "I", x0 = ev.clientX, y0 = ev.clientY, o = { ...e };
       b.setPointerCapture(ev.pointerId);
       const move = m => {
         const dx = Math.round((m.clientX - x0) / s.k), dy = Math.round((m.clientY - y0) / s.k);
         if (size && scaled(e)) setZoom(e, i, Math.max((o.w + dx) / natural(i)[0], (o.h + dy) / natural(i)[1])); else if (size) { e.w = clampN(o.w + dx, 16, s.w - e.x); e.h = clampN(o.h + dy, 16, s.h - e.y); } else { e.x = clampN(o.x + dx, 0, s.w - e.w); e.y = clampN(o.y + dy, 0, s.h - e.h); }
-        place(); applyKit();
+        const g = size || m.altKey ? [] : snap(e);
+        place(); applyKit(); decorate(g);
       };
       b.addEventListener("pointermove", move);
-      const up = () => { b.removeEventListener("pointermove", move); b.removeEventListener("pointerup", up); b.removeEventListener("pointercancel", up); saveKit(); renderPanel(); };
+      const up = () => { b.removeEventListener("pointermove", move); b.removeEventListener("pointerup", up); b.removeEventListener("pointercancel", up); decorate(); saveKit(true); renderPanel(); };
       b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
     });
     b.addEventListener("keydown", ev => {
       const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key], q = ev.altKey ? 10 : 1;
-      if (d) { ev.preventDefault(); if (ev.shiftKey && scaled(e)) setZoom(e, i, zoomOf(e, i) + (d[0] + d[1]) * q * .02); else if (ev.shiftKey) { e.w = clampN(e.w + d[0] * q, 16, s.w - e.x); e.h = clampN(e.h + d[1] * q, 16, s.h - e.y); } else { e.x = clampN(e.x + d[0] * q, 0, s.w - e.w); e.y = clampN(e.y + d[1] * q, 0, s.h - e.h); } place(); applyKit(); saveKit(); }
-      if (ev.key === "Delete") removeKit(i);
+      if (d) { ev.preventDefault(); if (ev.shiftKey && scaled(e)) setZoom(e, i, zoomOf(e, i) + (d[0] + d[1]) * q * .02); else if (ev.shiftKey) { e.w = clampN(e.w + d[0] * q, 16, s.w - e.x); e.h = clampN(e.h + d[1] * q, 16, s.h - e.y); } else { e.x = clampN(e.x + d[0] * q, 0, s.w - e.w); e.y = clampN(e.y + d[1] * q, 0, s.h - e.h); } place(); applyKit(); decorate(); saveKit(); }
     });
-    b.addEventListener("focus", () => { if (state.kitSel !== i) { state.kitSel = i; s.d.querySelectorAll(".box").forEach((x, j) => x.classList.toggle("sel", j === i)); renderPanel(); } });
+    b.addEventListener("focus", () => selectKit(i));
     s.d.append(b);
   });
+  decorate();
 }
-function removeKit(i) { state.kit.items.splice(i, 1); state.kitSel = -1; kitChanged(true); }
+function reorder(i, to) { const [e] = state.kit.items.splice(i, 1); state.kit.items.splice(to, 0, e); state.kitSel = to; kitChanged(true, true); }
+function removeKit(i) { disarm(); state.kit.items.splice(i, 1); state.kitSel = -1; kitChanged(true, true); }
+// Layouts kept in this browser under a name.
+const SHELF = "rmui-layouts";
+const readShelf = () => { try { const s = JSON.parse(localStorage.getItem(SHELF)); return s && typeof s === "object" && !Array.isArray(s) ? s : {}; } catch { return {}; } };
+function shelf() {
+  const all = readShelf(), names = Object.keys(all).sort(), name = el("input", { type: "text", maxLength: 40, placeholder: "Name des Layouts", "aria-label": "Name des Layouts", value: state.layout || "" });
+  const keep = s => { try { localStorage.setItem(SHELF, JSON.stringify(s)); return true; } catch { $("#kitmsg").textContent = "Der Browser lässt das Speichern nicht zu."; return false; } };
+  const pick = el("select", { "aria-label": "Gemerkte Layouts", onchange: x => { const k = all[x.target.value]; if (!k) return; if (!validKit(k)) { $("#kitmsg").textContent = "Dieses Layout passt nicht mehr zum Emulator."; return; } state.layout = x.target.value; state.kit = JSON.parse(JSON.stringify(k)); state.kitSel = -1; disarm(); showKit(); saveKit(true); } }, el("option", { value: "" }, names.length ? "Layout öffnen …" : "noch keine gemerkt"), ...names.map(n => el("option", { value: n }, n)));
+  return [el("span", { class: "pair shelf" }, name, el("button", { title: "Im Browser unter diesem Namen speichern", onclick: () => { const n = name.value.trim(); if (!n) { name.focus(); return; } state.layout = n; if (keep({ ...all, [n]: JSON.parse(readBack()) })) renderPanel(); } }, "Merken")),
+    el("span", { class: "pair shelf" }, pick, el("button", { disabled: !(state.layout in all), title: "Das geöffnete Layout aus der Liste nehmen", onclick: () => { delete all[state.layout]; state.layout = ""; if (keep(all)) renderPanel(); } }, "Löschen"))];
+}
 function kitTab() {
   const i = state.kitSel, e = state.kit.items[i];
   const io = el("div", { class: "btns" },
     el("button", { onclick: () => download("cluster.json", JSON.stringify(state.kit, null, 1)) }, "JSON speichern"),
-    el("button", { onclick: () => { const f = el("input", { type: "file", accept: ".json", onchange: async () => { let k = null; try { k = JSON.parse(await f.files[0].text()); } catch { } if (validKit(k)) { state.kit = k; state.kitSel = -1; openKit(); saveKit(); } else $("#kitmsg").textContent = "Die Datei ist kein gültiges Layout."; } }); f.click(); } }, "JSON öffnen"),
-    el("button", { onclick: () => { state.kit.items = []; state.kitSel = -1; kitChanged(true); } }, "Leeren"));
-  const msg = el("p", { class: "hint", id: "kitmsg" }, e ? "" : "Links ein Instrument wählen, dann verschieben. Pfeiltasten verschieben genau, mit Umschalt ändern sie die Größe.");
+    el("button", { onclick: () => { const f = el("input", { type: "file", accept: ".json", onchange: async () => { let k = null; try { k = JSON.parse(await f.files[0].text()); } catch { } if (validKit(k)) { state.kit = k; state.kitSel = -1; disarm(); showKit(); saveKit(true); } else $("#kitmsg").textContent = "Die Datei ist kein gültiges Layout."; } }); f.click(); } }, "JSON öffnen"));
+  io.append(...shelf());
+  const msg = el("p", { class: "hint", id: "kitmsg" }, e ? "" : "Ein Instrument im Display anklicken, um es einzustellen. Pfeiltasten verschieben genau, mit Umschalt ändern sie die Größe.");
   if (!e) return [el("h2", {}, "Baukasten"), msg, io];
   const k = KINDS[e.kind], f = k[1], set = (n, v) => { e[n] = v; kitChanged(false); }, bit = (n, b) => el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!(e.opts & b), onchange: x => set("opts", x.target.checked ? e.opts | b : e.opts & ~b) }), n);
   const sigSel = (v, on, none) => { const s = el("select", { onchange: x => on(x.target.value) }, none ? el("option", { value: "" }, "keiner") : null, ...sigIds.map((id, j) => el("option", { value: id }, umlaut(str(W.signal_text(j, 1)))))); s.value = v; return s; };
@@ -432,9 +710,27 @@ function kitTab() {
   const spot = () => { e.x = clampN(e.x, 0, screens[0].w - e.w); e.y = clampN(e.y, 0, screens[0].h - e.h); kitChanged(false); };
   out.push(row("X", number(e.x, v => { e.x = Math.round(v); spot(); })), row("Y", number(e.y, v => { e.y = Math.round(v); spot(); })));
   if (scaled(e)) out.push(row("Zoom", number(+zoomOf(e, i).toFixed(2), v => { setZoom(e, i, v); kitChanged(false); }, { min: 0.05, step: 0.05 })), el("p", { class: "hint" }, "1 = Größe nach Norm. Schrift, Striche und Linien wachsen mit."));
-  if (e.kind < 32) out.push(el("label", { class: "check" }, el("input", { type: "checkbox", checked: scaled(e), onchange: x => { e.opts = x.target.checked ? e.opts | 256 : e.opts & ~256; if (x.target.checked) setZoom(e, i, zoomOf(e, i)); kitChanged(true); } }), "Als Ganzes skalieren"));
-  if (e.kind >= 32) { out.push(el("div", { class: "btns" }, el("button", { onclick: () => removeKit(i) }, "Entfernen")), msg, io); return out; }
-  if (e.kind !== 25) out.push(row("Beschriftung", el("input", { type: "text", maxLength: 23, value: e.label, oninput: x => set("label", x.target.value) }))); else out.push(row("Text", el("input", { type: "text", maxLength: 23, value: e.label, oninput: x => set("label", x.target.value) })));
+  else out.push(row("Breite", number(e.w, v => { e.w = clampN(Math.round(v), 8, screens[0].w - e.x); kitChanged(false); })), row("Höhe", number(e.h, v => { e.h = clampN(Math.round(v), 8, screens[0].h - e.y); kitChanged(false); })));
+  out.push(el("label", { class: "check" }, el("input", { type: "checkbox", checked: scaled(e), onchange: x => { e.opts = e.kind >= SINGLES ? (x.target.checked ? e.opts & ~4096 : e.opts | 4096) : x.target.checked ? e.opts | 256 : e.opts & ~256; if (x.target.checked) setZoom(e, i, zoomOf(e, i)); kitChanged(true); } }), "Als Ganzes skalieren"));
+  const order = el("div", { class: "btns" }, el("button", { title: "Wird zuerst gezeichnet, liegt also unter den anderen", onclick: () => reorder(i, 0) }, "Nach hinten"), el("button", { onclick: () => reorder(i, state.kit.items.length - 1) }, "Nach vorn"));
+  if (f.includes("N")) out.push(row(k[6] === 6 ? "Tank" : k[6] === 3 ? "Wert" : "Triebwerk, Seite", select(k[6] === 3 ? ["Summe", "Verbrauch", "Fluss"] : Array.from({ length: k[6] }, (_, n) => String(n + 1)), e.side - 1, v => { set("side", v + 1); renderPanel(); })));
+  const rolling = row("Rollende Ziffern", select(ROLLS, e.roll || 0, v => { if (v) e.roll = v; else delete e.roll; kitChanged(true); }));
+  if (e.kind >= SINGLES) {
+    const list = readProps(i);
+    if (list.some(q => ["Number", "Clock", "Gauge", "Strip", "Tape"].includes(q.g) || q.g === "Row" && q.name === "Decimals")) out.push(rolling);
+    out.push(row("Schriftgröße", slider(e.text, 0.3, 3, 0.05, x => fmt(x * 100) + " %", v => set("text", v))), ...propTab(e, list), order, msg, io);
+    return out;
+  }
+  const list = (n, name, opts, off = 0) => row(name, select(opts, e[n] - off, v => { set(n, v + off); }));
+  if (f.includes("C")) out.push(list("hi", "Farbe", COLOURS));
+  if (f.includes("P")) out.push(row("Stellen", number(e.caution, v => set("caution", v), { min: 1, max: 7 })));
+  if (f.includes("R")) out.push(bit("Rahmen", 32));
+  if (f.includes("L")) out.push(list("step", "Richtung", ["Waagerecht", "Senkrecht", "Fallend", "Steigend"]), row("Strichstärke", number(e.lo, v => set("lo", v), { min: 1, max: 8 })));
+  if (f.includes("A")) out.push(list("step", "Richtung", ["Oben", "Rechts", "Unten", "Links"]));
+  if (f.includes("V")) out.push(list("step", "Leitung", ["Waagerecht", "Senkrecht"]));
+  if (f.includes("F")) out.push(list("lo", e.kind === 52 ? "Offen, wenn" : "Sichtbar, wenn", ["immer", ...FLAGS]));
+  if (f.includes("K")) out.push(row("Seite", number(e.step, v => set("step", v), { min: 0, max: 5, title: "Die Taste leuchtet, wenn diese Seite gewählt ist" })));
+  if (f.includes("k")) out.push(row("Tasten", el("input", { type: "text", maxLength: 23, value: e.label, title: "Mit Komma trennen", oninput: x => set("label", x.target.value) })), bit("Untereinander", 2048)); else if ([48, 51, 52, 54].includes(e.kind)); else if (e.kind !== 25) out.push(row("Beschriftung", el("input", { type: "text", maxLength: 23, value: e.label, oninput: x => set("label", x.target.value) }))); else out.push(row("Text", el("input", { type: "text", maxLength: 23, value: e.label, oninput: x => set("label", x.target.value) })));
   if (f.includes("l")) out.push(row("Skala von", number(e.lo, v => set("lo", v))), row("Skala bis", number(e.hi, v => set("hi", v))));
   if (f.includes("t")) out.push(row("Teilung", el("input", { type: "number", min: 0, value: e.step || "", placeholder: "nach Norm", onchange: x => set("step", Math.max(0, parseFloat(x.target.value) || 0)) })));
   if (f.includes("c")) out.push(row("Vorsicht ab", maybe("caution")));
@@ -446,45 +742,158 @@ function kitTab() {
   if (f.includes("n")) out.push(row("Spalten", number(e.hi, v => set("hi", v), { min: 1, max: 6 })));
   if (f.includes("a")) out.push(row("Sollwert", sigSel(e.aux, v => set("aux", v), true)));
   if (f.includes("r")) out.push(bit("Zahlenwert anzeigen", 1));
-  if (f.includes("j")) out.push(bit("Rollende Ziffern", 64));
-  if (f.includes("q")) out.push(bit("Letzte Ziffer stufenlos", 128));
+  if (f.includes("j")) out.push(bit("Als Trommelzählwerk", 64));
+  if (f.includes("q")) out.push(bit("Letzte Trommel stufenlos", 128));
   if (f.includes("b")) out.push(bit("Balken statt Zeiger", 4));
   if (f.includes("m")) out.push(bit("Striche links", 8));
   if (f.includes("o")) out.push(bit("Rund", 16));
   if (f.includes("x")) out.push(bit("Rahmen (aktiver Modus)", 32));
+  if (f.includes("y")) out.push(row("Y-Achse", sigSel(e.aux, v => set("aux", v))));
+  if (f.includes("z")) {
+    const more = (n, v) => { const q = [e.more?.[0] || "", e.more?.[1] || ""]; q[n] = v; set("more", q); };
+    out.push(row("Signal 1", sigSel(e.s, v => set("s", v))), row("Signal 2", sigSel(e.aux, v => set("aux", v), true)), row("Signal 3", sigSel(e.more?.[0] || "", v => more(0, v), true)), row("Signal 4", sigSel(e.more?.[1] || "", v => more(1, v), true)));
+  }
+  if (f.includes("v")) out.push(bit("Gestapelt", 512), bit("Histogramm", 1024));
+  if (f.includes("g")) out.push(row("Schalter", select(FLAGS, e.hi, v => set("hi", v))), row("Farbe", select(["Normal", "Vorsicht", "Warnung"], e.step, v => set("step", v))));
   if (e.kind === 1) out.push(bit("Null oben statt links", 2));
-  out.push(row("Schriftgröße", slider(e.text, 0.3, 3, 0.05, x => fmt(x * 100) + " %", v => set("text", v))),
-    el("div", { class: "btns" }, el("button", { onclick: () => { state.kit.items.push({ ...e, x: Math.min(e.x + 10, screens[0].w - e.w), y: Math.min(e.y + 10, screens[0].h - e.h) }); state.kitSel = state.kit.items.length - 1; kitChanged(true); } }, "Duplizieren"), el("button", { onclick: () => removeKit(i) }, "Entfernen")), msg, io);
+  if (DIGITS.includes(e.kind)) out.push(rolling);
+  out.push(row("Schriftgröße", slider(e.text, 0.3, 3, 0.05, x => fmt(x * 100) + " %", v => set("text", v))));
+  const covered = COVERED[GRAPHICS.includes(e.kind) ? "g" : f.includes("s") ? "s" : f.includes("z") ? "z" : e.kind === 15 || e.kind === 16 ? "o" : ""] || [];
+  out.push(...propTab(e, readProps(i).filter(q => !covered.includes(q.name))), order, msg, io);
   return out;
 }
+// Properties that the fields above already set.
+const ZONES = ["ZoneFrom", "ZoneTo", "ZoneColor"];
+const COVERED = { s: ["Signal", "Command", "Label", "Low", "High", "Step", "Readout", "Decimals", "Bar", "Mirrored", "Window", "Side", ...ZONES], g: ["Signal", "Text", "Decimals", "Color", "Flag", "Direction", "Upright", "Weight", "Value"], z: ["Signal"], o: ["Round", "Ladder"] };
+const readProps = i => Array.from({ length: W.kit_props(i) }, (_, k) => { const [p, n, g, no, v] = [0, 1, 2, 3, 4].map(x => W.kit_prop(k, x)); return { name: props[p][0], type: props[p][1], n, g: groups[g], no, v, t: props[p][1] === T.Text ? str(W.kit_prop_text(k)).replaceAll("\n", "|") : "" }; });
+const signalSelect = (v, on, none, key) => { const s = el("select", { "data-k": key, onchange: x => on(x.target.value) }, none ? el("option", { value: "" }, "keins") : null, ...sigIds.map((id, j) => el("option", { value: id }, umlaut(str(W.signal_text(j, 1)))))); s.value = v; return s; };
+// One section per scale, coloured range, text ... Changed fields carry a button that takes the change back.
+function propTab(e, list) {
+  if (!list.length) return [];
+  const sets = [], used = {}, open = state.open ??= new Set();
+  for (const q of list) { if (sets.at(-1)?.no !== q.no) sets.push({ no: q.no, g: q.g, list: [] }); sets.at(-1).list.push(q); }
+  const own = q => (e.props || []).some(p => p[0] === q.name && p[1] === q.n);
+  const field = (q, title) => {
+    const key = q.name + q.n, on = v => setProp(e, q.name, q.n, v), num = (step, o = {}) => el("input", { type: "number", step, "data-k": key, value: +q.v.toFixed(3), onchange: x => { const v = parseFloat(x.target.value); if (Number.isFinite(v)) on(v); }, ...o });
+    const pick = (names, v) => { const s = el("select", { "data-k": key, onchange: x => on(+x.target.value) }, ...names.map((t, j) => el("option", { value: j }, t))); s.value = v; return s; };
+    const flags = () => { const s = el("select", { "data-k": key, onchange: x => x.target.value && on(x.target.value) }, q.v < 0 ? el("option", { value: "" }, "ohne") : null, ...FLAGS.map((t, j) => el("option", { value: FLAG_CPP[j] }, t))); s.value = q.v < 0 ? "" : FLAG_CPP[q.v]; return s; };
+    const c = q.type === T.Signal ? signalSelect(q.v < 0 ? "" : sigIds[q.v], v => v && on(v), q.v < 0, key) : q.type === T.Text ? el("input", { type: "text", maxLength: 60, "data-k": key, value: q.t, title: "| beginnt eine zweite Zeile, wo das vorgesehen ist", onchange: x => on(x.target.value) })
+      : q.type === T.Switch ? el("input", { type: "checkbox", "data-k": key, checked: q.v > 0, onchange: x => on(+x.target.checked) }) : q.type === T.Color ? pick(ROLES_DE.map((t, j) => j ? t : q.g === "Zone" || q.g === "Limit" ? "keine" : t), q.v)
+      : q.type === T.Flag ? flags() : q.type === T.Choice ? pick(CHOICES[q.name][0], q.v) : num(q.type === T.Whole ? 1 : "any", q.name === "Decimals" ? { min: 0, max: 3 } : {});
+    const back = own(q) ? el("button", { class: "back", title: "Wie im Original", "aria-label": title + " zurücksetzen", onclick: ev => { ev.preventDefault(); on(undefined); } }, "↺") : null;
+    return row(title, el("span", { class: "pair" }, c, back));
+  };
+  const out = [el("h2", {}, "Eigenschaften")], spare = {};
+  let first = true;
+  for (const s of sets) {
+    const zone = s.g === "Zone" || s.g === "Limit", color = zone && s.list.find(q => q.type === T.Color), empty = zone && color.v === 0 && !s.list.some(own);
+    if (empty) { const tag = s.g + list.findLast(q => q.no < s.no && q.g !== "Zone" && q.g !== "Limit")?.no; if (spare[tag]) continue; spare[tag] = true; }   // only one free section or mark per scale
+    used[s.g] = (used[s.g] || 0) + 1;
+    const many = sets.filter(q => q.g === s.g).length > 1, seen = {}, sig = s.list.find(q => q.type === T.Signal && q.v >= 0), word = s.list.find(q => q.type === T.Text && q.t);
+    const hint = empty ? "hinzufügen" : zone ? `${fmt(s.list[0].v, s.list[0].v % 1 ? 1 : 0)}, ${ROLES_DE[color.v]}` : word ? word.t : sig ? umlaut(str(W.signal_text(sig.v, 1))) : "";
+    const fields = s.list.map((q, k) => {
+      const same = s.list.filter(x => x.name === q.name).length > 1, nth = seen[q.name] = (seen[q.name] || 0) + 1;
+      const title = s.g === "List" ? { Label1: "Titel", Label2: "Wort links", Color1: "Farbe des Titels", Color2: "Farbe offener Schritte" }[q.name + nth] : (PROP_DE[q.name] || q.name) + (same ? " " + nth : "");
+      return field(q, title);
+    });
+    const key = e.kind + s.g + s.no, lead = first && !["Caption", "Number", "Line", "Box", "Area", "Tile", "Arrow", "Valve", "Row"].includes(s.g);
+    first = false;
+    if (lead) { out.push(...fields); continue; }
+    out.push(el("details", { class: "prop" + (s.list.some(own) ? " own" : ""), open: open.has(key), ontoggle: ev => ev.target.open ? open.add(key) : open.delete(key) }, el("summary", {}, GROUP_DE[s.g] + (many && !empty ? " " + used[s.g] : ""), hint ? el("span", {}, hint) : null), ...fields));
+  }
+  if (e.props) out.push(el("div", { class: "btns" }, el("button", { onclick: () => { delete e.props; kitChanged(true, true); } }, "Alle Eigenschaften wie im Original")));
+  return out;
+}
+// The changed properties in the words of the library; blocks have short forms for the most common ones.
+function propCode(e, block) {
+  const f = x => { const s = String(+(+x).toFixed(3)); return s.includes(".") ? s + "f" : s; };
+  const list = sorted(e.props), out = e.roll ? [e.roll === 3 ? ".rolling()" : `.rolling(Roll::${ROLL_CPP[e.roll]})`] : [];
+  for (const [name, n, v] of list) {
+    const t = props.find(q => q[0] === name)[1], at = n ? ", " + n : "", c = CHOICES[name];
+    const code = t === T.Signal || t === T.Flag ? "v." + v : t === T.Text ? JSON.stringify(asText(v)) : t === T.Switch ? String(v > 0) : t === T.Color ? "Role::" + ROLES[v] : t === T.Choice && c[1] ? c[1] + c[2][v] : f(v);
+    out.push(block && name === "Signal" ? `.signal(${code}${at})` : block && name === "Label" ? `.named(${code}${at})` : block && name === "Decimals" ? `.decimals(${code}${at})` : `.set(Prop::${name}, ${code}${at})`);
+  }
+  return out.map((t, i) => i && i % 5 === 0 ? "\n        " + t : t).join("");
+}
 function kitCode() {
-  const f = x => { const s = String(+(+x).toFixed(3)); return s.includes(".") ? s + "f" : s; }, q = s => JSON.stringify(s.replace(/[^\x20-\x7e]/g, ""));
+  const f = x => { const s = String(+(+x).toFixed(3)); return s.includes(".") ? s + "f" : s; }, q = s => JSON.stringify(s.replace(/[^\x20-\x7e\n]/g, ""));
   const out = [];
   for (const e of state.kit.items) {
     const spot = `.place(${e.x}, ${e.y}, ${f(zoomOf(e, state.kit.items.indexOf(e)))})`;
-    if (e.kind >= 32) { out.push(`    d.add(clusters::${e.block}, v)${spot};`); continue; }
+    if (e.kind >= SINGLES) { out.push(`    d.add(clusters::${e.kind < GROUPS_AT ? "parts::" + partId(e) : e.block}, v)${scaled(e) ? spot : `.at({${e.x}, ${e.y}, ${e.w}, ${e.h}})`}${e.text !== 1 ? `.text(${f(e.text)})` : ""}${propCode(e, true)};`); continue; }
     const at = scaled(e) ? spot : `.at({${e.x}, ${e.y}, ${e.w}, ${e.h}})`, sig = `v.${e.s}`, sc = `.scale(${f(e.lo)}, ${f(e.hi)}${e.step ? ", " + f(e.step) : ""})`, o = e.opts;
-    const tail = (e.text !== 1 ? `.text(${f(e.text)})` : "") + (e.label && e.kind !== 25 ? `.named(${q(e.label)})` : "");
+    const tail = (e.text !== 1 ? `.text(${f(e.text)})` : "") + (e.label && e.kind !== 25 && e.kind !== 42 && !loose(e) ? `.named(${q(e.label)})` : "") + propCode(e, false);
     const c = e.caution, w = e.warning, ok = x => x != null && x > e.lo && x < e.hi;
     const zone = (ok(c) ? `.zone(${f(c)}, ${f(w != null && w > c ? Math.min(w, e.hi) : e.hi)}, Role::Caution)` : "") + (ok(w) ? `.zone(${f(w)}, ${f(e.hi)}, Role::Warning)` : "");
     const ro = o & 1 ? ".readout()" : "", bug = e.aux ? `.bug(v.${e.aux})` : "", num = `.places(${Math.round(e.hi)})${e.step ? `.decimals(${Math.round(e.step)})` : ""}`;
     const dig = Math.min(7, String(Math.trunc(Math.max(Math.abs(e.lo), Math.abs(e.hi)))).length), dr = (n, x = "") => `.drum(Drum{${n}}${o & 128 ? ".smooth()" : ""}${x})`, dd = n => o & 64 ? dr(n) : "", feet = str(W.signal_text(sigIds.indexOf(e.s), 2)) === "FT";
+    const top = id => W.signal_limit(sigIds.indexOf(id), 1), lim = id => `${f(W.signal_limit(sigIds.indexOf(id), 0))}, ${f(top(id))}`;
+    const multi = m => [e.s, e.aux, ...(e.more || [])].filter(Boolean).map(id => `.${m}(${q(id.toUpperCase().replace("_", " "))}, v.${id}${m === "row" && top(id) <= 40 ? ", 1" : ""})`).join("");
+    const col = `Role::${COLOUR_CPP[e.hi]}`, on = e.lo > 0 ? `v.${FLAG_CPP[e.lo - 1]}` : "v.yes", two = q(e.label.replaceAll(",", "\n"));
     const s = [() => `Dial{${sig}}${at}${sc}${zone}${ro}${dd(dig)}${bug}`, () => `Dial{${sig}}${at}${sc}.zero(Clock::${o & 2 ? "Twelve" : "Nine"})${zone}${ro}${dd(dig)}${bug}`, () => `Dial{${sig}}${at}.revolution(${f(e.hi)}).second_pointer(${f(e.hi * 10)})${ro}${dd(5)}${bug}`, () => `Dial{${sig}}${at}.azimuth()${bug}`, () => `Dial{${sig}}${at}.moving_card()${bug}`, () => `ArcScale{${sig}}${at}${sc}${zone}${ro}${dd(dig)}${bug}`,
       () => `LinearScale{${sig}}${at}${sc}${o & 4 ? ".bar()" : ""}${zone}${ro}`, () => `LinearScale{${sig}}${at}.horizontal()${sc}${o & 4 ? ".bar()" : ""}${zone}${ro}`, () => `Tape{${sig}}${at}.window(${f(e.hi)})${o & 8 ? ".mirrored()" : ""}${o & 64 ? dr(feet ? 5 : 3, ".glass()") : ""}${bug}`, () => `Tape{${sig}}${at}.horizontal().window(${f(e.hi)})${bug}`, () => `Tape{${sig}}${at}.heading().window(${f(Math.max(30, e.hi))})${bug}`,
       () => `CounterPointer{${sig}}${at}.revolution(${f(e.hi)})${e.hi >= 1000 ? ".thousands()" : ""}${o & 64 ? dr(e.hi >= 1000 ? 5 : 3, ".glass()") : ""}${e.aux ? `.command(v.${e.aux})` : ""}`, () => `Readout{${sig}}${at}${num}`, () => `Readout{${sig}}${at}${num}.style(Digit::Segment7)`, () => `Readout{${sig}}${at}${o & 128 ? `.drum(Drum{${Math.round(e.hi)}, ${Math.round(e.step)}}.smooth())` : num + ".style(Digit::Drum)"}`,
       () => `Attitude{v.pitch, v.roll}${at}.slip(v.slip)${o & 16 ? ".round()" : ""}`, () => `Attitude{v.pitch, v.roll}${at}.ladder().flight_path(v.fpa)`, () => `Hsi{v.hdg}${at}.course(v.course, v.dev).bearing(v.bearing)`, () => `TrendGraph{${sig}}${at}${sc}.seconds(30)${ok(w) ? `.limit(${f(w)})` : ""}`, () => `AlertList{v.alerts}${at}`, () => `AlertPanel{v.alerts}${at}.columns(${Math.round(e.hi)})`,
       () => `MasterLight{v.alerts, Level::Warning}${at}`, () => `MasterLight{v.alerts, Level::Caution}${at}`, () => `HoverDisplay{v.vx, v.vy}${at}.acceleration(v.ax, v.ay).position(v.px, v.py)`, () => `TacticalMap{v.tracks, 6}${at}.range(6000).heading_up(v.hdg)`, null,
       () => `EngineDial{${sig}}${at}${sc.replace(".scale", ".range").replace(/(\([^,]*,[^,)]*).*\)$/, "$1)")}${o & 1 ? "" : ".readout(0, 0, 0, 0, 0)"}${o & 64 ? dr(dig, ".bare()") : ""}${zone}${bug}`,
-      () => `StripGauge{${sig}}${at}.scale(${f(e.lo)}, ${f(e.hi)})${o & 1 ? ".readout(StripGauge::Value::Below)" : ""}${zone}`, () => `VerticalSpeed{v.vs}${at}`, () => `DeviationScale{v.glide}${at}`, () => `FlapIndicator{v.slats, v.flaps, v.flap_text}${at}`, () => `CompassArc{v.hdg}${at}.bug(v.course)`][e.kind];
-    if (e.kind === 25) out.push(`    static const char* text${out.length} = ${q(e.label)};\n    p.add(TextField{text${out.length}}${at}${o & 32 ? ".framed()" : ""}${tail});`);
-    else out.push(`    p.add(${s()}${tail});`);
+      () => `StripGauge{${sig}}${at}.scale(${f(e.lo)}, ${f(e.hi)})${o & 1 ? ".readout(StripGauge::Value::Below)" : ""}${zone}`, () => `VerticalSpeed{v.vs}${at}`, () => `DeviationScale{v.glide}${at}`, () => `FlapIndicator{v.slats, v.flaps, v.flap_text}${at}`, () => `CompassArc{v.hdg}${at}.bug(v.course)`,
+      () => `SlipIndicator{v.slip}${at}`, () => `BarChart{}${multi("bar")}${at}${sc}${o & 512 ? ".stacked()" : ""}${o & 1024 ? ".histogram()" : ""}${zone}`, () => `PieChart{}${multi("part")}${at}`,
+      () => `ScatterPlot{${sig}, v.${e.aux || e.s}}${at}.scale_x(${lim(e.s)}).scale_y(${lim(e.aux || e.s)})`, () => `PolarProfile{}.axis("RPM", v.rpm1, 86).axis("TRQ", v.torque, 74).axis("EGT", v.egt, 640).axis("OIL", v.oil, 5.1f).axis("VOLT", v.volts, 28)${at}`,
+      () => `SensorScope{Scope::B, v.contacts, 4}${at}.range(40000).sweep(v.sweep)`, () => `SensorScope{Scope::Ppi, v.contacts, 4}${at}.range(40000).sweep(v.sweep)`, () => `SensorScope{Scope::ThreatRing, v.contacts, 4}${at}.range(40000)`,
+      () => `Table{}${multi("row")}${at}`, () => `IndicatorLight{v.${FLAG_CPP[e.hi]}, Role::${["Normal", "Caution", "Warning"][e.step]}}${at}`,
+      () => `SoftKeys{SoftKeys::Edge::${o & 2048 ? "Left" : "Top"}}${e.label.split(",").filter(Boolean).map(t => `.key(${q(t)})`).join("")}.active(v.softkey)${at}`,
+      () => `Checklist{}.item("FUEL PUMPS", v.pump_l).item("CROSSFEED", v.valve_x).item("GEAR DOWN", v.gear).item("ARMAMENT", v.armed)${at}`,
+      () => `Mimic{}.pipe(210, 420, 210, 860, v.valve_l).pipe(790, 420, 790, 860, v.valve_r).pipe(210, 560, 790, 560, v.valve_x)\n        .tank("LEFT", 60, 60, 300, 360, v.fuel_l, 1000).tank("RIGHT", 640, 60, 300, 360, v.fuel_r, 1000)\n        .valve("V1", 210, 690, true, v.valve_l).valve("V2", 790, 690, true, v.valve_r).valve("X", 500, 560, false, v.valve_x)\n        .pump("P1", 210, 880, v.pump_l).pump("P2", 790, 880, v.pump_r)${at}`,
+      () => `ActionList{}.title("ENG 1 FIRE", Role::Warning).step("THR LEVER 1", "IDLE", v.step[0]).step("ENG MASTER 1", "OFF", v.step[1]).step("FIRE P/B 1", "PUSH", v.step[2])${at}`,
+      () => `Caption{${q(e.label)}, ${col}}${at}`, () => `ValueField{${q(e.label)}, ${sig}, ${Math.round(e.caution)}, ${Math.round(e.step)}, ${col}${o & 32 ? ", true" : ""}}${at}`,
+      () => `LineSymbol{LineSymbol::Run::${["Horizontal", "Vertical", "Falling", "Rising"][e.step]}, ${col}, ${Math.round(e.lo)}}${at}`, () => `FrameSymbol{${e.label ? q(e.label) : "nullptr"}, ${col}}${at}`, () => `BusBar{${q(e.label)}, ${col}}${at}`,
+      () => `ArrowSymbol{ArrowSymbol::Dir::${["Up", "Right", "Down", "Left"][e.step]}, ${col}}${at}`, () => `ValveSymbol{${e.step > 0}, ${on}, ${col}}${at}`, () => `TileSymbol{${two}, ${col}, ${on}}${at}`, () => `ClockField{${sig}, ${col}}${at}`,
+      () => `KeySymbol{${two}, v.sys_page, ${Math.round(e.step)}${e.hi === 6 ? ", Role::Warning" : ""}}${at}`][e.kind];
+    if (e.kind === 25) out.push(`    static const char* text${out.length} = ${q(e.label)};\n    d.add(TextField{text${out.length}}${at}${o & 32 ? ".framed()" : ""}${tail});`);
+    else out.push(`    d.add(${s()}${tail});`);
   }
-  return `void cluster(Frame& d, clusters::Data& v) {   // aufrufen mit cluster(display.whole(), data)\n    auto p = d.page(0);\n${out.join("\n")}\n}`;
+  return `void cluster(Frame& d, clusters::Data& v) {   // aufrufen mit cluster(display.whole(), data)\n${out.join("\n")}\n}`;
 }
+
+// ---- values to a real board ----------------------------------------------------------------------
+// Sends the signals of the emulator as text lines (rmui/link.hpp) over a serial port that the user picks.
+const board = { port: null, out: null, at: 0, busy: false, sent: 0, baud: 115200 };
+const linkLine = body => { let x = 0; for (const c of body) x ^= c.charCodeAt(0); return `${body}*${x.toString(16).toUpperCase().padStart(2, "0")}\n`; };
+function linkText() {   // all values, in lines of at most 180 characters
+  const lines = []; let body = "";
+  const add = t => { if (body.length + t.length > 175) { lines.push(linkLine(body)); body = ""; } body += (body ? " " : "") + t; };
+  sigIds.forEach((id, i) => { const st = W.signal_state(i, clock), v = W.signal_value(i, clock), top = W.signal_limit(i, 1); add(`${id}=${st ? "-" : +v.toFixed(top <= 40 ? 3 : top <= 400 ? 2 : 0)}`); });
+  FLAG_CPP.slice(0, 7).forEach((id, i) => add(`${id}=${W.flag_get(i)}`));
+  lines.push(linkLine(body));
+  return lines.join("");
+}
+async function boardToggle() {
+  const note = t => { board.note = t; if (state.tab === "data") renderPanel(); };
+  if (board.port) { const { port, out } = board; board.port = board.out = null; try { out.releaseLock(); await port.close(); } catch { } note("Getrennt."); return; }
+  try {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: board.baud });
+    board.port = port; board.out = port.writable.getWriter(); board.sent = 0;
+    port.addEventListener("disconnect", () => { board.port = board.out = null; note("Das Board wurde abgezogen."); });
+    note("");
+  } catch (e) { note(e.name === "NotFoundError" ? "Kein Anschluss gewählt." : "Verbindung nicht möglich: " + e.message); }
+}
+async function boardSend(now) {
+  if (!board.out || board.busy || now - board.at < 200) return;
+  board.at = now; board.busy = true;
+  try { await board.out.write(new TextEncoder().encode(linkText())); board.sent++; } catch (e) { board.port = board.out = null; board.note = "Übertragung abgebrochen: " + e.message; }
+  board.busy = false;
+  const o = $("#sent"); if (o) o.textContent = fmt(board.sent);
+}
+const boardTab = () => [el("h2", {}, "Echtes Board"), ...(navigator.serial ? [
+  row("Baudrate", (() => { const s = el("select", { disabled: !!board.port, onchange: e => { board.baud = +e.target.value; } }, ...[115200, 230400, 460800, 921600].map(b => el("option", { value: b }, String(b)))); s.value = board.baud; return s; })()),
+  el("div", { class: "btns" }, el("button", { "aria-pressed": String(!!board.port), onclick: boardToggle }, board.port ? "Trennen" : "Verbinden und Werte senden")),
+  el("p", { class: "hint" }, board.port ? "Sendet fünfmal je Sekunde alle Werte. Gesendet: " : board.note || "Überträgt die Werte des Emulators über USB an ein Board mit rmui::Link.", board.port ? el("b", { id: "sent" }, fmt(board.sent)) : null)]
+  : [el("p", { class: "hint" }, "Dieser Browser kann keine seriellen Anschlüsse öffnen. Mit Chrome oder Edge geht es.")])];
 
 // ---- header --------------------------------------------------------------------------------------
 function bindHeader() {
-  $("#mode").addEventListener("click", e => { const m = e.target.dataset.mode; if (!m || m === state.mode) return; state.mode = m; document.querySelectorAll("#mode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m))); m === "kit" ? openKit() : loadExample(state.ex); });
+  $("#mode").addEventListener("click", e => { const m = e.target.dataset.mode; if (!m || m === state.mode) return; if (state.mode === "kit") disarm(); state.mode = m; kitUi(); document.querySelectorAll("#mode button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === m))); m === "kit" ? openKit() : loadExample(state.ex); });
   $("#tabs").addEventListener("click", e => { const t = e.target.closest("button")?.dataset.tab; if (t) { state.tab = t; renderPanel(); } });
   $("#scenario").addEventListener("change", e => setScenario(e.target.value));
   $("#pause").addEventListener("click", e => { state.paused = !state.paused; e.target.setAttribute("aria-pressed", String(state.paused)); });
@@ -492,6 +901,13 @@ function bindHeader() {
   $("#ack").addEventListener("click", () => W.alert_ack());
   $("#zoom").addEventListener("change", e => { state.zoom = e.target.value; buildScreens(); });
   $("#view").addEventListener("change", e => { $("#screens").className = e.target.value; });
+  $("#undo").addEventListener("click", undo); $("#redo").addEventListener("click", redo); $("#dup").addEventListener("click", duplicate);
+  $("#del").addEventListener("click", () => { if (state.kitSel >= 0) removeKit(state.kitSel); });
+  $("#clear").addEventListener("click", () => { disarm(); state.kit.items = []; state.kitSel = -1; kitChanged(true, true); });
+  document.addEventListener("keydown", kitKeys);
+  document.addEventListener("pointermove", ev => { if (state.pend) movePend(ev); });
+  document.addEventListener("pointerup", ev => { if (drag && state.pend) { movePend(ev); if (state.pend.on) putDown(ev.shiftKey); } drag = false; });
+  $("#screens").addEventListener("contextmenu", ev => { if (state.pend) { ev.preventDefault(); disarm(); } });
   new ResizeObserver(() => { fitScreens(); if (state.mode === "kit") kitOverlay(); }).observe($("#screens"));
 }
 boot().catch(e => { $("#screens").textContent = "Der Emulator konnte nicht starten: " + e.message; });

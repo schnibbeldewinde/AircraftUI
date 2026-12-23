@@ -16,7 +16,8 @@ void DisplayBase::clear_pages() {
     report_.clear_waivers();   // reasons belong to the layout that is being dropped
     used_ = 0;
     cur_ = 0;
-    overflow_ = false;
+    overflow_ = unknown_ = false;
+    whole_.roll_ = Roll::Inherit;
     dirty_ = full_ = true;
 }
 
@@ -58,6 +59,10 @@ DisplayBase::Space DisplayBase::spot(const Place& p, float w, float h, float uni
     float k = min(float(r.w) / w, float(r.h) / h);
     return {float(r.x) + (float(r.w) - w * k) / 2, float(r.y) + (float(r.h) - h * k) / 2, k};
 }
+static void set_roll(Style& s, const Style& around, Roll own) {
+    s.roll = own == Roll::Inherit ? around.roll : own;
+    s.roll_set = own != Roll::Inherit || around.roll_set;
+}
 void DisplayBase::resolve(Frame& f) {
     const PanelDesc& d = panel_.desc();
     const Frame& p = *f.parent_;
@@ -66,38 +71,53 @@ void DisplayBase::resolve(Frame& f) {
     Rect a = p.area();
     if (!p.parent_ && d.round) a = a.inset(iround(float(min(a.w, a.h)) * 0.1465f));   // a rectangle inside the round glass
     // Zoom 1: every detail appears under the angle it was designed for.
-    Space q = spot(f.place_, float(f.w_), float(f.h_), po.viewing_mm * pm / (f.own_.viewing_mm * f.px_mm_), a);
-    float pk = p.parent_ ? p.k_ : 1, px = p.parent_ ? p.x_ : 0, py = p.parent_ ? p.y_ : 0;
-    f.x_ = px + q.x * pk; f.y_ = py + q.y * pk; f.k_ = q.k * pk;
+    bool free = f.place_.how == Place::How::Rect;
+    const Rect& r = f.place_.r;
+    Space q = free ? Space{float(r.x), float(r.y), min(float(r.w) / float(f.w_), float(r.h) / float(f.h_))} : spot(f.place_, float(f.w_), float(f.h_), po.viewing_mm * pm / (f.own_.viewing_mm * f.px_mm_), a);
+    bool in = p.parent_ != nullptr;
+    float pk = in ? p.k_ : 1, pkx = in ? p.kx_ : 1, pky = in ? p.ky_ : 1;
+    f.x_ = (in ? p.x_ : 0) + q.x * pkx; f.y_ = (in ? p.y_ : 0) + q.y * pky; f.k_ = q.k * pk;
+    f.kx_ = free ? float(r.w) / float(f.w_) * pkx : f.k_; f.ky_ = free ? float(r.h) / float(f.h_) * pky : f.k_;
+    if (free) f.k_ = min(f.kx_, f.ky_);
     f.opt_ = opt_;
     f.opt_.context = f.own_.context; f.opt_.viewing_mm = f.own_.viewing_mm;
-    f.opt_.text_scale = f.own_.text_scale; f.opt_.mark_scale = f.own_.mark_scale;
+    f.opt_.text_scale = f.own_.text_scale * f.text_k_; f.opt_.mark_scale = f.own_.mark_scale;
     f.style_ = make_style(f.opt_, f.px_mm_ * f.k_, d.format, absf(f.k_ - 1) > 0.001f);
+    set_roll(f.style_, in ? p.style_ : style_, f.roll_);
 }
 void DisplayBase::resolve(Instrument& e) {
     const PanelDesc& d = panel_.desc();
     const Frame& f = *e.frame_;
     bool own = f.parent_ != nullptr;
-    float k = own ? f.k_ : 1, x = own ? f.x_ : 0, y = own ? f.y_ : 0, x0, y0, x1, y1;
-    e.style_ = own ? &f.style_ : &style_;
+    float k = own ? f.k_ : 1, kx = own ? f.kx_ : 1, ky = own ? f.ky_ : 1, x = own ? f.x_ : 0, y = own ? f.y_ : 0, x0, y0, x1, y1;
+    const Style& around = own ? f.style_ : style_;
+    e.style_ = &around;
+    auto mine = [&](const Style& s) {   // a style of its own, kept in the fixed storage
+        if (!e.own_) {
+            void* m = allocate(sizeof(Style), alignof(Style));
+            if (m) e.own_ = new (m) Style; else overflow_ = true;
+        }
+        if (e.own_) { *e.own_ = s; set_roll(*e.own_, around, e.roll_); e.style_ = e.own_; }
+    };
     if (e.place_.how == Place::How::Rect) {
         const Rect& r = e.place_.r;
-        x0 = float(r.x); y0 = float(r.y); x1 = float(r.right()); y1 = float(r.bottom());
+        x0 = float(r.x) * kx; y0 = float(r.y) * ky; x1 = float(r.right()) * kx; y1 = float(r.bottom()) * ky;
+        if (e.rigid() && kx != ky) {   // centred in its stretched field
+            float dx = (x1 - x0 - float(r.w) * k) / 2, dy = (y1 - y0 - float(r.h) * k) / 2;
+            x0 += dx; x1 -= dx; y0 += dy; y1 -= dy;
+        }
+        if (e.roll_ != Roll::Inherit) mine(around);
     } else {
         const Options& o = own ? f.opt_ : opt_;
         float pm = own ? f.px_mm_ : float(d.w) / d.mm_w, unit = 24 * o.viewing_mm * kMinute * pm;
         Vec n = e.size_units();
         n = {max(1.0f, n.x), max(1.0f, n.y)};
         Space q = spot(e.place_, n.x, n.y, unit, f.area());
-        x0 = q.x; y0 = q.y; x1 = x0 + n.x * q.k; y1 = y0 + n.y * q.k;
-        if (!e.own_) {
-            void* m = allocate(sizeof(Style), alignof(Style));
-            if (m) e.own_ = new (m) Style; else overflow_ = true;
-        }
-        if (e.own_) { *e.own_ = make_style(o, pm * k * q.k / unit, d.format, true); e.style_ = e.own_; }
+        x0 = q.x * kx; y0 = q.y * ky; x1 = x0 + n.x * q.k * k; y1 = y0 + n.y * q.k * k;
+        mine(make_style(o, pm * k * q.k / unit, d.format, true));
     }
-    e.bounds.x = iround(x + x0 * k); e.bounds.y = iround(y + y0 * k);
-    e.bounds.w = iround(x + x1 * k) - e.bounds.x; e.bounds.h = iround(y + y1 * k) - e.bounds.y;
+    e.bounds.x = iround(x + x0); e.bounds.y = iround(y + y0);
+    e.bounds.w = iround(x + x1) - e.bounds.x; e.bounds.h = iround(y + y1) - e.bounds.y;
 }
 
 void DisplayBase::layout() {
@@ -105,12 +125,14 @@ void DisplayBase::layout() {
     full_ = true;
     const PanelDesc& d = panel_.desc();
     style_ = make_style(opt_, float(d.w) / d.mm_w, d.format);
+    set_roll(style_, style_, whole_.roll_);
     report_.clear();
     report_.current = -1;
     if (bus_fps(d) < opt_.target_fps) report_.add(Rule::BusRate, bus_fps(d), opt_.target_fps);
     if (!is_color(d.format) && opt_.theme == &themes::MonoBlue) report_.add(Rule::EmitterColor);
     for (Frame* f = frames_; f; f = f->next_) resolve(*f);
     for (Page& g : pages_) for (Instrument* e = g.first_; e; e = e->next_) resolve(*e);
+    if (unknown_) report_.add(Rule::NoProperty);
     if (overflow_) report_.add(Rule::Capacity, float(used_), float(arena_bytes_));
     Page& p = pages_[cur_];
     float size[8];

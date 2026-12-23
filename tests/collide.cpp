@@ -18,11 +18,12 @@ void trace_number(Rect r, Canvas&) {
 
 int main() {
     int n, bad = 0;
-    const clusters::Example* e = clusters::list(n);
     static VirtualPanel panel;
     static clusters::Data data;
     clusters::define_alerts(data.alerts);
-    for (int i = 0; i < n - 1; ++i) {   // the last one is wrong on purpose
+    for (int set = 0; set < 2; ++set) {
+    const clusters::Example* e = set ? clusters::parts::list(n) : clusters::list(n);
+    for (int i = 0; i < n - !set; ++i) {   // the last example is wrong on purpose
         panel.configure(e[i].design);
         Options o = e[i].options;
         o.rolling_digits = true;
@@ -50,6 +51,7 @@ int main() {
                 if (hits) break;
             }
         }
+    }
     }
     printf("%d collisions\n", bad);
     return bad != 0;

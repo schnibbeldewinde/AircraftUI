@@ -38,10 +38,10 @@ Dieses Handbuch führt vom ersten Blick in den Emulator bis zur eigenen Anzeige 
 
 | Bereich | Was du dort tust |
 | --- | --- |
-| Links | Beispiel wählen, im Baukasten ein Instrument oder eine Gruppe hinzufügen |
+| Links | Beispiel wählen, im Baukasten Typ und Instrument wählen, darunter die Liste der platzierten Instrumente |
 | Mitte | Das Display. Tasten im Bild sind anklickbar. Darunter: was der Bus schafft und wie viel Speicher nötig ist |
 | Rechts, **Display** | Displaymodell, Bus, Abstand, Schriftgröße, Theme |
-| Rechts, **Daten** | Werte mit Reglern setzen, Signale ausfallen lassen, Alarme auslösen |
+| Rechts, **Daten** | Werte mit Reglern setzen, Signale suchen und ausfallen lassen, Alarme auslösen, Werte an ein echtes Board senden |
 | Rechts, **Norm** | Abweichungen von den Normen. Zeigst du auf eine Meldung, wird das Instrument markiert |
 | Rechts, **Code** | Der passende C++-Code zum Kopieren |
 
@@ -56,20 +56,37 @@ In der Kopfzeile:
 
 1. Oben auf **Baukasten** wechseln.
 2. Rechts unter **Vorlage** dein Display wählen.
-3. Links ein Instrument oder eine fertige Gruppe anklicken. Sie landet auf dem nächsten freien Platz.
-4. Mit der Maus verschieben, an der Ecke vergrößern. Genauer geht es mit den Feldern **X**, **Y** und **Zoom**.
-5. Signal, Messbereich, „Vorsicht ab“ und „Warnung ab“ eintragen.
-6. Unter **Code** auf **Kopieren** oder **Als Datei speichern** klicken.
+3. Links den **Typ** wählen, zum Beispiel „Fluglage“, oder oben einen Namen suchen. Darunter erscheinen die passenden Einzelinstrumente mit Bild. Unter **Verkehrsflugzeug** stehen die Instrumente und Grafikelemente von ECAM, EICAS, PFD und Triebwerksmonitor einzeln. Der Knopf **Farben wie im Original einstellen** wählt dazu das passende Theme.
+4. Das Instrument ins Display ziehen. Oder anklicken und dann ins Display klicken. Vor dem Ablegen ändert das Mausrad die Größe, Umschalt + Klick legt mehrere ab, Esc bricht ab.
+5. Mit der Maus verschieben, an der Ecke vergrößern. Kanten und Mitten rasten an anderen Instrumenten und am Displayrand ein, mit gedrückter Alt-Taste nicht. Genauer geht es mit den Feldern **X**, **Y** und **Zoom**. Ein roter Rahmen zeigt, dass sich Instrumente überlappen.
+6. Rechts einstellen: Signal, Messbereich, Farben, Beschriftung und mehr, siehe unten.
+7. Unter **Code** auf **Kopieren** oder **Als Datei speichern** klicken.
+
+**Eigenschaften.** Jedes Instrument lässt sich vollständig einstellen, auch die aus den Verkehrsflugzeugen. Rechts steht für jede Skala, jeden farbigen Bereich, jede Zahl und jeden Text ein Abschnitt zum Aufklappen.
+
+- Geänderte Abschnitte sind fett. **↺** stellt einen einzelnen Wert wieder her, **Alle Eigenschaften wie im Original** alle.
+- Der Abschnitt **Bereich – hinzufügen** ergänzt einen farbigen Bereich, sobald du ihm eine Farbe gibst. **Keine** entfernt ihn. Mit **Marke** geht es genauso.
+- In Texten beginnt `|` eine zweite Zeile, `^` druckt das Gradzeichen.
+- **Rollende Ziffern** gilt nur für dieses Instrument: wie in der Kopfleiste, aus, rollt und rastet ein, oder stufenlos.
+- Ohne Haken bei **Als Ganzes skalieren** lassen sich Breite und Höhe frei ziehen. Schrift wird dabei nicht verzerrt, Rundanzeigen bleiben rund.
 
 | Taste | Wirkung |
 | --- | --- |
 | Pfeiltasten | 1 Pixel verschieben, mit Alt 10 Pixel |
 | Umschalt + Pfeiltasten | Größe ändern |
-| Entf | Instrument entfernen |
+| Entf | Instrument entfernen, ebenso das ✕ am Rahmen und in der Liste |
+| Strg + Z | Rückgängig, bis zu 200 Schritte |
+| Strg + Y oder Strg + Umschalt + Z | Wiederholen |
+| Strg + D | Duplizieren |
+| Eingabetaste auf einem Instrument der Liste | Auf den nächsten freien Platz setzen |
 
-Der Browser merkt sich das Layout. **JSON speichern** und **JSON öffnen** sichern es als Datei. Im Baukasten sind bis zu 48 Bausteine möglich.
+Bei Instrumenten, die es im Flugzeug mehrfach gibt, wählst du rechts Triebwerk, Seite oder Tank. **Nach hinten** und **Nach vorn** ändern die Reihenfolge beim Zeichnen, etwa für einen Rahmen um mehrere Anzeigen.
 
-Der erzeugte Code benutzt `clusters::Data`, die Beispieldaten der Bibliothek. Für dein Programm kannst du sie weiterbenutzen oder durch eigene Signale ersetzen.
+Der Browser merkt sich das Layout. **Merken** legt es zusätzlich unter einem Namen ab, **JSON speichern** und **JSON öffnen** sichern es als Datei. Rückgängig gilt auch für Display und Darstellung, aber nur bis die Seite neu geladen wird. Bis zu 48 Instrumente sind möglich.
+
+Fertige Gruppen bietet der Baukasten nicht an, sie stehen unter **Beispiele** und im Code zur Verfügung ([Kapitel 9](#9-fertige-gruppen)). Früher gespeicherte Layouts mit Gruppen lassen sich weiter öffnen.
+
+Der erzeugte Code zeichnet dasselbe Bild wie die Vorschau. Das prüfen die Tests für jedes Instrument Pixel für Pixel, ausgenommen veränderte Einstellungen von Verlaufskurve und X-Y-Diagramm. Er benutzt `clusters::Data`, die Beispieldaten der Bibliothek. Für dein Programm kannst du sie weiterbenutzen oder durch eigene Signale ersetzen.
 
 ---
 
@@ -198,7 +215,7 @@ add_subdirectory(pfad/zu/rmui rmui)          # der Ordner rmui aus diesem Projek
 target_link_libraries(mein_programm rmui pico_stdlib hardware_spi hardware_i2c hardware_dma)
 ```
 
-Ein vollständiges Projekt mit zwei Displays steht in [`examples/boards/rp2350`](../examples/boards/rp2350).
+Ein vollständiges Projekt mit zwei Displays, bei dem der zweite Kern zeichnet, steht in [`examples/boards/rp2350`](../examples/boards/rp2350).
 
 ### ESP32 (ESP-IDF 5.x)
 
@@ -225,7 +242,7 @@ void anzeige(esp_lcd_panel_io_handle_t handle) {    // aus esp_lcd_new_panel_io_
 }
 ```
 
-Für QSPI-Displays wie CO5300 kommt `esp32::LcdIo::Framing::Qspi` als vierter Parameter dazu. Bei SSD1306 und ähnlichen muss in der IDF-Konfiguration `dc_low_on_param` gesetzt sein.
+Für QSPI-Displays wie CO5300 kommt `esp32::LcdIo::Framing::Qspi` als vierter Parameter dazu. Bei SSD1306 und ähnlichen muss in der IDF-Konfiguration `dc_low_on_param` gesetzt sein. Ganzes Projekt: [`examples/boards/esp32`](../examples/boards/esp32).
 
 ### STM32 (Cube HAL)
 
@@ -251,7 +268,7 @@ void anzeige(SPI_HandleTypeDef* spi, GPIO_TypeDef* port) {
 }
 ```
 
-Displays am parallelen 8080-Bus benutzen `stm32::FmcIo<uint16_t>`. Ein Streifenpuffer muss unter 65536 Bytes bleiben.
+Displays am parallelen 8080-Bus benutzen `stm32::FmcIo<uint16_t>`. Dateien zum Einbauen in ein CubeMX-Projekt: [`examples/boards/stm32`](../examples/boards/stm32).
 
 ### Übersetzen ohne CMake
 
@@ -314,6 +331,42 @@ auto oel = bind<Bar>(oeldruck, oeldruck_ok, {0, 10});   // wird bei jedem Bild g
 ```
 
 Bei gebundenen Variablen kann rmui das Alter nicht prüfen und meldet das als `DATA-01`. Mit `set()` hast du diese Prüfung.
+
+### Werte über eine serielle Leitung
+
+Kommen die Werte von einem anderen Gerät, nimmt `Link` sie als Textzeile entgegen:
+
+```
+egt=640 gear=1
+```
+
+```cpp
+Signal<Celsius> egt;
+bool fahrwerk = false;
+Link<2> leitung;                                            // höchstens 2 Namen
+
+void leitung_einrichten() { leitung.add("egt", egt).add("gear", fahrwerk); }
+void zeichen_empfangen(char c) { leitung.feed(c); }         // jedes empfangene Zeichen
+```
+
+| Schreibweise | Bedeutung |
+| --- | --- |
+| `name=wert` | Wert setzen. Mehrere Paare trennt ein Leerzeichen |
+| `name=-` | Wert ist ungültig, die Ausfallflagge erscheint |
+| `*5F` am Zeilenende | Optionale Prüfsumme: XOR aller Zeichen davor, zwei Hexziffern. Bei einem Fehler wird die ganze Zeile verworfen |
+
+Eine Zeile endet mit einem Zeilenumbruch und hat weniger als 192 Zeichen. `lines()`, `errors()` und `unknown()` zählen mit und helfen bei der Fehlersuche. Der Header `rmui/link.hpp` kommt nicht mit `rmui.hpp`, binde ihn selbst ein.
+
+Benutzt du die Beispieldaten `clusters::Data`, verbindet eine Zeile alle Signale:
+
+```cpp
+#include <rmui/clusters_link.hpp>
+clusters::Data daten;
+Link<clusters::kLinkSize> alle;
+void verbinden() { clusters::connect(alle, daten); }        // Namen wie in Data: egt, rpm1, alt ...
+```
+
+**Vom Emulator zum Board:** Im Reiter **Daten** unter **Echtes Board** die Baudrate wählen, verbinden und den Anschluss aussuchen. Der Emulator schickt fünfmal je Sekunde alle Werte. So prüfst du dein Display ohne Sensoren. Das können Chrome und Edge. Der Arduino-Sketch [`SerialGauge`](../examples/arduino/SerialGauge) ist dafür vorbereitet.
 
 ---
 
@@ -499,6 +552,7 @@ void text() {
 | --- | --- |
 | `Mimic{}` | Schaubild aus Tanks, Leitungen, Ventilen, Pumpen |
 | `Sketch{}` | Freie Ebene für Text, Zahlen, Linien, Rahmen, Symbole. Darf über anderen Instrumenten liegen |
+| `SketchOf<8>{}` | Dasselbe für höchstens 8 Elemente, spart Speicher. `Symbol` ist `SketchOf<4>` |
 | `TacticalMap{ziele, anzahl}` | Lagekarte mit Symbolrahmen nach MIL-STD-2525 |
 | `SensorScope{Scope::B, kontakte, anzahl}` | Radaransichten. Nicht normiert, wird so gemeldet |
 
@@ -514,6 +568,21 @@ void kraftstoff() {
         .pump("P1", 250, 850, pumpe));
 }
 ```
+
+Einzelne Grafikelemente gibt es fertig:
+
+| Element | Zeigt |
+| --- | --- |
+| `Caption{"EGT", Role::Advisory}` | Beschriftung in einer Farbe |
+| `ValueField{"EGT", signal, 4, 0, Role::Normal, true}` | Name, Wert und Einheit. 4 Stellen, 0 Nachkommastellen, mit Rahmen |
+| `LineSymbol{LineSymbol::Run::Horizontal}` | Linie |
+| `FrameSymbol{"FUEL"}` | Rahmen, der Titel unterbricht die Kante |
+| `BusBar{"AC 1"}` | Grauer Balken mit Namen, wie auf Elektrikseiten |
+| `ArrowSymbol{ArrowSymbol::Dir::Up}` | Pfeil |
+| `ValveSymbol{true, offen}` | Ventil in senkrechter Leitung |
+| `TileSymbol{"LOW OIL\nPRESSURE", Role::Caution, aktiv}` | Meldefeld, sichtbar solange `aktiv` wahr ist |
+| `ClockField{sekunden}` | Uhrzeit |
+| `KeySymbol{"ENG", ziel, 3}` | Taste mit Lampe, schreibt 3 nach `ziel` |
 
 Die vollständige Liste aller Methoden steht in den Headern [`instruments.hpp`](../rmui/include/rmui/instruments.hpp) und [`airliner.hpp`](../rmui/include/rmui/airliner.hpp).
 
@@ -557,7 +626,57 @@ void werte() {
 
 Alle Bilder: [`docs/images`](images/README.md). Nur die benutzten Gruppen landen im Programm, den Rest entfernt der Linker.
 
+### Einzelne Instrumente der Verkehrsflugzeuge
+
+Jedes Instrument der Verkehrsflugzeug-Gruppen gibt es auch allein, 97 Stück im Namensraum `clusters::parts`:
+
+```cpp
+void triebwerk_1() {
+    display.add(clusters::parts::ecam_epr1, daten).place(0, 0);
+    display.add(clusters::parts::b737_n1_1, daten).place(200, 0, 1.2f);
+    display.add(clusters::parts::tank4, daten).place(400, 0);
+}
+```
+
+Die Ziffer am Ende ist Triebwerk, Seite oder Tank. Alle mit Bild und Namen: [`docs/images`](images/README.md#einzelinstrumente-der-verkehrsflugzeuge). Für andere Signale nimmst du die Funktionen in `clusters::build::gauge`, zum Beispiel `clusters::build::gauge::ecam_egt(mein_signal)`.
+
 Dieselbe Gruppe läuft auf jedem Display. Einsatz, Abstand und Schriftmaß bringt sie mit, Theme und Bildrate kommen vom Display.
+
+### Fertige Gruppen verändern
+
+Jede fertige Gruppe und jedes Einzelinstrument lässt sich nach dem Einfügen umstellen:
+
+```cpp
+void angepasst() {
+    display.add(clusters::parts::ecam_egt1, daten).place(0, 0)
+        .signal(mein_egt)                                   // anderes Signal
+        .range(0, 1200)                                     // Zahlen und Teilung passen sich an
+        .caution(900).warning(1000)
+        .named("TGT")
+        .rolling(Roll::Snap);
+    display.add(clusters::parts::pack1, daten).place(200, 0)
+        .set(Prop::Text, "COLD", 2)                         // dritter Text
+        .set(Prop::Color, Role::Advisory, 0);
+}
+```
+
+| Wort | Wirkung |
+| --- | --- |
+| `signal(s, n)` | Zeigt ein anderes Signal |
+| `range(von, bis, teilung, n)` | Messbereich. Teilung 0 lässt sie, wie sie ist |
+| `caution(ab, n)`, `warning(ab, n)` | Verschiebt den gelben oder roten Bereich mit seiner Marke, oder legt ihn an |
+| `named(text, n)`, `decimals(stellen, n)` | Beschriftung, Nachkommastellen |
+| `text(1.2f)` | Größe aller Schriften der Gruppe |
+| `rolling(…)` | [Rollende Ziffern](#13-rollende-ziffern) |
+| `set(Prop::Name, wert, n)` | Jede andere Eigenschaft |
+
+`n` sagt, welche von mehreren gemeint ist. Gezählt wird ab 0 in der Reihenfolge, in der gezeichnet wird, je Eigenschaft für sich. Ohne Angabe gilt 0.
+
+**Welche Eigenschaften gibt es?** Alle Nummern und Werte der 97 Einzelinstrumente stehen in der [Referenz](PARTS.md). Einfacher ist der Baukasten: dort einstellen und den Code übernehmen.
+
+- Texte, Signale und Schalter müssen erhalten bleiben, wie überall in rmui. Bei `Prop::Flag` übergibst du eine Variable vom Typ `bool`, deren Zustand angezeigt wird.
+- Gibt es die Eigenschaft nicht, bleibt alles unverändert und der Normbericht nennt `SET-01`.
+- `set` funktioniert auch bei einzelnen Instrumenten: `display.add(Dial{rpm}).place(0, 0).set(Prop::High, 120)`.
 
 ---
 
@@ -666,7 +785,26 @@ void rollen() {
 }
 ```
 
-**Für ein einzelnes Instrument** (`Dial`, senkrechtes `Tape`, `CounterPointer`, `Readout`, `EngineGauge`):
+**Für ein Instrument oder eine Gruppe:** `rolling()` geht bei jeder Anzeige mit Zahlen, auch bei den fertigen aus den Verkehrsflugzeugen:
+
+```cpp
+void rollen_einzeln() {
+    display.add(clusters::parts::ecam_n1_1, daten).place(0, 0).rolling();             // stufenlos
+    display.add(clusters::parts::ecam_egt1, daten).place(200, 0).rolling(Roll::Snap); // rollt weiter und rastet ein
+    display.add(Readout{ias}).place(400, 0).rolling(Roll::Off);                       // springt, auch wenn das Display rollt
+}
+```
+
+| Angabe | Wirkung |
+| --- | --- |
+| `Roll::Smooth` | Die letzte Ziffer läuft stufenlos mit. Standard von `rolling()` |
+| `Roll::Snap` | Geänderte Ziffern rollen in 0,2 s weiter und ruhen dann, höchstens 2-mal pro Sekunde |
+| `Roll::Off` | Ziffern springen |
+| `Roll::Inherit` | Wie die umgebende Gruppe oder das Display |
+
+Es gilt immer die innerste Angabe. Das Aussehen ändert sich nicht: Zahlen ohne Rahmen bekommen auch beim Rollen keinen.
+
+**Als Trommelzählwerk mit eigenem Fenster** (`Dial`, senkrechtes `Tape`, `CounterPointer`, `Readout`, `EngineGauge`):
 
 ```cpp
 void zaehlwerke() {
@@ -868,12 +1006,13 @@ Richtwerte je Instrument, auf dem PC gemessen (auf 32-bit-Controllern etwas weni
 
 | Instrument | Bytes | | Instrument | Bytes |
 | --- | --- | --- | --- | --- |
-| `Readout` | 210 | | `Table` | 580 |
-| `Attitude`, `Hsi` | 240 | | `AlertPanel` | 710 |
-| `LinearScale`, `StripGauge` | 300 | | `TrendGraph` | 780 |
-| `Tape` | 380 | | `TacticalMap` | 1100 |
-| `Dial` | 410 | | `Mimic` | 1400 |
-| `EngineDial` | 470 | | `Sketch` | 6500 |
+| `Readout` | 230 | | `Table` | 650 |
+| `Attitude`, `Hsi` | 250 | | `AlertPanel` | 720 |
+| `LinearScale`, `StripGauge` | 320 | | `TrendGraph` | 790 |
+| `Tape` | 400 | | `TacticalMap` | 1100 |
+| `Dial` | 420 | | `Mimic` | 1420 |
+| `EngineDial` | 490 | | `Sketch` | 7200 |
+| `Symbol` und die Grafikelemente | 490 | | `SketchOf<12>` | 1190 |
 
 Dazu kommen je 48 Bytes für Bausteine mit `place`, `fit` oder ohne Ortsangabe und 270 Bytes je Gruppe. Die Verkehrsflugzeug-Gruppen brauchen 7 bis 22 KB.
 
@@ -881,9 +1020,10 @@ Dazu kommen je 48 Bytes für Bausteine mit `place`, `fit` oder ohne Ortsangabe u
 
 | Beispiel | Flash (256 KB) | RAM (32 KB) |
 | --- | --- | --- |
-| `OneGauge`, 240×240 | 28 KB | 7,7 KB |
-| `OledGauge`, 128×64 | 21 KB | 4,7 KB |
-| `Collage`, 320×240, vier Anzeigen | 39 KB | 11 KB |
+| `OneGauge`, 240×240 | 29 KB | 7,7 KB |
+| `OledGauge`, 128×64 | 22 KB | 4,7 KB |
+| `SerialGauge`, 320×240, Werte über USB | 34 KB | 10,7 KB |
+| `Collage`, 320×240, vier Anzeigen | 42 KB | 11 KB |
 
 Für den Prozessor des UNO R4 übersetzt, ohne Arduino-Kern und ohne Stack (geschätzt 2 KB).
 
@@ -946,6 +1086,8 @@ void benutzen() { display.add(Fuellstand{fuellung}).place(20, 20); }
 | Bild bleibt stehen | `poll()` wird nicht regelmäßig aufgerufen, oder die Zeit ist nicht in **Mikro**sekunden |
 | Ausfallflagge statt Wert | Kein `set()`, zu selten `set()` oder Wert außerhalb der Grenzen des Signals |
 | Einzelne Instrumente fehlen | `MEM-01` im Bericht: Instrumentenspeicher vergrößern |
+| Eine Einstellung wirkt nicht | `SET-01` im Bericht: Die Gruppe hat diese Eigenschaft nicht, oder die Nummer ist zu groß. [Referenz](PARTS.md) |
+| Werte über die serielle Leitung kommen nicht an | `errors()` steigt: Baudrate oder Schreibweise prüfen. `unknown()` steigt: Name nicht angemeldet. Beide bleiben 0: Zeilenende fehlt |
 | Alles viel zu groß | `viewing_mm` passt nicht. Standard sind 60 cm |
 | Alles viel zu klein oder zu groß trotz Abstand | Aktive Fläche in mm falsch |
 | Farben vertauscht, Bild gedreht oder gespiegelt | `madctl`, vierter Parameter von `MipiPanel` |

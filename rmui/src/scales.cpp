@@ -16,7 +16,10 @@ void Input::check(Report& r) const {
 void Digits::update(const Sample& v, uint32_t now, float hz) {
     if (!v.ok()) { init = false; return; }
     live = v.value;
-    if (!init || hz <= 0 || now - t >= uint32_t(1000.0f / hz + 0.5f)) { shown = v.value; t = now; init = true; }
+    if (!init) { shown = before = v.value; t = now; way = 1; init = true; }
+    else if (hz <= 0 ? ifloor(v.value) != ifloor(shown) : now - t >= uint32_t(1000.0f / hz + 0.5f)) { before = shown; shown = v.value; t = now; }
+    float x = min(1.0f, float(now - t) / 200);
+    way = x * x * (3 - 2 * x);
 }
 static int number_text(char* t, float v, const Number& f) {
     if (f.clock) {
@@ -36,7 +39,8 @@ float draw_number(Canvas& c, const Style& s, Vec pos, const Digits& d, float th,
     float p = 1, st = float(max(1, f.step));
     for (int i = 0; i < f.dec; ++i) p *= 10;
     float x = d.live * p / st;
-    if (!s.opt->rolling_digits || !(absf(x) < 8e6f)) {
+    bool snap = s.roll == Roll::Snap && d.way < 1, down = f.wrap ? wrap180(d.shown - d.before) < 0 : d.shown < d.before;
+    if ((s.roll != Roll::Smooth && !snap) || !(absf(x) < 8e6f)) {
         char t[24];
         number_text(t, d.shown, f);
         c.text(pos, t, th, role, al);
@@ -49,10 +53,11 @@ float draw_number(Canvas& c, const Style& s, Vec pos, const Digits& d, float th,
     // one turns only while its character differs between the two numbers in the middle, i.e. during the
     // carry. The same rule covers the sign, commas, 23:59:59 and the step from 360 to 1.
     int lo = ifloor(x), tail = f.step >= 10 ? 2 : 1, n[4];
-    float up = x - float(lo), w[2];
+    float up = snap ? (down ? 1 - d.way : d.way) : x - float(lo), w[2];
     char t[4][24];
+    if (snap) tail = 1;
     for (int k = 0; k < 4; ++k) {
-        n[k] = number_text(t[k], float(lo + k - 1) * st / p, f);
+        n[k] = number_text(t[k], snap ? ((k == 1) == down ? d.shown : d.before) : float(lo + k - 1) * st / p, f);   // snap: from the old to the new number
         if (n[k] < tail) { t[k][1] = t[k][0]; t[k][0] = '0'; t[k][2] = 0; n[k] = 2; }
     }
     for (int k = 0; k < 2; ++k) w[k] = Canvas::text_width(t[k + 1], th);
@@ -78,8 +83,8 @@ float draw_number(Canvas& c, const Style& s, Vec pos, const Digits& d, float th,
         continue;
 #endif
         c.clip_more(window);
-        bool turns = last || q[1][0] != q[2][0];
-        for (int k = last ? 0 : 1; k < (last ? 4 : 3); ++k) {
+        bool turns = (last && !snap) || q[1][0] != q[2][0], all = last && !snap;
+        for (int k = all ? 0 : 1; k < (all ? 4 : 3); ++k) {
             if (!turns && k == 2) break;
             if (k == 0 && lo == 0) continue;            // nothing below zero
             float off = turns ? (up - float(k - 1)) * 36 : 0;
@@ -103,7 +108,7 @@ void Drum::update(const Sample& v, uint32_t now, float hz) {
     if (v_ < 0) want = -want;
     if (!init_) { init_ = true; from_ = to_ = want; t_ = now - 100000; }
     if (want != to_ && now - t_ >= uint32_t(1000 / clamp(hz, 0.2f, 2.0f))) { from_ = to_; to_ = want; t_ = now; }
-    float x = min(1.0f, float(now - t_) / 200);
+    float x = jump_ ? 1.0f : min(1.0f, float(now - t_) / 200);
     f_ = x * x * (3 - 2 * x);   // starts and stops softly
 }
 void Drum::check(const Style&, Report& r) const {
@@ -196,8 +201,8 @@ static void check_hz(const Style& s, Report& r, bool gross) {
     }
 }
 void check_digit_rate(const Style& s, Report& r, bool gross) {
-    if (!s.opt->rolling_digits) check_hz(s, r, gross);
-    else if (!gross) r.add(Rule::DigitRate, s.opt->target_fps, 1);   // moves with every picture: fine beside a pointer or tape, not for exact reading
+    if (s.roll == Roll::Off) check_hz(s, r, gross);
+    else if (!gross && s.roll == Roll::Smooth) r.add(Rule::DigitRate, s.opt->target_fps, 1);   // moves with every picture: fine beside a pointer or tape, not for exact reading
 }
 // Rolling altitudes count in steps of 20 ft, as on an altimeter; single feet would only blur.
 static int coarse(const char* unit, float span) { return unit[0] == 'F' && unit[1] == 'T' && span >= 400 ? 20 : 1; }
@@ -292,7 +297,7 @@ float Dial::mark_radius(float th, float step, bool inside) const {
 void Dial::layout(const Style& s, Report& r) {
     common_checks(s, r);
     in_.check(r); in2_.check(r);
-    drum_.follow(s.opt->rolling_digits);
+    drum_.follow(s);
     if (readout_ && !has_drum_) check_digit_rate(s, r, true);
     float th = text_px(s);
     if (kind_ == Kind::Arc) {
@@ -372,7 +377,7 @@ void Dial::latch(uint32_t now, const Style& s) {
     in_.latch(now); in2_.latch(now); bug_.latch(now);
     if (extremes_ && in_.ok()) { lowest_ = min(lowest_, in_.value()); highest_ = max(highest_, in_.value()); }
     if (has_drum_) drum_.update(in_.v, now, 2);
-    digits_.update(in_.v, now, s.opt->gross_hz);
+    digits_.update(in_.v, now, s.hz(true));
 }
 
 // Tapered tip of 40 degrees, flat end as wide as a minor mark (1472H 5.2.4.8.8), body after MS33585.
@@ -479,8 +484,8 @@ void Dial::draw(Canvas& c, const Style& s) const {
             } else {
                 char t[20];
                 format(t, digits_.shown, dec_);
-                float w = Canvas::text_width(t, th) + th * 0.6f, h = s.opt->rolling_digits ? 2 * f.room : 1.4f;
-                f.wrap = s.opt->rolling_digits && (kind_ == Kind::Azimuth || kind_ == Kind::Card);
+                float w = Canvas::text_width(t, th) + th * 0.6f, h = s.roll != Roll::Off ? 2 * f.room : 1.4f;
+                f.wrap = s.roll != Roll::Off && (kind_ == Kind::Azimuth || kind_ == Kind::Card);
                 if (kind_ != Kind::Part) c.fill({iround(xl - w / 2), iround(yr - th * h / 2), iround(w), iround(th * h)}, Role::Background);
                 draw_number(c, s, {xl, yr}, digits_, th, Role::Primary, HAlign::Center, f);
             }
@@ -539,7 +544,7 @@ void LinearScale::layout(const Style& s, Report& r) {
 }
 void LinearScale::latch(uint32_t now, const Style& s) {
     in_.latch(now);
-    digits_.update(in_.v, now, s.opt->gross_hz);
+    digits_.update(in_.v, now, s.hz(true));
 }
 void LinearScale::draw(Canvas& c, const Style& s) const {
     if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
@@ -600,11 +605,11 @@ void LinearScale::draw(Canvas& c, const Style& s) const {
 void Tape::layout(const Style& s, Report& r) {
     common_checks(s, r);
     if (own_drum_) has_drum_ = own_drum_ = false;
-    if (s.opt->rolling_digits && !has_drum_ && vert_) {
+    if (s.roll != Roll::Off && !has_drum_ && vert_) {
         drum_ = Drum{unit_[0] == 'F' ? 5 : 3}.step(coarse(unit_, win_ > 0 ? win_ : 1000)).glass();
         has_drum_ = own_drum_ = true;
     }
-    drum_.follow(s.opt->rolling_digits);
+    drum_.follow(s);
     in_.check(r);
     if (!has_drum_) check_digit_rate(s, r, true);
     th_ = text_px(s);
@@ -641,7 +646,7 @@ void Tape::layout(const Style& s, Report& r) {
 void Tape::latch(uint32_t now, const Style& s) {
     in_.latch(now); bug_.latch(now); trend_.latch(now);
     if (has_drum_) drum_.update(in_.v, now, 2);
-    digits_.update(in_.v, now, s.opt->gross_hz);
+    digits_.update(in_.v, now, s.hz(true));
 }
 static void heading_label(char* t, int d) {
     d = ((d % 360) + 360) % 360;
@@ -745,7 +750,7 @@ void Tape::draw(Canvas& c, const Style& s) const {
 void CounterPointer::layout(const Style& s, Report& r) {
     common_checks(s, r);
     in_.check(r); cmd_.check(r);
-    drum_.follow(s.opt->rolling_digits);
+    drum_.follow(s);
     if (!has_drum_) check_digit_rate(s, r, true);
     float th = text_px(s), head = cmd_ ? th * 1.2f : 0;
     r_ = min(float(bounds.w) / 2, (float(bounds.h) - head) / 2) - s.arc(16);
@@ -755,7 +760,7 @@ void CounterPointer::layout(const Style& s, Report& r) {
 void CounterPointer::latch(uint32_t now, const Style& s) {
     in_.latch(now); cmd_.latch(now);
     if (has_drum_) drum_.update(in_.v, now, 2);
-    digits_.update(in_.v, now, s.opt->gross_hz);
+    digits_.update(in_.v, now, s.hz(true));
 }
 void CounterPointer::draw(Canvas& c, const Style& s) const {
     if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
@@ -791,9 +796,9 @@ void Readout::layout(const Style& s, Report& r) {
     in_.check(r);
     if (style_ == Digit::Drum) {
         if (!set_) { drum_ = Drum(places_, dec_); set_ = true; }
-        drum_.follow(s.opt->rolling_digits);
+        drum_.follow(s);
     }
-    if (style_ == Digit::Plain || (style_ == Digit::Drum && s.opt->rolling_digits)) check_digit_rate(s, r, gross_);
+    if (style_ == Digit::Plain || (style_ == Digit::Drum && s.roll == Roll::Smooth)) check_digit_rate(s, r, gross_);
     else if (style_ == Digit::Segment7) check_hz(s, r, gross_);
     float th = text_px(s);
     if (style_ == Digit::Drum) drum_.check(s, r);
@@ -805,7 +810,7 @@ void Readout::layout(const Style& s, Report& r) {
 void Readout::latch(uint32_t now, const Style& s) {
     in_.latch(now);
     if (style_ == Digit::Drum) drum_.update(in_.v, now, 2 * s.opt->digit_hz);
-    digits_.update(in_.v, now, gross_ ? s.opt->gross_hz : s.opt->digit_hz);
+    digits_.update(in_.v, now, s.hz(gross_));
 }
 void Readout::draw(Canvas& c, const Style& s) const {
     if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
@@ -846,7 +851,7 @@ void Table::layout(const Style& s, Report& r) {
     if (h > float(bounds.h)) r.add(Rule::DoesNotFit, h / float(bounds.h) * 100, 100);
 }
 void Table::latch(uint32_t now, const Style& s) {
-    for (int i = 0; i < n_; ++i) { row_[i].in.latch(now); row_[i].d.update(row_[i].in.v, now, s.opt->digit_hz); }
+    for (int i = 0; i < n_; ++i) { row_[i].in.latch(now); row_[i].d.update(row_[i].in.v, now, s.hz(false)); }
 }
 void Table::draw(Canvas& c, const Style& s) const {
     float th = text_px(s), uw = 0;

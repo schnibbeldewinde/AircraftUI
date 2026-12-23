@@ -8,7 +8,9 @@
 | `golden.txt` | Prüfsummen der abgenommenen Bilder |
 | `drivers.cpp` | Displaytreiber gegen simulierte Controller |
 | `collide.cpp` | Rollende Ziffern berühren nichts anderes |
+| `kitcode.js` | Der Code des Baukastens zeichnet dasselbe Bild wie der Emulator, und `Link` versteht dessen Werte. Braucht Node.js, `tools/build.py kitcode` |
 | `ports.cpp` | Ports übersetzen gegen Ersatz-Header |
+| `partsdoc.cpp` | Kein Test: schreibt [`docs/PARTS.md`](../docs/PARTS.md) |
 | `ppm.cpp` | Kein Test: schreibt alle Beispiele als Bild nach `build/img` |
 | [`stubs/`](stubs) | Ersatz-Header für die SDKs |
 

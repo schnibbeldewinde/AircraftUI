@@ -31,7 +31,13 @@ public:
     Vec size_units() const { return shape_.x > 0 ? shape_ : natural(); }
     virtual bool is_attitude() const { return false; }
     virtual bool overlay() const { return false; }            // lettering on top of other instruments
+    virtual bool rigid() const { return false; }              // keeps its proportions when the block around it is stretched
     virtual bool touch(Vec) { return false; }                  // position in pixels; true = used
+    virtual void edit(Editor&) {}                              // hands over all adjustable properties, see edit.hpp
+    // Changes one property at any time: set(Prop::High, 120), set(Prop::ZoneColor, Role::Warning, 1). n = which one of its kind.
+    // Texts, signals and flags are not copied, they have to stay alive. false = there is no such property.
+    bool change(Change c);
+    void rolls(Roll r) { roll_ = r; }                          // see rolling() below
 
 protected:
     friend class DisplayBase;
@@ -44,22 +50,23 @@ protected:
     Frame* frame_ = nullptr;
     Instrument* next_ = nullptr;
     uint8_t sub_ = 0;                   // page inside the block
+    Roll roll_ = Roll::Inherit;
     ~Instrument() = default;
     void common_checks(const Style& s, Report& r) const;
 };
 
 // Fluent settings shared by all instruments.
-template <class D>
-class Base : public Instrument {
+template <class D, class Root = Instrument>
+class Base : public Root {
 public:
     // Three ways to place a block:
     // place(x, y, zoom): upper left corner in pixels; lettering, marks and lines grow with the zoom. 1 = size of the norm.
     // fit(area):         the same, zoomed so that it just fits into the area.
     // at(area):          free proportions; lettering keeps the size of the norm (see Options::text_scale).
-    D& place(float x, float y, float zoom = 1) { place_.how = Place::How::Zoom; place_.x = x; place_.y = y; place_.zoom = clamp(zoom, 0.05f, 20.0f); return self(); }
-    D& fit(Rect r) { place_.how = Place::How::Fit; place_.r = r; return self(); }
-    D& at(Rect r) { place_.how = Place::How::Rect; place_.r = r; return self(); }
-    D& shape(float w, float h) { shape_ = {max(1.0f, w), max(1.0f, h)}; return self(); }   // other proportions for place() and fit(), see natural()
+    D& place(float x, float y, float zoom = 1) { this->place_.how = Place::How::Zoom; this->place_.x = x; this->place_.y = y; this->place_.zoom = clamp(zoom, 0.05f, 20.0f); return self(); }
+    D& fit(Rect r) { this->place_.how = Place::How::Fit; this->place_.r = r; return self(); }
+    D& at(Rect r) { this->place_.how = Place::How::Rect; this->place_.r = r; return self(); }
+    D& shape(float w, float h) { this->shape_ = {max(1.0f, w), max(1.0f, h)}; return self(); }   // other proportions for place() and fit(), see natural()
 
     // The same words for every block with a scale. Graduation and numerals follow the range by themselves.
     D& range(float lo, float hi, float step = 0) { return self().scale(lo, hi, step); }
@@ -67,8 +74,10 @@ public:
     D& warning(float from) { return self().zone(Zone{from, from, Role::Warning, Zone::Up}); }
     D& caution_below(float to) { return self().zone(Zone{to, to, Role::Caution, Zone::Down}); }
     D& warning_below(float to) { return self().zone(Zone{to, to, Role::Warning, Zone::Down}); }
-    D& text(float factor) { text_k = factor; return self(); }
-    D& named(const char* s) { label = s; return self(); }
+    D& text(float factor) { this->text_k = factor; return self(); }
+    D& named(const char* s) { this->label = s; return self(); }
+    D& rolling(Roll r = Roll::Smooth) { this->roll_ = r; return self(); }     // digits of this block only, whatever the display does
+    template <class V> D& set(Prop p, V&& value, int n = 0) { this->change(Change(p, n, detail::plain(static_cast<V&&>(value)))); return self(); }
 protected:
     ~Base() = default;
     D& self() { return static_cast<D&>(*this); }
@@ -85,14 +94,14 @@ struct Input {
 };
 // A number that changes no faster than permitted.
 struct Digits {
-    float shown = 0, live = 0;
+    float shown = 0, live = 0, before = 0, way = 1;    // `way`: 0..1 from the previous number to the new one
     uint32_t t = 0;
     bool init = false;
     void update(const Sample& v, uint32_t now, float hz);
 };
 
-// How a value is written. With Options::rolling_digits the last digit follows the
-// value and shows the next number only while it rolls in; no frames are added.
+// How a value is written. Roll::Smooth: the last digit follows the value and shows the next number only
+// while it rolls in. Roll::Snap: characters that change roll over in 0.2 s and rest. No frames are added.
 struct Number {
     int dec = 0;
     bool thousands = false;
@@ -113,8 +122,9 @@ public:
     Drum& bare() { glass_ = bare_ = true; return *this; }        // like glass(), without the outline: for a box that is drawn anyway
     Drum& size(float k) { k_ = clamp(k, 0.5f, 4.0f); return *this; }  // relative to the text of the instrument
     Drum& step(int n) { step_ = int8_t(clamp(n, 1, 50)); return *this; }  // last drum counts 00, 20, 40 ... (altimeter)
+    Drum& format(int places, int decimals) { places_ = int8_t(clamp(places, 1, 7)); dec_ = int8_t(clamp(decimals, 0, 3)); init_ = false; return *this; }
     int decimals() const { return dec_; }
-    void follow(bool on) { roll_ = on; }                        // Options::rolling_digits
+    void follow(const Style& s) { roll_ = s.roll == Roll::Smooth; over_ = s.roll_set; jump_ = over_ && s.roll == Roll::Off; }   // the choice for the block wins
     void update(const Sample& v, uint32_t now, float hz);
     float width(float th) const;
     float height(float th) const { return th * k_ * (runs() ? 2.4f : 1.6f); }
@@ -123,10 +133,10 @@ public:
     bool shown() const { return init_; }
     void check(const Style& s, Report& r) const;
 private:
-    bool runs() const { return smooth_ || roll_; }
+    bool runs() const { return roll_ || (smooth_ && !over_); }
     int tail() const { return step_ >= 10 ? 2 : 1; }            // digits on the last drum
     int8_t places_, dec_, step_ = 1;
-    bool smooth_ = false, roll_ = false, glass_ = false, bare_ = false, init_ = false;
+    bool smooth_ = false, roll_ = false, over_ = false, jump_ = false, glass_ = false, bare_ = false, init_ = false;
     float k_ = 1;
     int32_t from_ = 0, to_ = 0;                                 // in units of the last digit
     uint32_t t_ = 0;
@@ -171,6 +181,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 
 private:
     enum class Kind : uint8_t { Part, PlusMinus, Turns, Azimuth, Card, Arc };
@@ -214,6 +225,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input in_;
     Digits digits_;
@@ -245,6 +257,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input in_, bug_, trend_;
     Digits digits_;
@@ -270,6 +283,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input in_, cmd_;
     Digits digits_;
@@ -296,6 +310,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input in_;
     Digits digits_;
@@ -318,6 +333,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     struct Row { const char* name; const char* unit; Input in; Digits d; int dec; } row_[kRows];
     int n_ = 0;
@@ -460,6 +476,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
     bool is_attitude() const override { return true; }
 private:
     void draw_ladder(Canvas& c, const Style& s, Vec o, float ref) const;
@@ -482,6 +499,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input h_, crs_, dev_, brg_, bug_;
     Digits digits_;
@@ -512,6 +530,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input in_;
 };

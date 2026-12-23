@@ -1,5 +1,5 @@
 // Host tool: renders every example to a PPM file through the real panel byte format.
-// usage: ppm <outdir> [seconds] [roll]
+// usage: ppm <outdir> [seconds] [roll] [parts]   (roll 0 or 1; parts = the single airliner instruments)
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -15,9 +15,9 @@ static Disp* disp;
 int main(int argc, char** argv) {
     std::string dir = argc > 1 ? argv[1] : ".";
     float sec = argc > 2 ? float(atof(argv[2])) : 3;
-    bool roll = argc > 3;
+    bool roll = argc > 3 && argv[3][0] != '0';
     int n;
-    const clusters::Example* e = clusters::list(n);
+    const clusters::Example* e = argc > 4 ? clusters::parts::list(n) : clusters::list(n);
     static VirtualPanel panel;
     static clusters::Data data;
     clusters::define_alerts(data.alerts);

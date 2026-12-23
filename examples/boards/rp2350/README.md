@@ -1,6 +1,8 @@
 # RP2350 mit zwei Displays
 
-Künstlicher Horizont auf einem ST7789 (320×240), Drehzahl und Alarme auf einem SSD1306 (128×64). Die Werte sind simuliert.
+N1, EGT und künstlicher Horizont auf einem ST7789 (320×240), Drehzahl und Alarme auf einem SSD1306 (128×64). Kern 1 zeichnet, Kern 0 liefert die Werte.
+
+Die Werte sind simuliert, bis welche über USB kommen, zum Beispiel `egt=640 rpm1=88.5` oder direkt vom [Emulator](../../../docs/USER_GUIDE.md#werte-über-eine-serielle-leitung).
 
 | ST7789 | GPIO | | SSD1306 | GPIO |
 | --- | --- | --- | --- | --- |

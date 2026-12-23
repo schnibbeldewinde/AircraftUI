@@ -40,6 +40,14 @@
 <main>
   <nav id="left" aria-label="Auswahl"></nav>
   <section id="stage" aria-label="Displays">
+    <div id="kitbar" role="toolbar" aria-label="Baukasten" hidden>
+      <button id="undo" title="Strg+Z">↶ Rückgängig</button>
+      <button id="redo" title="Strg+Y">↷ Wiederholen</button>
+      <button id="dup" title="Strg+D">Duplizieren</button>
+      <button id="del" title="Entf">Entfernen</button>
+      <button id="clear">Alles entfernen</button>
+      <span id="kithint" role="status"></span>
+    </div>
     <div id="screens"></div>
     <div id="hw" aria-live="off"></div>
   </section>

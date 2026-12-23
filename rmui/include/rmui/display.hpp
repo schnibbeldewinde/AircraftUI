@@ -91,16 +91,38 @@ public:
     void follow(const int& page);                    // a variable selects the page shown inside this block
     void waive(Rule r, const char* reason);          // for the instruments of this block only
 
+    // A ready-made block stays adjustable. The words are those of the single instruments; n = which one, counted from 0.
+    Frame& rolling(Roll r = Roll::Smooth) { roll_ = r; relayout(); return *this; }                    // digits of this block only
+    Frame& text(float factor) { text_k_ = clamp(factor, 0.1f, 10.0f); relayout(); return *this; }     // size of all lettering
+    template <class U> Frame& signal(Signal<U>& s, int n = 0) { return set(Prop::Signal, s, n); }
+    Frame& range(float lo, float hi, float step = 0, int n = 0) { set(Prop::Low, lo, n).set(Prop::High, hi, n); return step > 0 ? set(Prop::Step, step, n) : *this; }
+    Frame& caution(float from, int gauge = 0) { limit(Role::Caution, from, gauge); return *this; }    // moves the section and the mark of this colour,
+    Frame& warning(float from, int gauge = 0) { limit(Role::Warning, from, gauge); return *this; }    // or adds a section up to the end of the scale
+    Frame& decimals(int count, int n = 0) { return set(Prop::Decimals, count, n); }
+    Frame& named(const char* t, int n = 0) { return set(Prop::Label, t, n); }
+    template <class V> Frame& set(Prop p, V&& value, int n = 0) { change(Change(p, n, detail::plain(static_cast<V&&>(value)))); return *this; }   // any property of edit.hpp
+    bool change(Change c);                           // false = no such property; it is reported as well
+    void edit(Editor& e);                            // visits the properties of all instruments
+
     Frame& place(float x, float y, float zoom = 1) { place_.how = Place::How::Zoom; place_.x = x; place_.y = y; place_.zoom = clamp(zoom, 0.05f, 20.0f); return *this; }
     Frame& fit(Rect r) { place_.how = Place::How::Fit; place_.r = r; return *this; }
+    Frame& at(Rect r) { place_.how = Place::How::Rect; place_.r = r; return *this; }   // stretched to these proportions; lettering is not distorted
 private:
     friend class DisplayBase;
     friend class Page;
+    friend class Instrument;
     DisplayBase* d_ = nullptr;
     Frame *parent_ = nullptr, *next_ = nullptr;      // parent_ == nullptr: the whole display
     Place place_;
     int w_ = 0, h_ = 0, cur_ = 0;
     float px_mm_ = 1, x_ = 0, y_ = 0, k_ = 1;        // mapping to display pixels
+    float kx_ = 1, ky_ = 1, text_k_ = 1;             // both equal to k_ unless stretched
+    Roll roll_ = Roll::Inherit;
+    void relayout();
+    void changed(bool known);
+    void limit(Role r, float from, int gauge);
+    bool holds(const Instrument& e) const { for (const Frame* f = e.frame_; f; f = f->parent_) if (f == this) return true; return false; }
+    template <class F> void each(F f) const;
     uint8_t root_ = 0, sub_ = 0;                     // page of the display; page of the parent
     const int* follow_ = nullptr;
     uint64_t waived_ = 0;
@@ -128,6 +150,7 @@ public:
     const Options& options() const { return opt_; }
     void options(const Options& o) { opt_ = o; dirty_ = true; }
     void relayout() { dirty_ = true; }
+    DisplayBase& rolling(Roll r) { whole_.rolling(r); return *this; }   // all digits; Roll::Inherit = as Options::rolling_digits says
     void waive(Rule r, const char* reason) { report_.waive(r, reason); dirty_ = true; }
 
     bool begin();                     // lays out and checks; false = strip buffer too small for this panel
@@ -173,7 +196,7 @@ private:
     Frame *frames_ = nullptr, *last_frame_ = nullptr;
     const int* follow_ = nullptr;
     int cur_ = 0, rows_ = 0;
-    bool dirty_ = true, full_ = true, started_ = false, overflow_ = false;
+    bool dirty_ = true, full_ = true, started_ = false, overflow_ = false, unknown_ = false;
     uint32_t next_us_ = 0;
     uint32_t last_us_ = 0, rest_us_ = 0, ms_ = 0;   // milliseconds that survive the overflow of a 32-bit microsecond clock
     uint32_t hash_[128] = {};
@@ -195,6 +218,8 @@ template <class T> T& Page::add(const T& t) {
     d_->dirty_ = true;
     return *p;
 }
+inline void Frame::relayout() { d_->dirty_ = true; }
+inline void Frame::changed(bool known) { d_->dirty_ = true; if (!known) d_->unknown_ = true; }
 inline Rect Frame::area() const { return parent_ ? Rect{0, 0, w_, h_} : d_->area(); }
 template <class T> T& Frame::PageRef::add(const T& t) {
     if (!f_.parent_) return f_.d_->page(i_).add(t);

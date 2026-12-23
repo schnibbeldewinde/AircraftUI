@@ -36,12 +36,12 @@ void EngineGauge::layout(const Style& s, Report& r) {
         for (int i = 0; q.candidate(i, big) && (hi_ - lo_) / big > 4.01f; ++i) {}
         for (lead = big; lead >= 9.99f; lead /= 10) {}
         for (; lead < 0.999f; lead *= 10) {}
-        step_ = big / (absf(lead - 5) < 0.01f ? 5.0f : 2.0f);   // 5 = 5 x 1, 2 = 2 x 1, 1 = 2 x 0.5
-        div_ = 1; nums_ = 0;
+        if (!fixed_) step_ = big / (absf(lead - 5) < 0.01f ? 5.0f : 2.0f);   // 5 = 5 x 1, 2 = 2 x 1, 1 = 2 x 0.5
+        nums_ = 0;
         for (int i = 0; i < kNumerals && lo_ + big * float(i) <= hi_ + big * 0.01f; ++i) numeral(lo_ + big * float(i));
     }
-    drum_.follow(s.opt->rolling_digits);
-    if (bw_ && !has_drum_) check_digit_rate(s, r, true);
+    drum_.follow(s);
+    if (box() && !has_drum_) check_digit_rate(s, r, true);
     float th = text_px(s);
     c_ = {float(bounds.x) + float(bounds.w) * float(cx_) / 1000, float(bounds.y) + float(bounds.h) * float(cy_) / 1000};
     R_ = max(2.0f, float(bounds.w) * float(cr_) / 1000);
@@ -76,11 +76,11 @@ void EngineGauge::layout(const Style& s, Report& r) {
     }
     if (cut > 1) r.add(Rule::DoesNotFit, cut / s.ppa, 0);
     float box = float(bounds.w) * float(bw_) / 1000;
-    if (has_drum_ && drum_.width(th) > box) r.add(Rule::DoesNotFit, drum_.width(th) / s.ppa, box / s.ppa);
+    if (has_drum_ && !hidden_ && drum_.width(th) > box) r.add(Rule::DoesNotFit, drum_.width(th) / s.ppa, box / s.ppa);
 }
 void EngineGauge::latch(uint32_t now, const Style& s) {
     in_.latch(now);
-    digits_.update(in_.v, now, s.opt->gross_hz);
+    digits_.update(in_.v, now, s.hz(true));
     if (has_drum_) drum_.update(in_.v, now, 2);
     for (int i = 0; i < marks_; ++i) mark_[i].in.latch(now);
 }
@@ -126,7 +126,7 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
     }
     for (int i = 0; i < marks_; ++i) {
         const Limit& m = mark_[i];
-        if (m.in && !m.in.ok()) continue;
+        if (m.role == Role::Background || (m.in && !m.in.ok())) continue;
         float a = angle(m.in ? m.in.value() : m.at), q = max(3.0f, R_ * 0.09f);
         switch (m.m) {
             case Mark::Tick: c.line(polar(c_, R_ - q * 0.6f, a), polar(c_, R_ + q * 1.6f, a), max(2.0f, q * 0.55f), m.role); break;
@@ -142,14 +142,14 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         float a = angle(in_.value());
         c.line(polar(c_, R_ * float(p0_) / 1000, a), polar(c_, R_ * float(p1_) / 1000, a), max(2.0f, rw * 1.2f), state_role(prole_));
     }
-    if (bw_) {
+    if (box()) {
         Vec a{float(bounds.x) + float(bounds.w) * float(bx_) / 1000, float(bounds.y) + float(bounds.h) * float(by_) / 1000};
         Rect b{iround(a.x), iround(a.y), bounds.w * bw_ / 1000, bounds.h * bh_ / 1000};
         int fw = iround(max(1.0f, s.arc(3)));
         if (boxed_) { c.fill(b, Role::Background); c.frame(b, fw, vrole_ == Role::Primary ? Role::Primary : Role::Secondary); }
         float xr = float(b.right()) - th * 0.35f;
         if (!ok) c.text({xr, b.cy()}, kLost, th, Role::Caution, HAlign::Right);
-        else if (has_drum_ && !s.opt->rolling_digits) drum_.draw(c, s, xr, b.cy(), th, state_role(vrole_), boxed_ ? b.inset(fw) : bounds);
+        else if (has_drum_ && s.roll == Roll::Off && !s.roll_set) drum_.draw(c, s, xr, b.cy(), th, state_role(vrole_), boxed_ ? b.inset(fw) : bounds);
         else if (digits_.init) {
             Number f;
             f.dec = has_drum_ ? drum_.decimals() : dec_;
@@ -160,7 +160,15 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         draw_failure(c, s, bounds, in_.v.state, th);
     }
     c.clip(bounds);
-    if (label) c.text({bounds.cx(), float(bounds.bottom()) - th * 0.6f}, label, th, Role::Primary);
+    if (label) {
+        // Below the dial; if the number is there, beside it on the side with more room.
+        Vec p{bounds.cx(), float(bounds.bottom()) - th * 0.6f};
+        float half = Canvas::text_width(label, th) / 2, W = float(bounds.w), H = float(bounds.h);
+        float x0 = W * float(bx_) / 1000, x1 = x0 + W * float(bw_) / 1000, y0 = H * float(by_) / 1000, y1 = y0 + H * float(bh_) / 1000;
+        if (box() && W / 2 + half > x0 && W / 2 - half < x1 && H - th * 1.1f < y1 && H - th * 0.1f > y0 && max(x0, W - x1) >= half * 2 + s.gap)
+            p = {float(bounds.x) + (x0 >= W - x1 ? x0 - s.gap - half : x1 + s.gap + half), float(bounds.y) + (y0 + y1) / 2};
+        c.text(p, label, th, Role::Primary);
+    }
     c.no_clip();
 }
 
@@ -173,7 +181,7 @@ void StripGauge::layout(const Style& s, Report& r) {
     if (hi_ <= lo_) hi_ = lo_ + 1;
     settle_zones(zone_, zones_, lo_, hi_);
 }
-void StripGauge::latch(uint32_t now, const Style& s) { in_.latch(now); digits_.update(in_.v, now, s.opt->gross_hz); }
+void StripGauge::latch(uint32_t now, const Style& s) { in_.latch(now); digits_.update(in_.v, now, s.hz(true)); }
 void StripGauge::draw(Canvas& c, const Style& s) const {
     if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
     float th = text_px(s), w = max(2.0f, s.arc(6)), q = max(5.0f, s.arc(14));
@@ -191,7 +199,7 @@ void StripGauge::draw(Canvas& c, const Style& s) const {
         c.line({x, Y(z.to)}, {x, Y(z.from)}, zw, z.role);
         if (in_.ok() && in_.value() >= z.from && in_.value() <= z.to && (z.role == Role::Warning || z.role == Role::Caution)) ro = z.role;
     }
-    for (int i = 0; i < limits_; ++i) c.line({x - q * 0.8f, Y(lim_[i].from)}, {x + q * 0.8f, Y(lim_[i].from)}, max(2.0f, w * 0.8f), lim_[i].role);
+    for (int i = 0; i < limits_; ++i) if (lim_[i].role != Role::Background) c.line({x - q * 0.8f, Y(lim_[i].from)}, {x + q * 0.8f, Y(lim_[i].from)}, max(2.0f, w * 0.8f), lim_[i].role);
     if (in_.ok()) {
         float y = Y(in_.value()), x0 = x + side * w;
         Vec p[3] = {{x0, y}, {x0 + side * q * 0.8f, y - q * 0.55f}, {x0 + side * q * 0.8f, y + q * 0.55f}};
@@ -220,17 +228,18 @@ void StripGauge::draw(Canvas& c, const Style& s) const {
 
 // ---- Sketch --------------------------------------------------------------------------
 
-Sketch::E& Sketch::add(Kind k, int x, int y, int w, int h, Role r) {
-    if (n_ < kMax) ++n_; else full_ = true;
+SketchCore::E& SketchCore::add(Kind k, int x, int y, int w, int h, Role r) {
+    if (n_ < cap_) ++n_; else full_ = true;
     E& e = last();
     e = E{};
     e.k = k; e.role = r;
     e.x = int16_t(x); e.y = int16_t(y); e.w = int16_t(w); e.h = int16_t(h);
     return e;
 }
-void Sketch::layout(const Style& s, Report& r) {
+void SketchCore::layout(const Style& s, Report& r) {
+    E* const e_ = items();
     common_checks(s, r);
-    if (full_) r.add(Rule::Capacity, kMax, kMax);
+    if (full_) r.add(Rule::Capacity, cap_, cap_);
     float base = text_px(s);
     for (int i = 0; i < n_; ++i) {
         if (e_[i].k == Kind::Value || e_[i].k == Kind::Clock) e_[i].room = room(i, base);
@@ -248,7 +257,8 @@ void Sketch::layout(const Style& s, Report& r) {
     }
 }
 // Height left for the last drum of a value before it would touch its neighbours above and below.
-float Sketch::room(int i, float base) const {
+float SketchCore::room(int i, float base) const {
+    const E* const e_ = items();
     const E& e = e_[i];
     float th = base * e.size, best = 0.85f, y = pt(0, e.y).y, w = th * 4.5f, x = pt(e.x, 0).x, x0 = x - (e.al == HAlign::Left ? 0 : e.al == HAlign::Center ? w / 2 : w);
     for (int k = 0; k < n_; ++k) {
@@ -278,15 +288,17 @@ float Sketch::room(int i, float base) const {
     }
     return max(best, 0.62f);
 }
-void Sketch::latch(uint32_t now, const Style& s) {
+void SketchCore::latch(uint32_t now, const Style& s) {
+    E* const e_ = items();
     for (int i = 0; i < n_; ++i) {
         E& e = e_[i];
         e.in.latch(now);
-        e.d.update(e.in.v, now, e.k == Kind::Clock ? 0 : s.opt->digit_hz);
+        e.d.update(e.in.v, now, e.k == Kind::Clock ? 0 : s.hz(false));
         e.state = e.on ? *e.on : !e.cond || (e.in.ok() && e.in.value() < e.limit);
     }
 }
-void Sketch::draw(Canvas& c, const Style& s) const {
+void SketchCore::draw(Canvas& c, const Style& s) const {
+    const E* const e_ = items();
     float base = text_px(s), hair = max(1.0f, s.arc(2)), q = max(5.0f, s.arc(18));
     for (int i = 0; i < n_; ++i) {
         const E& e = e_[i];

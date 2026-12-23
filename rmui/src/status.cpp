@@ -362,7 +362,7 @@ void PieChart::draw(Canvas& c, const Style& s) const {
         q[k++] = ' ';
         Digits d;
         d.shown = d.live = in_[i].value() / sum * 100;
-        if (s.opt->rolling_digits) {
+        if (s.roll == Roll::Smooth) {
             float gap = th * 0.15f;
             Number f;
             f.room = 0.78f;

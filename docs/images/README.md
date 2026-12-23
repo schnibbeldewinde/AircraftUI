@@ -4,6 +4,14 @@ Alle Bilder zeichnet die Bibliothek selbst, im Pixelformat des jeweiligen Displa
 
 Neu erzeugen: `python tools/build.py docs`. `emulator.png` ist ein Bildschirmfoto und wird von Hand erneuert.
 
+## Einzelinstrumente der Verkehrsflugzeuge
+
+Der Name über jedem Bild ist der Baustein aus [`clusters_parts.hpp`](../../rmui/include/rmui/clusters_parts.hpp), zum Beispiel `clusters::parts::ecam_epr1`.
+
+![Alle Einzelinstrumente](parts.png)
+
+## Gruppen
+
 | | |
 | --- | --- |
 | <img src="single.png" width="380" alt="Eine einzelne Anzeige"><br>**Eine einzelne Anzeige**<br>`clusters::single` | <img src="collage.png" width="380" alt="Collage aus Bausteinen"><br>**Collage aus Bausteinen**<br>`clusters::collage` |

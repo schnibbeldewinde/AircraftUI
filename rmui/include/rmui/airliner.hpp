@@ -34,11 +34,14 @@ public:
     EngineGauge& values(Role r) { vrole_ = r; return *this; }
     EngineGauge& drum(Drum d) { drum_ = d; has_drum_ = true; return *this; }                                    // rolling digits in the value box
     Vec natural() const override { return {12, 12}; }
+    bool rigid() const override { return true; }
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
-    struct Limit { Input in; float at; Role role; Mark m; };
+    struct Limit { Input in; float at = 0; Role role = Role::Background; Mark m = Mark::Tick; };
+    int box() const { return hidden_ ? 0 : bw_; }
     void numeral(float v) { if (nums_ < kNumerals) num_[nums_++] = v; }
     float angle(float v) const { return d0_ + (clamp(v, min(lo_, hi_), max(lo_, hi_)) - lo_) / (hi_ - lo_) * (d1_ - d0_); }
     Role state_role(Role normal) const;
@@ -51,7 +54,7 @@ private:
     int nums_ = 0, zones_ = 0, marks_ = 0, dec_ = 0, ndec_ = 0;
     int16_t cx_ = 500, cy_ = 500, cr_ = 420, bx_ = 0, by_ = 0, bw_ = 0, bh_ = 0, p0_ = 0, p1_ = 1080;
     Role ring_ = Role::Primary, prole_ = Role::Normal, vrole_ = Role::Normal;
-    bool wedge_ = false, boxed_ = false, has_drum_ = false, auto_ = false;
+    bool wedge_ = false, boxed_ = false, has_drum_ = false, auto_ = false, fixed_ = false, hidden_ = false;
     Vec c_{0, 0};
 };
 
@@ -75,6 +78,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input in_;
     Digits digits_;
@@ -87,37 +91,16 @@ private:
 };
 
 // Free lettering, live numbers, lines and symbols on one layer: synoptic pages, units, captions.
-// Modifiers such as when() apply to the element added last.
-class Sketch : public Base<Sketch> {
+// SketchCore draws; SketchOf<N> holds up to N elements, so that a single symbol stays small.
+class SketchCore : public Instrument {
 public:
-    static constexpr int kMax = 80;
     enum class Dir : uint8_t { Up, Right, Down, Left };
-    Sketch& text(int x, int y, const char* t, Role r = Role::Primary, HAlign a = HAlign::Center, float size = 1) {
-        E& e = add(Kind::Text, x, y, 0, 0, r); e.t = t; e.al = a; e.size = size; return *this;
-    }
-    template <class U> Sketch& value(int x, int y, Signal<U>& v, int decimals = 0, Role r = Role::Normal, HAlign a = HAlign::Right, float size = 1) {
-        E& e = add(Kind::Value, x, y, 0, 0, r); e.in.s = &v; e.dec = int8_t(decimals); e.al = a; e.size = size; return *this;
-    }
-    template <class U> Sketch& clock(int x, int y, Signal<U>& seconds, Role r = Role::Primary, HAlign a = HAlign::Right) {
-        E& e = add(Kind::Clock, x, y, 0, 0, r); e.in.s = &seconds; e.al = a; return *this;
-    }
-    Sketch& line(int x0, int y0, int x1, int y1, Role r = Role::Secondary, int weight = 2) { add(Kind::Line, x0, y0, x1, y1, r).dec = int8_t(weight); return *this; }
-    Sketch& box(int x, int y, int w, int h, Role r = Role::Primary, const char* title = nullptr) { add(Kind::Box, x, y, w, h, r).t = title; return *this; }
-    Sketch& fill(int x, int y, int w, int h, Role r = Role::Shade) { add(Kind::Fill, x, y, w, h, r); return *this; }
-    Sketch& tile(int x, int y, int w, int h, const char* t, Role r = Role::Caution) { add(Kind::Tile, x, y, w, h, r).t = t; return *this; }   // '\n' starts a second line
-    Sketch& arrow(int x, int y, Dir d, Role r = Role::Primary) { add(Kind::Arrow, x, y, int(d), 0, r); return *this; }
-    // Circle on a pipe: the bar lies along the pipe when open, across it when closed.
-    Sketch& valve(int x, int y, bool vertical_pipe, const bool& open, Role r = Role::Normal) { add(Kind::Valve, x, y, vertical_pipe, 0, r).on = &open; return *this; }
-    Sketch& when(const bool& shown) { last().on = &shown; return *this; }
-    template <class U> Sketch& when_below(Signal<U>& v, float limit) { last().in.s = &v; last().limit = limit; last().cond = true; return *this; }
-    Sketch& caution_below(float limit) { last().limit = limit; last().low = true; return *this; }
-    Sketch& plus() { last().plus = true; return *this; }     // "+15"
-    Vec natural() const override { return {40, 40}; }
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
     bool overlay() const override { return true; }
-private:
+protected:
     enum class Kind : uint8_t { Text, Value, Clock, Line, Box, Fill, Tile, Arrow, Valve };
     struct E {
         Kind k = Kind::Text; Role role = Role::Primary; HAlign al = HAlign::Center; int8_t dec = 0;
@@ -126,13 +109,99 @@ private:
         Input in; Digits d; float limit = 0, size = 1, room = 0.85f;
         bool state = true, cond = false, low = false, plus = false;
     };
+    ~SketchCore() = default;
+    virtual E* items() const = 0;
     E& add(Kind k, int x, int y, int w, int h, Role r);
-    E& last() { return e_[n_ ? n_ - 1 : 0]; }
+    E& last() { return items()[n_ ? n_ - 1 : 0]; }
+    int cap_ = 0;     // size of the array behind items()
+private:
     Vec pt(int x, int y) const { return {float(bounds.x) + float(bounds.w) * float(x) / 1000, float(bounds.y) + float(bounds.h) * float(y) / 1000}; }
     float room(int i, float base) const;
-    E e_[kMax];
     int n_ = 0;
     bool full_ = false;
+};
+// Modifiers such as when() apply to the element added last.
+template <int N>
+class SketchOf : public Base<SketchOf<N>, SketchCore> {
+    using Kind = SketchCore::Kind;
+    using E = SketchCore::E;
+public:
+    static constexpr int kMax = N;
+    using Dir = SketchCore::Dir;
+    SketchOf() { this->cap_ = N; }
+    using Base<SketchOf<N>, SketchCore>::text;     // text(factor): size of all lettering
+    SketchOf& text(int x, int y, const char* t, Role r = Role::Primary, HAlign a = HAlign::Center, float size = 1) {
+        E& e = this->add(Kind::Text, x, y, 0, 0, r); e.t = t; e.al = a; e.size = size; return *this;
+    }
+    template <class U> SketchOf& value(int x, int y, Signal<U>& v, int decimals = 0, Role r = Role::Normal, HAlign a = HAlign::Right, float size = 1) {
+        E& e = this->add(Kind::Value, x, y, 0, 0, r); e.in.s = &v; e.dec = int8_t(decimals); e.al = a; e.size = size; return *this;
+    }
+    template <class U> SketchOf& clock(int x, int y, Signal<U>& seconds, Role r = Role::Primary, HAlign a = HAlign::Right) {
+        E& e = this->add(Kind::Clock, x, y, 0, 0, r); e.in.s = &seconds; e.al = a; return *this;
+    }
+    SketchOf& line(int x0, int y0, int x1, int y1, Role r = Role::Secondary, int weight = 2) { this->add(Kind::Line, x0, y0, x1, y1, r).dec = int8_t(weight); return *this; }
+    SketchOf& box(int x, int y, int w, int h, Role r = Role::Primary, const char* title = nullptr) { this->add(Kind::Box, x, y, w, h, r).t = title; return *this; }
+    SketchOf& fill(int x, int y, int w, int h, Role r = Role::Shade) { this->add(Kind::Fill, x, y, w, h, r); return *this; }
+    SketchOf& tile(int x, int y, int w, int h, const char* t, Role r = Role::Caution) { this->add(Kind::Tile, x, y, w, h, r).t = t; return *this; }   // '\n' starts a second line
+    SketchOf& arrow(int x, int y, Dir d, Role r = Role::Primary) { this->add(Kind::Arrow, x, y, int(d), 0, r); return *this; }
+    // Circle on a pipe: the bar lies along the pipe when open, across it when closed.
+    SketchOf& valve(int x, int y, bool vertical_pipe, const bool& open, Role r = Role::Normal) { this->add(Kind::Valve, x, y, vertical_pipe, 0, r).on = &open; return *this; }
+    SketchOf& when(const bool& shown) { this->last().on = &shown; return *this; }
+    template <class U> SketchOf& when_below(Signal<U>& v, float limit) { E& e = this->last(); e.in.s = &v; e.limit = limit; e.cond = true; return *this; }
+    SketchOf& caution_below(float limit) { this->last().limit = limit; this->last().low = true; return *this; }
+    SketchOf& plus() { this->last().plus = true; return *this; }     // "+15"
+    Vec natural() const override { return {40, 40}; }
+private:
+    E* items() const override { return const_cast<E*>(e_); }
+    E e_[N];
+};
+using Sketch = SketchOf<80>;   // a whole page
+using Symbol = SketchOf<4>;    // a single graphic element
+
+// Single graphic elements, ready to use: display.add(Caption{"EGT", Role::Advisory}).place(10, 10)
+struct Caption : Symbol {
+    explicit Caption(const char* t, Role r = Role::Primary) { text(500, 500, t, r).shape(Canvas::text_width(t, 1) + 0.6f, 1.6f); }
+};
+// Name, value and unit in one row. `places`: digits to leave room for.
+struct ValueField : Symbol {
+    template <class U> ValueField(const char* name, Signal<U>& v, int places = 4, int decimals = 0, Role r = Role::Normal, bool framed = false) {
+        float a = name && *name ? Canvas::text_width(name, 1) + 0.8f : 0, b = float(places + decimals) * 0.8f + (decimals ? 0.4f : 0), u = *U::name ? Canvas::text_width(U::name, 1) + 0.4f : 0, w = 0.4f + a + b + u + 0.4f;
+        auto x = [&](float at) { return int(at / w * 1000); };
+        if (framed) box(0, 0, 1000, 1000);
+        if (a > 0) text(x(0.4f), 500, name, Role::Primary, HAlign::Left);
+        value(x(0.4f + a + b), 500, v, decimals, r);
+        if (u > 0) text(x(0.8f + a + b), 500, U::name, Role::Advisory, HAlign::Left);
+        shape(w, 2.2f);
+    }
+};
+struct ClockField : Symbol {   // hh:mm:ss from seconds
+    template <class U> explicit ClockField(Signal<U>& seconds, Role r = Role::Normal) { clock(960, 500, seconds, r).shape(7, 1.8f); }
+};
+struct LineSymbol : Symbol {
+    enum class Run : uint8_t { Horizontal, Vertical, Falling, Rising };
+    explicit LineSymbol(Run d, Role r = Role::Primary, int weight = 2) {
+        if (d == Run::Horizontal) line(0, 500, 1000, 500, r, weight).shape(10, 1);
+        else if (d == Run::Vertical) line(500, 0, 500, 1000, r, weight).shape(1, 10);
+        else line(0, d == Run::Falling ? 0 : 1000, 1000, d == Run::Falling ? 1000 : 0, r, weight).shape(6, 6);
+    }
+};
+struct FrameSymbol : Symbol {   // the title interrupts the upper edge
+    explicit FrameSymbol(const char* title = nullptr, Role r = Role::Primary) { box(0, title && *title ? 100 : 0, 1000, title && *title ? 900 : 1000, r, title && *title ? title : nullptr).shape(14, 8); }
+};
+struct BusBar : Symbol {        // grey bar with a name, as on electrical pages
+    explicit BusBar(const char* name, Role r = Role::Normal) { fill(0, 0, 1000, 1000).text(500, 500, name, r).shape(max(10.0f, Canvas::text_width(name, 1) + 2), 2); }
+};
+struct ArrowSymbol : Symbol {
+    explicit ArrowSymbol(Dir d, Role r = Role::Primary) { arrow(500, 500, d, r).shape(1.8f, 1.8f); }
+};
+struct ValveSymbol : Symbol {   // with a short piece of pipe on both sides
+    ValveSymbol(bool vertical_pipe, const bool& open, Role r = Role::Normal) {
+        if (vertical_pipe) line(500, 0, 500, 1000, r).valve(500, 500, true, open, r).shape(1.8f, 3);
+        else line(0, 500, 1000, 500, r).valve(500, 500, false, open, r).shape(3, 1.8f);
+    }
+};
+struct TileSymbol : Symbol {    // annunciator; '\n' starts a second line
+    TileSymbol(const char* t, Role r, const bool& on) { tile(0, 0, 1000, 1000, t, r).when(on).shape(8, 3); }
 };
 
 // Title and steps with dot leaders. An open step shows the action, a finished one the result.
@@ -150,6 +219,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override { for (int i = 0; i < n_; ++i) row_[i].state = *row_[i].done; }
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     struct Row { const char *what, *action, *result; const bool* done; bool state; } row_[kRows];
     const char *title_ = nullptr, *prefix_ = nullptr;
@@ -166,6 +236,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t now, const Style&) override { s_.latch(now); f_.latch(now); cur_ = *txt_; }
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     const char* const* txt_;
     const char* cur_ = nullptr;
@@ -180,6 +251,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t now, const Style&) override { in_.latch(now); }
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input in_;
 };
@@ -192,6 +264,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t now, const Style&) override { in_.latch(now); }
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input in_;
 };
@@ -205,6 +278,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t now, const Style&) override { h_.latch(now); b_.latch(now); }
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
 private:
     Input h_, b_;
     float R_ = 1;
@@ -224,6 +298,7 @@ public:
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override { cur_ = *target_; }
     void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
     bool touch(Vec p) override;
 private:
     struct K { const char* t; int16_t x, y, w, h, v; Role role; } k_[kKeys];
@@ -231,6 +306,11 @@ private:
     int* target_;
     int n_ = 0, cur_ = -1;
     bool lamps_ = true;
+};
+
+// One key with a lamp: a touch writes `value` to `target`, which lights the key.
+struct KeySymbol : KeyPanel {
+    KeySymbol(const char* t, int& target, int value, Role r = Role::Background) : KeyPanel(target) { key(t, 0, 0, 1000, 1000, value, r).shape(6, 4); }
 };
 
 }  // namespace rmui

@@ -10,6 +10,8 @@
 | `flight.cpp` | Horizont, Pitch-Leiter, HSI, Schwebeanzeige |
 | `status.cpp` | Alarme, Text, Tabellen, Tasten |
 | `pictures.cpp` | Systembild, Karte, Sensoransichten |
+| `edit.cpp` | Einstellbare Eigenschaften aller Instrumente |
+| `link.cpp` | Werte aus Textzeilen |
 | `airliner.cpp` | Triebwerksanzeigen, `Sketch`, Handlungslisten, Klappen |
 
-Regeln beim Ändern: kein Heap, keine Exceptions, kein RTTI. Winkelfunktionen nur aus `core.hpp`, damit alle Plattformen dieselben Pixel berechnen. Farben nur als `Role`.
+Regeln beim Ändern: kein Heap, keine Exceptions, kein RTTI. Winkelfunktionen nur aus `core.hpp`, damit alle Plattformen dieselben Pixel berechnen. Farben nur als `Role`. Jedes Instrument nennt seine einstellbaren Eigenschaften in `edit()`. Neue `Prop`-Namen brauchen im Emulator ein deutsches Wort.

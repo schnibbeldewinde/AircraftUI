@@ -190,7 +190,7 @@ void Hsi::layout(const Style& s, Report& r) {
 }
 void Hsi::latch(uint32_t now, const Style& s) {
     h_.latch(now); crs_.latch(now); dev_.latch(now); brg_.latch(now); bug_.latch(now);
-    digits_.update(h_.v, now, s.opt->gross_hz);
+    digits_.update(h_.v, now, s.hz(true));
 }
 void Hsi::draw(Canvas& c, const Style& s) const {
     if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;

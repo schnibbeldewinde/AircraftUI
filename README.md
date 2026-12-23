@@ -11,8 +11,9 @@ display.add(clusters::pfd_air, daten).place(0, 240, 0.8f);                      
 ```
 
 - **Bausteine:** Jede Anzeige bekommt Ort und Zoom, der Rest passt sich an. Einzeln auf einem kleinen Display oder viele auf einem großen.
+- **Einstellbar:** Auch fertige Triebwerks- und Systemanzeigen bekommen andere Signale, Bereiche, Farben und Texte. Zahlen können rollen.
 - **Nach Norm:** Größen, Teilungen, Farben und Alarme folgen MIL-STD-1472H, MIL-STD-411F und weiteren. Alles ist einstellbar, Abweichungen werden gemeldet.
-- **Sparsam:** Kein Heap, keine Exceptions, kein RTTI, kein Bildspeicher im Controller nötig. Eine einzelne Anzeige braucht 20 bis 30 KB Flash.
+- **Sparsam:** Kein Heap, keine Exceptions, kein RTTI, kein Bildspeicher im Controller nötig. Eine einzelne Anzeige braucht 22 bis 34 KB Flash.
 - **Farbe, Graustufen und 1 bit:** 15 fertige Displaymodelle, eigene sind schnell angebunden.
 
 ## Schnellstart
@@ -23,13 +24,14 @@ display.add(clusters::pfd_air, daten).place(0, 240, 0.8f);                      
 | eine Anzeige bauen | [Benutzerhandbuch](docs/USER_GUIDE.md) |
 | Arduino benutzen | [Kapitel 3](docs/USER_GUIDE.md#3-erste-anzeige-mit-arduino) |
 | RP2350, ESP32 oder STM32 benutzen | [Kapitel 4](docs/USER_GUIDE.md#4-erste-anzeige-mit-rp2350-esp32-stm32) |
+| Werte über USB anzeigen | [`SerialGauge`](examples/arduino/SerialGauge) und [Kapitel 5](docs/USER_GUIDE.md#werte-über-eine-serielle-leitung) |
 | alle Beispiele sehen | [Bildergalerie](docs/images/README.md) |
 
 ## Stand
 
 | | |
 | --- | --- |
-| Geprüft | Kern auf dem PC (Unit-, Norm- und Bildtests), Treiber gegen simulierte Controller, Übersetzung für Cortex-M4F, M33 und M7 |
+| Geprüft | Kern auf dem PC (Unit-, Norm- und Bildtests), Treiber gegen simulierte Controller, erzeugter Code des Baukastens gegen den Emulator, Übersetzung für Cortex-M4F, M33 und M7 |
 | **Nicht geprüft** | Echte Boards und Displays. Bildrate und Rechenzeit sind **nicht gemessen** |
 | Ports | Nach Dokumentation der Hersteller geschrieben, nur gegen Ersatz-Header übersetzt |
 | Offen | Siehe [PLAN.md](PLAN.md#0-stand-der-umsetzung) |
@@ -41,10 +43,10 @@ display.add(clusters::pfd_air, daten).place(0, 240, 0.8f);                      
 | Ordner | Inhalt |
 | --- | --- |
 | [`rmui/`](rmui) | Die Bibliothek: Kern, Treiber, Ports |
-| [`examples/`](examples) | Programme für Arduino und RP2350 |
+| [`examples/`](examples) | Programme für Arduino, RP2350, ESP32 und STM32 |
 | [`emulator/`](emulator) | Quellen des Browser-Emulators |
 | [`dist/`](dist) | Fertiger Emulator |
-| [`docs/`](docs) | Benutzerhandbuch und Bilder |
+| [`docs/`](docs) | Benutzerhandbuch, Referenz und Bilder |
 | [`tests/`](tests) | Unit-, Norm-, Bild- und Treibertests |
 | [`tools/`](tools) | Bauen, Testen, Bilder erzeugen |
 | [`Research/`](Research) | Verzeichnis der benutzten Normen, ohne die PDFs |

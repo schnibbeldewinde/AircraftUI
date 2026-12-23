@@ -6,6 +6,6 @@ set(CMAKE_CXX_STANDARD 20)   # the example uses designated initialisers; the lib
 pico_sdk_init()
 add_subdirectory(../../../rmui rmui)
 add_executable(rmui_demo main.cpp)
-target_link_libraries(rmui_demo rmui pico_stdlib hardware_spi hardware_i2c hardware_dma)
+target_link_libraries(rmui_demo rmui pico_stdlib pico_multicore hardware_spi hardware_i2c hardware_dma)
 pico_enable_stdio_usb(rmui_demo 1)
 pico_add_extra_outputs(rmui_demo)

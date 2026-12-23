@@ -35,6 +35,7 @@ int format(char* out, float v, int dec, bool thousands) {
     int n = 0;
     if (!finite(v)) { out[0] = '-'; out[1] = '-'; out[2] = 0; return 2; }
     int p = 1;
+    dec = clamp(dec, 0, 6);
     for (int i = 0; i < dec; ++i) p *= 10;
     v = clamp(v * float(p), -2e9f, 2e9f);
     bool neg = v < 0;

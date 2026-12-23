@@ -1,4 +1,4 @@
-"""Build everything that runs on this PC. usage: build.py [ppm] [test] [collide] [wasm] [arm] [arduino] [docs]   (default: all but docs)
+"""Build everything that runs on this PC. usage: build.py [ppm] [test] [collide] [wasm] [kitcode] [arm] [arduino] [docs]   (default: all but docs)
 
 Needs only the project-local compiler:  python -m venv .tools/venv ; .tools/venv/Scripts/pip install ziglang pillow
 """
@@ -34,7 +34,7 @@ def ppm():
 
 
 def docs():
-    """Refresh the pictures in docs/images from the examples. Not part of the default run: commit them only when they changed on purpose."""
+    """Refresh the pictures in docs/images and the reference docs/PARTS.md. Not part of the default run: commit them only when they changed on purpose."""
     from PIL import Image
     ppm()
     os.makedirs("docs/images", exist_ok=True)
@@ -43,6 +43,31 @@ def docs():
         if im.height <= 64:
             im = im.resize((im.width * 3, im.height * 3), 0)
         im.save(f"docs/images/{os.path.basename(f)[:-4]}.png", optimize=True)
+    parts_sheet()
+    run(CXX + FLAGS + ["tests/partsdoc.cpp", *CORE, "-o", "build/partsdoc.exe"])
+    text = subprocess.run([os.path.abspath("build/partsdoc.exe")], capture_output=True, check=True).stdout.decode("utf-8")
+    open("docs/PARTS.md", "w", encoding="utf-8", newline="\n").write(text.replace("\r\n", "\n"))
+
+
+def parts_sheet():
+    """One picture with every single airliner instrument and its name."""
+    from PIL import Image, ImageDraw
+    os.makedirs("build/parts", exist_ok=True)
+    run(["build/ppm.exe", "build/parts", "3", "0", "parts"])
+    src = open("rmui/include/rmui/clusters_parts.hpp", encoding="utf-8").read()
+    names = re.findall(r"\w+", re.search(r"static const Block<Data> e\[\] = \{(.*?)\};", src, re.S)[1])
+    width, x, y, row = 1400, 6, 6, 0
+    sheet = Image.new("RGB", (width, 4000), (52, 56, 58))
+    draw = ImageDraw.Draw(sheet)
+    for name in names:
+        im = Image.open(f"build/parts/{name}.ppm")
+        w = max(im.width, int(draw.textlength(name))) + 8
+        if x + w > width:
+            x, y, row = 6, y + row, 0
+        draw.text((x, y), name, fill=(240, 220, 140))
+        sheet.paste(im, (x, y + 13))
+        x, row = x + w, max(row, im.height + 21)
+    sheet.crop((0, 0, width, y + row)).save("docs/images/parts.png", optimize=True)
 
 
 def test():
@@ -70,6 +95,19 @@ def wasm():
     print(f"dist/emulator.html  {len(html) // 1024} KiB, core {len(data) // 1024} KiB")
 
 
+def kitcode():
+    """The C++ code of the construction kit has to draw the same picture as the emulator. Needs Node.js."""
+    node = shutil.which("node")
+    if not node:
+        print("kitcode: no Node.js found, skipped")
+        return
+    with open("build/kitcode.cpp", "w", encoding="utf-8", newline="\n") as f:
+        if subprocess.run([node, "tests/kitcode.js", "dist/emulator.html"], stdout=f).returncode:
+            sys.exit("kitcode: the emulator failed")
+    run(CXX + [x for x in FLAGS if x != "-O2"] + ["-O1", "build/kitcode.cpp", *CORE, "-o", "build/kitcode.exe"])
+    run(["build/kitcode.exe"])
+
+
 def arm():
     """Cross-compile for the Cortex-M33 (RP2350, STM32U5/H5) and M7 to check portability and size."""
     gcc = glob.glob("C:/ST/STM32CubeIDE*/STM32CubeIDE/plugins/*gnu-tools-for-stm32*/tools/bin/arm-none-eabi-g++.exe")
@@ -85,6 +123,9 @@ def arm():
         subprocess.run([gcc[-1].replace("g++", "size"), "-t", *objs])
     for port in ["RP2350", "ESP32", "STM32"]:   # against stand-in SDK headers
         run([gcc[-1], *[x for x in FLAGS if x != "-Wno-unused-private-field"], "-mcpu=cortex-m33", "-mthumb", "-Itests/stubs", f"-DPORT_{port}", "-c", "tests/ports.cpp", "-o", f"build/port_{port}.o"])
+        for main in glob.glob(f"examples/boards/{port.lower()}/**/*.cpp", recursive=True):
+            run([gcc[-1], *[x for x in FLAGS if x not in ("-Wno-unused-private-field", "-std=c++17")], "-std=c++20", "-Wno-missing-field-initializers", "-mcpu=cortex-m33", "-mthumb", "-Itests/stubs",
+                 "-include", f"tests/stubs/sdk_{port.lower()}.h", "-c", main, "-o", f"build/example_{port}.o"])
 
 
 def arduino():
@@ -129,5 +170,5 @@ def arduino():
 
 
 if __name__ == "__main__":
-    for step in sys.argv[1:] or ["ppm", "test", "collide", "wasm", "arm", "arduino"]:
+    for step in sys.argv[1:] or ["ppm", "test", "collide", "wasm", "kitcode", "arm", "arduino"]:
         globals()[step]()
