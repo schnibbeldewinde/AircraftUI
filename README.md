@@ -23,7 +23,7 @@ display.add(clusters::pfd_air, daten).place(0, 240, 0.8f);                      
 
 | Ich will … | Weg |
 | --- | --- |
-| es ansehen | [`dist/emulator.html`](dist) herunterladen und im Browser öffnen |
+| es ansehen | [Emulator im Browser öffnen](https://schnibbeldewinde.github.io/AircraftUI/) oder [`dist/emulator.html`](dist) herunterladen |
 | eine Anzeige zeichnen und als Projekt speichern | [Der Baukasten](docs/USER_GUIDE.md#der-baukasten) |
 | eine Anzeige bauen | [Benutzerhandbuch](docs/USER_GUIDE.md) |
 | Arduino benutzen | [Kapitel 3](docs/USER_GUIDE.md#3-erste-anzeige-mit-arduino) |

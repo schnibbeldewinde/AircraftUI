@@ -32,7 +32,7 @@ Dieses Handbuch führt vom ersten Blick in den Emulator bis zur eigenen Anzeige 
 
 ## 1. Emulator ausprobieren
 
-`dist/emulator.html` herunterladen und im Browser öffnen. Es ist eine einzelne Datei ohne Installation und ohne Internet. Sie führt denselben C++-Code aus wie das Board, übersetzt nach WebAssembly.
+[Online öffnen](https://schnibbeldewinde.github.io/AircraftUI/) oder `dist/emulator.html` herunterladen und im Browser öffnen. Es ist eine einzelne Datei ohne Installation und ohne Internet. Sie führt denselben C++-Code aus wie das Board, übersetzt nach WebAssembly.
 
 ![Emulator](images/emulator.png)
 

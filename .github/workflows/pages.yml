@@ -1,0 +1,39 @@
+# Veröffentlicht den fertigen Emulator als Webseite: https://schnibbeldewinde.github.io/AircraftUI/
+#
+# Einmalig nötig: Settings > Pages > Build and deployment > Source: "GitHub Actions".
+# Hier wird nichts gebaut. Online geht genau die Datei dist/emulator.html, die im Repository liegt.
+name: Emulator auf GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: [dist/emulator.html, .github/workflows/pages.yml]
+  workflow_dispatch:   # von Hand: Actions > dieser Ablauf > Run workflow
+
+permissions:
+  contents: read
+  pages: write      # Seite veröffentlichen
+  id-token: write   # Nachweis gegenüber Pages, woher die Seite stammt
+
+concurrency:        # nie zwei Veröffentlichungen gleichzeitig
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Seite zusammenstellen
+        run: |
+          mkdir site
+          cp dist/emulator.html site/index.html
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v5
