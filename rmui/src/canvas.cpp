@@ -1,0 +1,506 @@
+#include "rmui/canvas.hpp"
+
+#include <cstring>
+
+namespace rmui {
+
+namespace themes {
+//                            Background Primary   Secondary Command   Normal    Caution   Warning   Advisory  OnAlert   Sky       Ground    Shade
+const Theme HudGreen = {"HUD green", {0x000000, 0x30FF60, 0x188030, 0x30FF60, 0x30FF60, 0x30FF60, 0x30FF60, 0x30FF60, 0x000000, 0x000000, 0x0A3014, 0x0A3014}, true};
+const Theme ColorMfd = {"Colour MFD", {0x000000, 0xF0F0F0, 0x808080, 0xFF40FF, 0x00C040, 0xFFC800, 0xFF2020, 0x40E0FF, 0x000000, 0x1060C0, 0x704018, 0x484850}, false};
+// Colours in the manner of airliner displays: cyan units, green values, grey tapes (AC 25-11B table 11).
+const Theme Airliner = {"Airliner", {0x000000, 0xF0F0F0, 0x808080, 0xFF40FF, 0x20E050, 0xFFB000, 0xFF2020, 0x40D0FF, 0x000000, 0x1878C8, 0x8C4E18, 0x505060}, false};
+const Theme Classic = {"Classic", {0x101010, 0xF4EFE0, 0x7C7868, 0xFF9020, 0x209848, 0xF0C000, 0xE02818, 0xF4EFE0, 0x000000, 0x3878A8, 0x5C3C20, 0x3C3A34}, false};
+// NVIS green lies outside sRGB; these give the look, not the chromaticity (PLAN.md 2.2).
+const Theme NvisA = {"NVIS A look", {0x000000, 0x40D090, 0x206848, 0x40D090, 0x40D090, 0xFFB800, 0xFFB800, 0x40D090, 0x000000, 0x08281C, 0x14402C, 0x14402C}, false};
+const Theme NvisB = {"NVIS B look", {0x000000, 0x74E62E, 0x3A7317, 0x74E62E, 0x74E62E, 0xFFB800, 0xFF2A2A, 0x74E62E, 0x000000, 0x10280A, 0x264A10, 0x264A10}, false};
+#define RMUI_MONO(name, full, half) {name, {0x000000, full, half, full, full, full, full, full, 0x000000, 0x000000, half, half}, true}
+const Theme MonoGreen = RMUI_MONO("Mono green", 0x40FF40, 0x1C701C);
+const Theme MonoYellow = RMUI_MONO("Mono yellow", 0xFFE020, 0x70620E);
+const Theme MonoOrange = RMUI_MONO("Mono orange", 0xFF9010, 0x703F07);
+const Theme MonoRed = RMUI_MONO("Mono red", 0xFF3020, 0x70150E);
+const Theme MonoWhite = RMUI_MONO("Mono white", 0xF4F8FF, 0x6B6D70);
+const Theme MonoBlue = RMUI_MONO("Mono blue", 0x50A0FF, 0x234670);
+#undef RMUI_MONO
+}  // namespace themes
+
+Canvas::Canvas(void* buffer, int width, PixelFormat f, const Theme& t)
+    : buf_(buffer), w_(width), format_(f), color_(is_color(f)), theme_(&t) {
+    for (int i = 0; i < int(Role::Count); ++i) {
+        uint32_t c = t.rgb[i];
+        int r = int(c >> 16) & 255, g = int(c >> 8) & 255, b = int(c) & 255;
+        c565_[i] = uint16_t((r >> 3) << 11 | (g >> 2) << 5 | (b >> 3));
+        // Panels without colour know two brightness levels only: full and secondary (1472H 5.17.26.2).
+        Role ro = Role(i);
+        lum_[i] = (ro == Role::Background || ro == Role::OnAlert || ro == Role::Sky) ? 0
+                  : (ro == Role::Secondary || ro == Role::Ground || ro == Role::Shade)                   ? 85
+                                                                                     : 255;
+    }
+}
+
+void Canvas::begin_strip(int y0, int rows) {
+    y0_ = y0;
+    rows_ = rows;
+    no_clip();
+    fill({0, y0, w_, rows}, Role::Background);
+}
+void Canvas::no_clip() {
+    cx0_ = 0; cx1_ = w_; cy0_ = y0_; cy1_ = y0_ + rows_; cr_ = 0;
+}
+void Canvas::clip(Rect r) {
+    no_clip();
+    cx0_ = clamp(r.x, 0, w_); cx1_ = clamp(r.right(), 0, w_);
+    cy0_ = max(cy0_, r.y); cy1_ = min(cy1_, r.bottom());
+}
+void Canvas::clip_more(Rect r) {
+    cx0_ = max(cx0_, r.x); cx1_ = min(cx1_, r.right());
+    cy0_ = max(cy0_, r.y); cy1_ = min(cy1_, r.bottom());
+}
+void Canvas::clip_circle(Vec c, float r) {
+    no_clip();
+    cc_ = c; cr_ = r;
+    cy0_ = max(cy0_, ifloor(c.y - r)); cy1_ = min(cy1_, iceil(c.y + r));
+}
+
+bool Canvas::row_span(int y, int& x0, int& x1) const {
+    if (y < cy0_ || y >= cy1_) return false;
+    x0 = max(x0, cx0_); x1 = min(x1, cx1_);
+    if (cr_ > 0) {
+        float dy = float(y) + 0.5f - cc_.y, s = cr_ * cr_ - dy * dy;
+        if (s <= 0) return false;
+        s = root(s);
+        x0 = max(x0, iround(cc_.x - s)); x1 = min(x1, iround(cc_.x + s));
+    }
+    return x0 < x1;
+}
+
+// Solid pixels [x0, x1), already clipped.
+void Canvas::span(int y, int x0, int x1, Role role) {
+    if (x0 >= x1) return;
+    if (color_) {
+        uint16_t* p = static_cast<uint16_t*>(buf_) + (y - y0_) * w_;
+        uint16_t c = c565_[int(role)];
+        for (int x = x0; x < x1; ++x) p[x] = c;
+        return;
+    }
+    uint8_t* p = static_cast<uint8_t*>(buf_) + (y - y0_) * w_;
+    if (mono() && (role == Role::Ground || role == Role::Shade)) {  // 1 bit has no second level: sparse pattern instead
+        for (int x = x0; x < x1; ++x) p[x] = ((x + 2 * y) & 3) == 0 ? 255 : 0;
+        return;
+    }
+    uint8_t v = lum_[int(role)];
+    if (mono() && v) v = 255;
+    memset(p + x0, v, size_t(x1 - x0));
+}
+
+void Canvas::blend(int x, int y, float cov, Role role) {
+    if (cov <= 0) return;
+    if (cov >= 1) { span(y, x, x + 1, role); return; }
+    if (mono()) { if (cov >= 0.5f) span(y, x, x + 1, role); return; }
+    if (color_) {
+        uint16_t& d = static_cast<uint16_t*>(buf_)[(y - y0_) * w_ + x];
+        uint32_t a = uint32_t(cov * 32.0f + 0.5f), s = c565_[int(role)];
+        uint32_t sx = (s | s << 16) & 0x07E0F81F, dx = (d | uint32_t(d) << 16) & 0x07E0F81F;
+        uint32_t o = ((sx * a + dx * (32 - a)) >> 5) & 0x07E0F81F;
+        d = uint16_t(o | o >> 16);
+    } else {
+        uint8_t& d = static_cast<uint8_t*>(buf_)[(y - y0_) * w_ + x];
+        int a = int(cov * 256.0f);
+        d = uint8_t((lum_[int(role)] * a + d * (256 - a)) >> 8);
+    }
+}
+
+void Canvas::fill(Rect r, Role role) {
+    for (int y = max(r.y, cy0_); y < min(r.bottom(), cy1_); ++y) {
+        int x0 = r.x, x1 = r.right();
+        if (row_span(y, x0, x1)) span(y, x0, x1, role);
+    }
+}
+void Canvas::frame(Rect r, int t, Role role) {
+    fill({r.x, r.y, r.w, t}, role);
+    fill({r.x, r.bottom() - t, r.w, t}, role);
+    fill({r.x, r.y + t, t, r.h - 2 * t}, role);
+    fill({r.right() - t, r.y + t, t, r.h - 2 * t}, role);
+}
+
+// Coverage = signed distance to the nearest edge + 1/2. Interior runs are filled without per-pixel work.
+void Canvas::polygon(const Vec* p, int n, Role role) {
+    if (n < 3 || n > 8) return;
+    float ylo = p[0].y, yhi = ylo, xlo = p[0].x, xhi = xlo, area = 0;
+    for (int i = 0; i < n; ++i) {
+        const Vec &a = p[i], &b = p[(i + 1) % n];
+        ylo = min(ylo, a.y); yhi = max(yhi, a.y); xlo = min(xlo, a.x); xhi = max(xhi, a.x);
+        area += (a.x - p[0].x) * (b.y - p[0].y) - (b.x - p[0].x) * (a.y - p[0].y);
+    }
+    if (!finite(xlo) || !finite(xhi) || !finite(ylo) || !finite(yhi) || !visible(ylo - 1, yhi + 1)) return;
+    float ea[8], eb[8], ec[8];
+    int m = 0;
+    for (int i = 0; i < n; ++i) {
+        const Vec &a = p[i], &b = p[(i + 1) % n];
+        float dx = b.x - a.x, dy = b.y - a.y, l = root(dx * dx + dy * dy);
+        if (l < 1e-3f) continue;
+        float s = (area > 0 ? 1.0f : -1.0f) / l;
+        ea[m] = -dy * s; eb[m] = dx * s; ec[m] = -(ea[m] * a.x + eb[m] * a.y);
+        ++m;
+    }
+    if (m < 3) return;
+    int yb = max(cy0_, ifloor(ylo - 0.5f)), ye = min(cy1_, iceil(yhi + 0.5f));
+    for (int y = yb; y < ye; ++y) {
+        int x0 = ifloor(xlo - 0.5f), x1 = iceil(xhi + 0.5f);
+        if (!row_span(y, x0, x1)) continue;
+        float yc = float(y) + 0.5f, row[8];
+        float in0 = float(x0), in1 = float(x1), out0 = in0, out1 = in1;
+        bool full = true, any = true;
+        for (int i = 0; i < m; ++i) {
+            row[i] = eb[i] * yc + ec[i];
+            if (absf(ea[i]) < 1e-5f) {
+                if (row[i] <= -0.5f) any = false;
+                if (row[i] < 0.5f) full = false;
+                continue;
+            }
+            // Pixel x is fully covered by edge i from `hi`, touched from `lo` (mirrored for ea < 0).
+            float hi = clamp((0.5f - row[i]) / ea[i] - 0.5f, -4000.0f, 8000.0f);
+            float lo = clamp((-0.5f - row[i]) / ea[i] - 0.5f, -4000.0f, 8000.0f);
+            if (ea[i] > 0) { in0 = max(in0, hi); out0 = max(out0, lo); }
+            else { in1 = min(in1, hi + 1); out1 = min(out1, lo + 1); }
+        }
+        if (!any) continue;
+        int o0 = max(x0, ifloor(out0)), o1 = min(x1, iceil(out1));
+        if (o0 >= o1) continue;
+        int f0 = o1, f1 = o1;
+        if (full) {
+            f0 = clamp(iceil(in0), o0, o1);
+            f1 = clamp(ifloor(in1), f0, o1);
+            if (f0 >= f1) f0 = f1 = o1;
+        }
+        auto edge = [&](int a, int b) {
+            for (int x = a; x < b; ++x) {
+                float xc = float(x) + 0.5f, d = 1;
+                for (int i = 0; i < m; ++i) d = min(d, ea[i] * xc + row[i] + 0.5f);
+                blend(x, y, d, role);
+            }
+        };
+        edge(o0, f0);
+        span(y, f0, f1, role);
+        edge(f1, o1);
+    }
+}
+
+void Canvas::line(Vec a, Vec b, float width, Role role) {
+    width = max(width, 1.0f);
+    float dx = b.x - a.x, dy = b.y - a.y, l = root(dx * dx + dy * dy);
+    if (l < 1e-3f || !visible(min(a.y, b.y) - width, max(a.y, b.y) + width)) return;
+    int w = iround(width);
+    if (absf(dx) < 0.01f) {  // crisp axis-parallel lines
+        int y0 = iround(min(a.y, b.y)), y1 = iround(max(a.y, b.y));
+        fill({iround(a.x - float(w) * 0.5f), y0, w, max(1, y1 - y0)}, role);
+        return;
+    }
+    if (absf(dy) < 0.01f) {
+        int x0 = iround(min(a.x, b.x)), x1 = iround(max(a.x, b.x));
+        fill({x0, iround(a.y - float(w) * 0.5f), max(1, x1 - x0), w}, role);
+        return;
+    }
+    if (mono()) width = max(width, 1.2f);
+    float nx = -dy / l * width * 0.5f, ny = dx / l * width * 0.5f;
+    Vec q[4] = {{a.x + nx, a.y + ny}, {b.x + nx, b.y + ny}, {b.x - nx, b.y - ny}, {a.x - nx, a.y - ny}};
+    polygon(q, 4, role);
+}
+void Canvas::dashed(Vec a, Vec b, float width, float on, float off, Role role) {
+    float dx = b.x - a.x, dy = b.y - a.y, l = root(dx * dx + dy * dy);
+    if (l < 1 || on < 0.5f) return;
+    dx /= l; dy /= l;
+    for (float s = 0; s < l; s += on + off) {
+        float e = min(l, s + on);
+        line({a.x + dx * s, a.y + dy * s}, {a.x + dx * e, a.y + dy * e}, width, role);
+    }
+}
+
+void Canvas::ring(Vec c, float r0, float r1, float d0, float d1, Role role) {
+    if (!(r1 > 0) || !visible(c.y - r1 - 1, c.y + r1 + 1)) return;
+    if (mono() && r0 > 0 && r1 - r0 < 1.2f) { float m = (r0 + r1) / 2; r0 = m - 0.6f; r1 = m + 0.6f; }
+    float sweep = d1 - d0;
+    bool all = sweep >= 359.99f;
+    if (sweep <= 0) return;
+    // Half-planes through the centre: inside is clockwise of d0 and counter-clockwise of d1.
+    float ax = cos_deg(d0), ay = sin_deg(d0), bx = -cos_deg(d1), by = -sin_deg(d1);
+    int yb = max(cy0_, ifloor(c.y - r1 - 0.5f)), ye = min(cy1_, iceil(c.y + r1 + 0.5f));
+    float ro = r1 + 0.5f, ri = r0 - 0.5f;
+    bool solid = r0 < 0 && all;
+    for (int y = yb; y < ye; ++y) {
+        float dy = float(y) + 0.5f - c.y, s = ro * ro - dy * dy;
+        if (s <= 0) continue;
+        s = root(s);
+        int x0 = ifloor(c.x - s), x1 = iceil(c.x + s);
+        if (!row_span(y, x0, x1)) continue;
+        int h0 = x1, h1 = x1;  // run that needs no per-pixel work: hole of a ring, inside of a disc
+        float rr = solid ? r1 - 0.5f : ri;
+        if (rr > 0 && rr * rr > dy * dy) {
+            float q = root(rr * rr - dy * dy);
+            h0 = clamp(iceil(c.x - q), x0, x1); h1 = clamp(ifloor(c.x + q), h0, x1);
+            if (solid) span(y, h0, h1, role);
+        }
+        for (int x = x0; x < x1; ++x) {
+            if (x == h0 && h1 > h0) { x = h1; if (x >= x1) break; }
+            float dx = float(x) + 0.5f - c.x, d = root(dx * dx + dy * dy);
+            float cov = min(r1 - d, r0 >= 0 ? d - r0 : 1.0f) + 0.5f;
+            if (!all) {
+                float a = dx * ax + dy * ay + 0.5f, b = dx * bx + dy * by + 0.5f;
+                cov = min(cov, sweep <= 180 ? min(a, b) : max(a, b));
+            }
+            blend(x, y, cov, role);
+        }
+    }
+}
+
+// ---- Text ----------------------------------------------------------------
+// Strokes on a grid 8 wide and 12 high, coordinates as hex digits "xy"; ';' lifts the pen.
+static const char* glyph(char ch) {
+    switch (ch) {
+        case '0': case 'O': return "30507183897b5c3c1b09031130";
+        case '1': return "404c";
+        case '2': return "03113050718384760c8c";
+        case '3': return "02113050718284755636;5677888a7b5c3c1b0a";
+        case '4': return "400989;656c";
+        case '5': return "80100625557688897b5c3c1b0a";
+        case '6': return "60431608091b3c5c7b898876553516";
+        case '7': return "00803c";
+        case '8': return "30507182847556361504021130;3617080a1b3c5c7b8a887756";
+        case '9': return "2c4976848371503011030416375776";
+        case 'A': return "0c408c;1979";
+        case 'B': return "00507172745606;5677888a7b5c0c00";
+        case 'C': return "837150301103091b3c5c7b89";
+        case 'D': return "00406183896b4c0c00";
+        case 'E': return "70000c7c;0666";
+        case 'F': return "70000c;0666";
+        case 'G': return "837150301103091b3c5c7b898757";
+        case 'H': return "000c;808c;0686";
+        case 'I': return "000c";
+        case 'J': return "60695b4c2c1b0a";
+        case 'K': return "000c;8007;348c";
+        case 'L': return "000c7c";
+        case 'M': return "0c0048808c";
+        case 'N': return "0c008c80";
+        case 'P': return "0c0050718384765707";
+        case 'Q': return "30507183897b5c3c1b09031130;598c";
+        case 'R': return "0c0050718384765707;478c";
+        case 'S': return "82715030110314365677897b5c3c1b0a";
+        case 'T': return "0080;404c";
+        case 'U': return "00091b3c5c7b8980";
+        case 'V': return "004c80";
+        case 'W': return "002c436c80";
+        case 'X': return "008c;800c";
+        case 'Y': return "004680;464c";
+        case 'Z': return "00800c8c";
+        case '-': return "0666";
+        case '+': return "0666;3339";
+        case '.': return "0c0c";
+        case ',': return "1b0e";
+        case ':': return "0404;0a0a";
+        case '/': return "0c80";
+        case '%': return "0020220200;800c;6a8a8c6c6a";
+        case '\'': return "0003";
+        case '^': return "102031322313020110";   // degree sign
+        case ' ': return "";
+        default: return "00808c0c00";
+    }
+}
+static int hex(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
+static char upper(char c) { return c >= 'a' && c <= 'z' ? char(c - 32) : c; }
+static bool digit(char c) { return c >= '0' && c <= '9'; }
+static int glyph_width(char c) {
+    if (digit(c)) return 8;  // tabular figures: readouts must not jitter
+    if (c == ' ') return 4;
+    int m = 0, k = 0;
+    for (const char* p = glyph(c); *p; ++p)
+        if (*p != ';' && !(k++ & 1)) m = max(m, hex(*p));
+    return m;
+}
+static constexpr float kStroke = 0.125f;  // MS33558: height to line width 8:1
+static constexpr float kAdvance = 2.2f;   // stroke itself + gap; minimum gap is one stroke (1472H 5.4.7.8)
+
+float Canvas::text_width(const char* s, float h) {
+    float sw = h * kStroke, u = (h - sw) / 12, w = 0;
+    for (; *s; ++s) w += float(glyph_width(upper(*s))) * u + kAdvance * sw;
+    return max(0.0f, w - (kAdvance - 1) * sw);
+}
+
+void Canvas::capsule_row(float* mask, int mx0, int mx1, float yc, Vec a, Vec b, float hw) {
+    float r = hw + 0.5f;
+    if (yc < min(a.y, b.y) - r || yc > max(a.y, b.y) + r) return;
+    float dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy, inv = l2 > 1e-6f ? 1 / l2 : 0;
+    float xa = min(a.x, b.x), xb = max(a.x, b.x);
+    if (absf(dy) > 0.5f) {  // only the part of the stroke near this row
+        // Points within r of the stroke project onto it at most r beyond the row band.
+        float k = r * (1 + absf(dx) / absf(dy));
+        float t = (yc - a.y) / dy, xm = a.x + dx * t, e = k + r;
+        xa = max(xa, xm - e); xb = min(xb, xm + e);
+    }
+    int x0 = max(mx0, ifloor(xa - r)), x1 = min(mx1, iceil(xb + r));
+    for (int x = x0; x < x1; ++x) {
+        float px = float(x) + 0.5f - a.x, py = yc - a.y;
+        float t = clamp((px * dx + py * dy) * inv, 0.0f, 1.0f);
+        float ex = px - t * dx, ey = py - t * dy;
+        float cov = r - root(ex * ex + ey * ey);
+        if (cov > mask[x - mx0]) mask[x - mx0] = cov;
+    }
+}
+
+void Canvas::text(Vec pos, const char* s, float h, Role role, HAlign al, float rot) {
+    if (h < 2) return;
+    float width = text_width(s, h), reach = rot != 0 ? width + h : h;
+    if (!visible(pos.y - reach, pos.y + reach)) return;
+    float x = al == HAlign::Left ? 0 : al == HAlign::Center ? -width / 2 : -width;
+    float sw0 = h * kStroke, sw = mono() ? max(1.0f, float(iround(sw0))) : max(1.0f, sw0);
+    bool snap = mono() && rot == 0;
+    float u = (h - sw) / 12, y = -h / 2 + sw / 2, hw = sw / 2, r = hw + 0.5f;
+    float cs = cos_deg(rot), sn = sin_deg(rot);
+    constexpr int N = 96, P = 32;
+    float mask[N];
+    for (; *s; ++s) {
+        char ch = upper(*s);
+        float gx = x + sw0 / 2;
+        x += float(glyph_width(ch)) * (h - sw0) / 12 + kAdvance * sw0;
+        Vec v[P];
+        bool pen[P];
+        int n = 0, k = 0, hx = 0;
+        bool up = true;
+        float xlo = 1e8f, xhi = -1e8f, ylo = 1e8f, yhi = -1e8f;
+        for (const char* p = glyph(ch); *p && n < P; ++p) {
+            if (*p == ';') { up = true; continue; }
+            if (!(k++ & 1)) { hx = hex(*p); continue; }
+            float lx = gx + float(hx) * u, ly = y + float(hex(*p)) * u;
+            Vec q{pos.x + lx * cs - ly * sn, pos.y + lx * sn + ly * cs};
+            if (snap) {  // stroke centres on the pixel grid
+                float o = (iround(sw) & 1) ? 0.5f : 0.0f;
+                q.x = float(iround(q.x - o)) + o; q.y = float(iround(q.y - o)) + o;
+            }
+            v[n] = q; pen[n] = !up; up = false; ++n;
+            xlo = min(xlo, q.x); xhi = max(xhi, q.x); ylo = min(ylo, q.y); yhi = max(yhi, q.y);
+        }
+        if (!n) continue;
+        for (int yy = max(cy0_, ifloor(ylo - r)); yy < min(cy1_, iceil(yhi + r)); ++yy) {
+            int x0 = ifloor(xlo - r), x1 = iceil(xhi + r);
+            if (!row_span(yy, x0, x1)) continue;
+            for (int xs = x0; xs < x1; xs += N) {
+                int xe = min(x1, xs + N);
+                for (int i = 0; i < xe - xs; ++i) mask[i] = 0;
+                // The union of the strokes is blended once, so joints do not get heavier.
+                for (int i = 1; i < n; ++i)
+                    if (pen[i]) capsule_row(mask, xs, xe, float(yy) + 0.5f, v[i - 1], v[i], hw);
+                for (int i = 0; i < xe - xs; ++i) blend(xs + i, yy, mask[i], role);
+            }
+        }
+    }
+}
+
+float Canvas::segments_width(const char* s, float h) {
+    float w = 0;
+    for (; *s; ++s) w += *s == '.' ? h * 0.2f : h * 0.72f;
+    return w;
+}
+void Canvas::segments(Vec pos, const char* s, float h, Role role, HAlign al) {
+    if (!visible(pos.y - h, pos.y + h)) return;
+    float width = segments_width(s, h), x = pos.x - (al == HAlign::Left ? 0 : al == HAlign::Center ? width / 2 : width);
+    float t = max(1.0f, float(iround(h * 0.12f))), w = h * 0.5f, y = pos.y - h / 2;
+    static const uint8_t code[10] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
+    for (; *s; ++s) {
+        if (*s == '.') {
+            fill({iround(x), iround(y + h - t), iround(t), iround(t)}, role);
+            x += h * 0.2f;
+            continue;
+        }
+        uint8_t m = digit(*s) ? code[*s - '0'] : *s == '-' ? 0x40 : 0;
+        float x0 = x + h * 0.08f, x1 = x0 + w, g = max(0.5f, t * 0.12f), q = t / 2, yt = y + t / 2, yb = y + h - t / 2, ym = y + h / 2;
+        auto hs = [&](float yy) {   // pointed ends, so that neighbours meet with a fine gap
+            Vec p[6] = {{x0 + g, yy}, {x0 + g + q, yy - q}, {x1 - g - q, yy - q}, {x1 - g, yy}, {x1 - g - q, yy + q}, {x0 + g + q, yy + q}};
+            polygon(p, 6, role);
+        };
+        auto vs = [&](float xx, float a, float b) {
+            Vec p[6] = {{xx, a + g}, {xx + q, a + g + q}, {xx + q, b - g - q}, {xx, b - g}, {xx - q, b - g - q}, {xx - q, a + g + q}};
+            polygon(p, 6, role);
+        };
+        if (m & 1) hs(yt);
+        if (m & 2) vs(x1, yt, ym);
+        if (m & 4) vs(x1, ym, yb);
+        if (m & 8) hs(yb);
+        if (m & 16) vs(x0, ym, yb);
+        if (m & 32) vs(x0, yt, ym);
+        if (m & 64) hs(ym);
+        x += h * 0.72f;
+    }
+}
+
+void Canvas::segments14(Vec pos, const char* s, float h, Role role, HAlign al) {
+    if (!visible(pos.y - h, pos.y + h)) return;
+    // Bits: a b c d e f g1 g2, then upper left, up, upper right, lower left, down, lower right.
+    static const uint16_t letter[26] = {0x00F7, 0x128F, 0x0039, 0x120F, 0x00F9, 0x0071, 0x00BD, 0x00F6, 0x1209, 0x001E, 0x2470, 0x0038, 0x0536,
+                                        0x2136, 0x003F, 0x00F3, 0x203F, 0x20F3, 0x00ED, 0x1201, 0x003E, 0x0C30, 0x2836, 0x2D00, 0x1500, 0x0C09};
+    static const uint16_t number[10] = {0x003F, 0x0006, 0x00DB, 0x00CF, 0x00E6, 0x00ED, 0x00FD, 0x0007, 0x00FF, 0x00EF};
+    float pitch = h * 0.78f, w = h * 0.56f, t = max(1.0f, float(iround(h * 0.11f))), width = pitch * float(text_length(s)) - (pitch - w);
+    float x = pos.x - (al == HAlign::Left ? 0 : al == HAlign::Center ? width / 2 : width), y0 = pos.y - h / 2 + t / 2, y2 = pos.y + h / 2 - t / 2, y1 = pos.y;
+    for (; *s; ++s, x += pitch) {
+        char k = *s >= 'a' && *s <= 'z' ? char(*s - 32) : *s;
+        if (k == '.') { fill({iround(x), iround(y2 - t / 2), iround(t), iround(t)}, role); continue; }
+        uint16_t m = k >= 'A' && k <= 'Z' ? letter[k - 'A'] : digit(k) ? number[k - '0'] : k == '-' ? 0x00C0 : k == '+' ? 0x12C0 : k == '/' ? 0x0C00 : 0;
+        float a = x + t / 2, b = x + w - t / 2, c = (a + b) / 2, g = t * 0.2f, d = t * 0.75f;
+        const Vec seg[14][2] = {{{a + g, y0}, {b - g, y0}}, {{b, y0 + g}, {b, y1 - g}}, {{b, y1 + g}, {b, y2 - g}}, {{a + g, y2}, {b - g, y2}}, {{a, y1 + g}, {a, y2 - g}},
+                                {{a, y0 + g}, {a, y1 - g}}, {{a + g, y1}, {c - g * 0.4f, y1}}, {{c + g * 0.4f, y1}, {b - g, y1}}, {{a + d, y0 + d}, {c - d * 0.6f, y1 - d}}, {{c, y0 + g}, {c, y1 - g}},
+                                {{b - d, y0 + d}, {c + d * 0.6f, y1 - d}}, {{c - d * 0.6f, y1 + d}, {a + d, y2 - d}}, {{c, y1 + g}, {c, y2 - g}}, {{c + d * 0.6f, y1 + d}, {b - d, y2 - d}}};
+        for (int i = 0; i < 14; ++i) if (m >> i & 1) line(seg[i][0], seg[i][1], t, role);
+    }
+}
+
+// ---- Output formats --------------------------------------------------------
+size_t Canvas::pack(uint8_t* out, bool page_layout) const {
+    size_t n = size_t(w_) * size_t(rows_), o = 0;
+    const uint16_t* c = static_cast<const uint16_t*>(buf_);
+    const uint8_t* g = static_cast<const uint8_t*>(buf_);
+    switch (format_) {
+        case PixelFormat::RGB565:  // high byte first
+            for (size_t i = 0; i < n; ++i) { uint16_t v = c[i]; out[o++] = uint8_t(v >> 8); out[o++] = uint8_t(v); }
+            break;
+        case PixelFormat::RGB666:
+            for (size_t i = 0; i < n; ++i) {
+                uint16_t v = c[i];
+                out[o++] = uint8_t((v >> 8) & 0xF8); out[o++] = uint8_t((v >> 3) & 0xFC); out[o++] = uint8_t(v << 3);
+            }
+            break;
+        case PixelFormat::RGB332:
+            for (size_t i = 0; i < n; ++i) { uint16_t v = c[i]; out[o++] = uint8_t(((v >> 8) & 0xE0) | ((v >> 6) & 0x1C) | ((v >> 3) & 3)); }
+            break;
+        case PixelFormat::Gray4:
+            for (int y = 0; y < rows_; ++y, g += w_)
+                for (int x = 0; x < w_; x += 2) { uint8_t b = uint8_t((g[x] & 0xF0) | (x + 1 < w_ ? g[x + 1] >> 4 : 0)); out[o++] = b; }
+            break;
+        case PixelFormat::Gray2:
+            for (int y = 0; y < rows_; ++y, g += w_)
+                for (int x = 0; x < w_; x += 4) {
+                    uint8_t b = 0;
+                    for (int k = 0; k < 4; ++k) b = uint8_t(b << 2 | (x + k < w_ ? g[x + k] >> 6 : 0));
+                    out[o++] = b;
+                }
+            break;
+        case PixelFormat::Mono1:
+            if (page_layout) {  // SSD1306 style: one byte = 8 rows, bit 0 on top
+                for (int p = 0; p < rows_; p += 8)
+                    for (int x = 0; x < w_; ++x) {
+                        uint8_t b = 0;
+                        for (int k = 0; k < 8 && p + k < rows_; ++k)
+                            if (g[(p + k) * w_ + x] >= 128) b = uint8_t(b | (1 << k));
+                        out[o++] = b;
+                    }
+            } else {
+                for (int y = 0; y < rows_; ++y, g += w_)
+                    for (int x = 0; x < w_; x += 8) {
+                        uint8_t b = 0;
+                        for (int k = 0; k < 8; ++k) b = uint8_t(b << 1 | (x + k < w_ && g[x + k] >= 128 ? 1 : 0));
+                        out[o++] = b;
+                    }
+            }
+            break;
+    }
+    return o;
+}
+
+}  // namespace rmui

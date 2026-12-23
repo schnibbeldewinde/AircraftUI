@@ -1,0 +1,534 @@
+// Engine gauges, synoptics, action lists and other elements of airliner displays.
+#include "rmui/airliner.hpp"
+
+namespace rmui {
+
+static const char kLost[] = "XX";   // value without a valid source
+
+
+// Centred text, '\n' separates two lines. Returns the width; draws only with a canvas.
+static float split_text(Canvas* c, Vec p, const char* t, float th, Role role) {
+    char buf[2][24];
+    int n = 0, k = 0;
+    for (; *t; ++t) {
+        if (*t == '\n' && n == 0) { buf[0][k] = 0; n = 1; k = 0; continue; }
+        if (k < 23) buf[n][k++] = *t;
+    }
+    buf[n][k] = 0;
+    float w = 0;
+    for (int i = 0; i <= n; ++i) {
+        w = max(w, Canvas::text_width(buf[i], th));
+        if (c) c->text({p.x, p.y + (float(i) - float(n) / 2) * th * 1.35f}, buf[i], th, role);
+    }
+    return w;
+}
+
+// ---- EngineGauge ----------------------------------------------------------------
+
+void EngineGauge::layout(const Style& s, Report& r) {
+    common_checks(s, r);
+    in_.check(r);
+    settle_zones(zone_, zones_, min(lo_, hi_), max(lo_, hi_));
+    if (auto_ && hi_ > lo_) {
+        Scale q;
+        q.lo = lo_; q.hi = hi_;
+        float big = hi_ - lo_, lead;
+        for (int i = 0; q.candidate(i, big) && (hi_ - lo_) / big > 4.01f; ++i) {}
+        for (lead = big; lead >= 9.99f; lead /= 10) {}
+        for (; lead < 0.999f; lead *= 10) {}
+        step_ = big / (absf(lead - 5) < 0.01f ? 5.0f : 2.0f);   // 5 = 5 x 1, 2 = 2 x 1, 1 = 2 x 0.5
+        div_ = 1; nums_ = 0;
+        for (int i = 0; i < kNumerals && lo_ + big * float(i) <= hi_ + big * 0.01f; ++i) numeral(lo_ + big * float(i));
+    }
+    drum_.follow(s.opt->rolling_digits);
+    if (bw_ && !has_drum_) check_digit_rate(s, r, true);
+    float th = text_px(s);
+    c_ = {float(bounds.x) + float(bounds.w) * float(cx_) / 1000, float(bounds.y) + float(bounds.h) * float(cy_) / 1000};
+    R_ = max(2.0f, float(bounds.w) * float(cr_) / 1000);
+    if (hi_ == lo_) hi_ = lo_ + 1;
+    float a = wrap360(d0_), b = wrap360(d1_);
+    if (a < 225 || a > 300 || b < 60 || b > 135 || absf(360 - a - b) > 1) r.add(Rule::DialSweep, a, 225);
+    if (absf(d1_ - d0_) > 350) r.add(Rule::DialBreak, 360 - absf(d1_ - d0_), 10);
+    if (lo_ > 0) r.add(Rule::ScaleOrigin, lo_, 0);
+    if (s.opt->mark_scale < 0.99f && step_ > 0) r.add(Rule::MarkSize, 27 * s.opt->mark_scale, 27);
+    ndec_ = 0;
+    for (int i = 0; i < nums_; ++i) {
+        float q = num_[i] / div_;
+        while (ndec_ < 3) {
+            float p = 1;
+            for (int k = 0; k < ndec_; ++k) p *= 10;
+            if (absf(q * p - float(iround(q * p))) < 0.01f) break;
+            ++ndec_;
+        }
+        if (!i) continue;
+        float m = absf(num_[i] - num_[i - 1]), arc = absf(angle(num_[i]) - angle(num_[i - 1])) * 0.01745f * R_ / s.ppa;
+        if (arc < 85) r.add(Rule::MarkSpacing, arc, 86);
+        for (int k = 0; k < 12 && m >= 9.99f; ++k) m /= 10;
+        for (int k = 0; k < 12 && m < 0.999f; ++k) m *= 10;
+        if (absf(m - 1) > 0.01f && absf(m - 2) > 0.01f && absf(m - 5) > 0.01f) r.add(Rule::Graduation, num_[i] - num_[i - 1], 0);
+    }
+    if (R_ < th * 1.5f) r.add(Rule::DoesNotFit, R_ / s.ppa, th * 1.5f / s.ppa);
+    // The visible arc has to lie inside the bounds; otherwise it would be cut off.
+    float cut = 0;
+    for (float q = d0_; q <= d1_; q += 5) {
+        Vec p = polar(c_, R_, q);
+        cut = max(cut, max(max(float(bounds.x) - p.x, p.x - float(bounds.right())), max(float(bounds.y) - p.y, p.y - float(bounds.bottom()))));
+    }
+    if (cut > 1) r.add(Rule::DoesNotFit, cut / s.ppa, 0);
+    float box = float(bounds.w) * float(bw_) / 1000;
+    if (has_drum_ && drum_.width(th) > box) r.add(Rule::DoesNotFit, drum_.width(th) / s.ppa, box / s.ppa);
+}
+void EngineGauge::latch(uint32_t now, const Style& s) {
+    in_.latch(now);
+    digits_.update(in_.v, now, s.opt->gross_hz);
+    if (has_drum_) drum_.update(in_.v, now, 2);
+    for (int i = 0; i < marks_; ++i) mark_[i].in.latch(now);
+}
+// Pointer and value take the colour of the exceeded limit.
+Role EngineGauge::state_role(Role normal) const {
+    for (int i = 0; i < zones_; ++i)
+        if ((zone_[i].role == Role::Warning || zone_[i].role == Role::Caution) && in_.value() >= zone_[i].from && in_.value() <= zone_[i].to) return zone_[i].role;
+    return normal;
+}
+void EngineGauge::draw(Canvas& c, const Style& s) const {
+    if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
+    float th = text_px(s), rw = max(1.5f, s.arc(4)), len = min(R_ * 0.2f, s.major_len);
+    bool ok = in_.ok();
+    c.clip(bounds);
+    if (ok && wedge_) {
+        float a = angle(in_.value());
+        if (a > d0_ + 0.5f) c.ring(c_, -1, R_ - rw, d0_, a, Role::Shade);
+    }
+    c.ring(c_, R_ - rw, R_, d0_, d1_, ring_);
+    for (int i = 0; i < zones_; ++i) {
+        const Zone& z = zone_[i];
+        float a0 = angle(z.from), a1 = angle(z.to);
+        if (a1 <= a0) continue;
+        if (s.shape && z.role != Role::Normal) { draw_zone_shape(c, c_, R_, max(3.0f, s.arc(9)), a0, a1, z.role); continue; }
+        c.ring(c_, R_ - rw * (z.role == Role::Normal ? 1.0f : 1.4f), R_, a0, a1, z.role);
+        if (z.role == Role::Warning) c.line(polar(c_, R_ - len, a1), polar(c_, R_, a1), rw, z.role);
+    }
+    if (step_ > 0) {
+        int n = min(60, ifloor((hi_ - lo_) / step_ + 0.01f));
+        for (int i = 0; i <= n; ++i) {
+            float v = lo_ + step_ * float(i), a = angle(v);
+            Role ro = ring_;
+            for (int k = 0; k < zones_; ++k) if (v > zone_[k].from && v <= zone_[k].to) ro = zone_[k].role;
+            c.line(polar(c_, R_ - len, a), polar(c_, R_, a), rw, ro);
+        }
+    }
+    for (int i = 0; i < nums_; ++i) {
+        char t[20];
+        float v = num_[i] / div_;
+        format(t, v, absf(v - float(iround(v))) < 0.01f ? 0 : ndec_);
+        float a = angle(num_[i]), e = Canvas::text_width(t, th) / 2 * absf(sin_deg(a)) + th / 2 * absf(cos_deg(a));
+        c.text(polar(c_, R_ - (step_ > 0 ? len : rw) - s.gap - e, a), t, th, Role::Primary);
+    }
+    for (int i = 0; i < marks_; ++i) {
+        const Limit& m = mark_[i];
+        if (m.in && !m.in.ok()) continue;
+        float a = angle(m.in ? m.in.value() : m.at), q = max(3.0f, R_ * 0.09f);
+        switch (m.m) {
+            case Mark::Tick: c.line(polar(c_, R_ - q * 0.6f, a), polar(c_, R_ + q * 1.6f, a), max(2.0f, q * 0.55f), m.role); break;
+            case Mark::Block: c.line(polar(c_, R_ - q * 0.6f, a), polar(c_, R_ + q, a), q * 1.6f, m.role); break;
+            case Mark::Dot: c.disc(polar(c_, R_ + q * 0.3f, a), q * 0.8f, m.role); break;
+            case Mark::Vee:
+                c.line(polar(c_, R_, a), polar(c_, R_ + q * 2.4f, a - 9), max(1.5f, rw * 0.8f), m.role);
+                c.line(polar(c_, R_, a), polar(c_, R_ + q * 2.4f, a + 9), max(1.5f, rw * 0.8f), m.role);
+                break;
+        }
+    }
+    if (ok) {
+        float a = angle(in_.value());
+        c.line(polar(c_, R_ * float(p0_) / 1000, a), polar(c_, R_ * float(p1_) / 1000, a), max(2.0f, rw * 1.2f), state_role(prole_));
+    }
+    if (bw_) {
+        Vec a{float(bounds.x) + float(bounds.w) * float(bx_) / 1000, float(bounds.y) + float(bounds.h) * float(by_) / 1000};
+        Rect b{iround(a.x), iround(a.y), bounds.w * bw_ / 1000, bounds.h * bh_ / 1000};
+        int fw = iround(max(1.0f, s.arc(3)));
+        if (boxed_) { c.fill(b, Role::Background); c.frame(b, fw, vrole_ == Role::Primary ? Role::Primary : Role::Secondary); }
+        float xr = float(b.right()) - th * 0.35f;
+        if (!ok) c.text({xr, b.cy()}, kLost, th, Role::Caution, HAlign::Right);
+        else if (has_drum_ && !s.opt->rolling_digits) drum_.draw(c, s, xr, b.cy(), th, state_role(vrole_), boxed_ ? b.inset(fw) : bounds);
+        else if (digits_.init) {
+            Number f;
+            f.dec = has_drum_ ? drum_.decimals() : dec_;
+            f.room = clamp((float(b.h) / 2 - (boxed_ ? float(fw) + 1 : 1)) / th, 0.54f, 0.85f);
+            draw_number(c, s, {xr, float(b.cy())}, digits_, th, state_role(vrole_), HAlign::Right, f);
+        }
+    } else if (!ok) {
+        draw_failure(c, s, bounds, in_.v.state, th);
+    }
+    c.clip(bounds);
+    if (label) c.text({bounds.cx(), float(bounds.bottom()) - th * 0.6f}, label, th, Role::Primary);
+    c.no_clip();
+}
+
+// ---- StripGauge --------------------------------------------------------------------
+
+void StripGauge::layout(const Style& s, Report& r) {
+    common_checks(s, r);
+    in_.check(r);
+    if (where_ != Value::None) check_digit_rate(s, r, true);
+    if (hi_ <= lo_) hi_ = lo_ + 1;
+    settle_zones(zone_, zones_, lo_, hi_);
+}
+void StripGauge::latch(uint32_t now, const Style& s) { in_.latch(now); digits_.update(in_.v, now, s.opt->gross_hz); }
+void StripGauge::draw(Canvas& c, const Style& s) const {
+    if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
+    float th = text_px(s), w = max(2.0f, s.arc(6)), q = max(5.0f, s.arc(14));
+    float top = float(bounds.y) + (label ? th * 1.5f : 0) + w, bot = float(bounds.bottom()) - (where_ == Value::Below ? th * 1.7f : 0) - w;
+    float x = where_ == Value::Left ? float(bounds.right()) - q * 1.2f : where_ == Value::Right ? float(bounds.x) + q * 1.2f : bounds.cx() - q * 0.6f;
+    float side = where_ == Value::Left ? -1.0f : 1.0f;   // the pointer stands on the side of the value
+    auto Y = [&](float v) { return bot - (clamp(v, lo_, hi_) - lo_) / (hi_ - lo_) * (bot - top); };
+    if (label) c.text({bounds.cx(), float(bounds.y) + th * 0.6f}, label, th, Role::Primary);
+    c.line({x, top}, {x, bot}, zones_ ? 1.0f : w * 0.6f, Role::Primary);
+    Role ro = vrole_;
+    for (int i = 0; i < zones_; ++i) {
+        const Zone& z = zone_[i];
+        // Without colour the width tells the sections apart.
+        float zw = s.shape ? (z.role == Role::Warning ? w * 2.2f : z.role == Role::Caution ? w * 1.4f : w * 0.6f) : w;
+        c.line({x, Y(z.to)}, {x, Y(z.from)}, zw, z.role);
+        if (in_.ok() && in_.value() >= z.from && in_.value() <= z.to && (z.role == Role::Warning || z.role == Role::Caution)) ro = z.role;
+    }
+    for (int i = 0; i < limits_; ++i) c.line({x - q * 0.8f, Y(lim_[i].from)}, {x + q * 0.8f, Y(lim_[i].from)}, max(2.0f, w * 0.8f), lim_[i].role);
+    if (in_.ok()) {
+        float y = Y(in_.value()), x0 = x + side * w;
+        Vec p[3] = {{x0, y}, {x0 + side * q * 0.8f, y - q * 0.55f}, {x0 + side * q * 0.8f, y + q * 0.55f}};
+        if (arrow_) {
+            float lw = max(1.2f, w * 0.4f);
+            c.line({x0, y}, {x0 + side * q * 1.7f, y}, lw, prole_);
+            c.line(p[0], p[1], lw, prole_); c.line(p[0], p[2], lw, prole_);
+        } else {
+            c.polygon(p, 3, prole_);
+        }
+    }
+    if (where_ == Value::None) { if (!in_.ok()) draw_failure(c, s, bounds, in_.v.state, th); return; }
+    Number f;
+    f.dec = dec_;
+    auto value = [&](Vec p, HAlign al) {
+        if (in_.ok()) draw_number(c, s, p, digits_, th, ro, al, f);
+        else c.text(p, kLost, th, Role::Caution, al);
+    };
+    if (where_ == Value::Below) { f.room = 0.8f; value({bounds.cx(), float(bounds.bottom()) - th * 0.6f}, HAlign::Center); return; }
+    float bw = float(bounds.w) - q * 2.6f - w;
+    f.room = 0.9f - (max(1.0f, s.arc(3)) + 1) / th;
+    Rect b{where_ == Value::Left ? bounds.x : iround(float(bounds.right()) - bw), iround(bounds.cy() - th * 0.9f), iround(bw), iround(th * 1.8f)};
+    c.frame(b, iround(max(1.0f, s.arc(3))), Role::Primary);
+    value({float(b.right()) - th * 0.4f, float(b.cy())}, HAlign::Right);
+}
+
+// ---- Sketch --------------------------------------------------------------------------
+
+Sketch::E& Sketch::add(Kind k, int x, int y, int w, int h, Role r) {
+    if (n_ < kMax) ++n_; else full_ = true;
+    E& e = last();
+    e = E{};
+    e.k = k; e.role = r;
+    e.x = int16_t(x); e.y = int16_t(y); e.w = int16_t(w); e.h = int16_t(h);
+    return e;
+}
+void Sketch::layout(const Style& s, Report& r) {
+    common_checks(s, r);
+    if (full_) r.add(Rule::Capacity, kMax, kMax);
+    float base = text_px(s);
+    for (int i = 0; i < n_; ++i) {
+        if (e_[i].k == Kind::Value || e_[i].k == Kind::Clock) e_[i].room = room(i, base);
+        const E& e = e_[i];
+        if (e.k == Kind::Value) { e.in.check(r); check_digit_rate(s, r, false); }
+        if (e.size < 0.99f) r.add(Rule::TextHeight, base * e.size / s.ppa, base / s.ppa);
+        if (e.size > 1.01f && e.size < 1.45f) r.add(Rule::SizeRatio, e.size * 100, 150);
+        if (e.k == Kind::Tile) {
+            float w = split_text(nullptr, {0, 0}, e.t, base, e.role), room = float(bounds.w) * float(e.w) / 1000;
+            if (w > room) r.add(Rule::DoesNotFit, w / s.ppa, room / s.ppa);
+        } else if (e.k == Kind::Text) {
+            float w = Canvas::text_width(e.t, base * e.size), x = pt(e.x, 0).x - (e.al == HAlign::Left ? 0 : e.al == HAlign::Center ? w / 2 : w);
+            if (x < float(bounds.x) - 1 || x + w > float(bounds.right()) + 1) r.add(Rule::DoesNotFit, w / s.ppa, float(bounds.w) / s.ppa);
+        }
+    }
+}
+// Height left for the last drum of a value before it would touch its neighbours above and below.
+float Sketch::room(int i, float base) const {
+    const E& e = e_[i];
+    float th = base * e.size, best = 0.85f, y = pt(0, e.y).y, w = th * 4.5f, x = pt(e.x, 0).x, x0 = x - (e.al == HAlign::Left ? 0 : e.al == HAlign::Center ? w / 2 : w);
+    for (int k = 0; k < n_; ++k) {
+        const E& o = e_[k];
+        if (k == i) continue;
+        Vec p = pt(o.x, o.y);
+        bool value = o.k == Kind::Value || o.k == Kind::Clock;
+        float a = p.x, b = p.x, d = 0;
+        if (value || o.k == Kind::Text) {
+            float ow = value ? base * o.size * 4 : Canvas::text_width(o.t, base * o.size);
+            a -= o.al == HAlign::Left ? 0 : o.al == HAlign::Center ? ow / 2 : ow;
+            b = a + ow;
+            d = absf(p.y - y);
+            if (d < th * 0.5f) continue;                 // same row
+            d = value ? d / 2 - 1 : d - base * o.size * 0.55f;
+        } else if (o.k == Kind::Line) {
+            Vec q = pt(o.w, o.h);
+            a = min(p.x, q.x); b = max(p.x, q.x);
+            if (absf(p.y - q.y) > 2) continue;
+            d = absf(p.y - y) - 2;
+        } else if (o.k == Kind::Box) {
+            float h = float(bounds.h) * float(o.h) / 1000;
+            b = a + float(bounds.w) * float(o.w) / 1000;
+            d = min(absf(p.y - y) - (o.t ? base * 0.6f : 0), absf(p.y + h - y)) - 2;
+        } else continue;
+        if (b > x0 && a < x0 + w) best = min(best, d / th);
+    }
+    return max(best, 0.62f);
+}
+void Sketch::latch(uint32_t now, const Style& s) {
+    for (int i = 0; i < n_; ++i) {
+        E& e = e_[i];
+        e.in.latch(now);
+        e.d.update(e.in.v, now, e.k == Kind::Clock ? 0 : s.opt->digit_hz);
+        e.state = e.on ? *e.on : !e.cond || (e.in.ok() && e.in.value() < e.limit);
+    }
+}
+void Sketch::draw(Canvas& c, const Style& s) const {
+    float base = text_px(s), hair = max(1.0f, s.arc(2)), q = max(5.0f, s.arc(18));
+    for (int i = 0; i < n_; ++i) {
+        const E& e = e_[i];
+        if (!e.state && e.k != Kind::Valve) continue;
+        Vec p = pt(e.x, e.y);
+        Rect b{iround(p.x), iround(p.y), bounds.w * e.w / 1000, bounds.h * e.h / 1000};
+        float th = base * e.size;
+        switch (e.k) {
+            case Kind::Text: c.text(p, e.t, th, e.role, e.al); break;
+            case Kind::Value: case Kind::Clock: {
+                if (!e.in.ok()) { c.text(p, kLost, th, Role::Caution, e.al); break; }
+                Number f;
+                f.dec = e.dec; f.plus = e.plus; f.room = e.room; f.clock = e.k == Kind::Clock;
+                draw_number(c, s, p, e.d, th, e.low && e.in.value() < e.limit ? Role::Caution : e.role, e.al, f);
+                break;
+            }
+            case Kind::Line: c.line(p, pt(e.w, e.h), hair * float(e.dec), e.role); break;
+            case Kind::Box:
+                c.frame(b, iround(hair), e.role);
+                if (e.t) {   // the title interrupts the upper edge
+                    float w = Canvas::text_width(e.t, base) + base * 0.6f;
+                    c.fill({iround(b.cx() - w / 2), b.y - 1, iround(w), iround(hair) + 2}, Role::Background);
+                    c.text({b.cx(), float(b.y)}, e.t, base, e.role);
+                }
+                break;
+            case Kind::Fill: c.fill(b, e.role); break;
+            case Kind::Tile:
+                c.fill(b, e.role);
+                split_text(&c, {b.cx(), b.cy()}, e.t, base, Role::OnAlert);
+                break;
+            case Kind::Arrow: {
+                Vec d = polar({0, 0}, q * 0.5f, float(e.w) * 90), n{-d.y, d.x};
+                Vec t[3] = {{p.x + d.x, p.y + d.y}, {p.x - d.x + n.x, p.y - d.y + n.y}, {p.x - d.x - n.x, p.y - d.y - n.y}};
+                for (int k = 0; k < 3; ++k) c.line(t[k], t[(k + 1) % 3], hair, e.role);
+                break;
+            }
+            case Kind::Valve: {
+                bool upright = (e.w != 0) == e.state;
+                Role ro = e.state || s.shape ? e.role : Role::Caution;
+                c.disc(p, q, Role::Background);
+                c.circle(p, q, hair * 1.5f, ro);
+                if (upright) c.line({p.x, p.y - q}, {p.x, p.y + q}, hair * 1.5f, ro);
+                else c.line({p.x - q, p.y}, {p.x + q, p.y}, hair * 1.5f, ro);
+                break;
+            }
+        }
+    }
+}
+
+// ---- ActionList ------------------------------------------------------------------------
+
+void ActionList::layout(const Style& s, Report& r) {
+    common_checks(s, r);
+    float th = text_px(s), h = th * 1.55f * float(n_ + (title_ ? 1 : 0));
+    if (h > float(bounds.h)) r.add(Rule::DoesNotFit, h / float(bounds.h) * 100, 100);
+    float in = prefix_ ? Canvas::text_width(prefix_, th) + th * 0.6f : 0;
+    for (int i = 0; i < n_; ++i) {
+        float w = in + Canvas::text_width(row_[i].what, th) + (row_[i].action ? Canvas::text_width(row_[i].action, th) + th : 0);
+        if (w > float(bounds.w)) r.add(Rule::DoesNotFit, w / float(bounds.w) * 100, 100);
+    }
+}
+void ActionList::draw(Canvas& c, const Style& s) const {
+    if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
+    float th = text_px(s), x = float(bounds.x), y = float(bounds.y) + th * 0.8f, st = th * 1.55f, hair = max(1.0f, s.arc(2));
+    auto underline = [&](const char* t, Role ro) { c.line({x, y + th * 0.75f}, {x + Canvas::text_width(t, th), y + th * 0.75f}, hair, ro); };
+    if (title_) { c.text({x, y}, title_, th, trole_, HAlign::Left); underline(title_, trole_); y += st; }
+    if (prefix_) {
+        c.text({x, y}, prefix_, th, Role::Normal, HAlign::Left);
+        if (under_) underline(prefix_, Role::Normal);
+        x += Canvas::text_width(prefix_, th) + th * 0.6f;
+    }
+    for (int i = 0; i < n_; ++i, y += st) {
+        const Row& r = row_[i];
+        if (r.state) { c.text({x, y}, r.result ? r.result : r.what, th, Role::Normal, HAlign::Left); continue; }
+        c.text({x, y}, r.what, th, what_, HAlign::Left);
+        if (!r.action) continue;
+        float x0 = x + Canvas::text_width(r.what, th) + th * 0.45f, x1 = float(bounds.right()) - Canvas::text_width(r.action, th) - th * 0.3f;
+        int d = max(1, iround(th * 0.12f));
+        for (float q = x1 - th * 0.2f; q >= x0; q -= th * 0.55f) c.fill({iround(q), iround(y + th * 0.4f) - d, d, d}, what_);
+        c.text({float(bounds.right()), y}, r.action, th, Role::Advisory, HAlign::Right);
+    }
+}
+
+// ---- FlapIndicator ---------------------------------------------------------------------
+
+void FlapIndicator::layout(const Style& s, Report& r) {
+    common_checks(s, r);
+    s_.check(r); f_.check(r);
+    if (text_px(s) * 4 > float(bounds.h)) r.add(Rule::DoesNotFit, float(bounds.h) / s.ppa, text_px(s) * 4 / s.ppa);
+}
+void FlapIndicator::draw(Canvas& c, const Style& s) const {
+    if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
+    float th = text_px(s), W = float(bounds.w), H = float(bounds.h), k = max(3.0f, W * 0.022f), hair = max(1.0f, s.arc(3));
+    Vec o{bounds.cx(), float(bounds.y) + H * 0.28f};
+    float hw = W * 0.07f, bh = H * 0.14f;
+    static const float slat[] = {0, 0.67f, 0.81f, 1}, flap[] = {0, 0.25f, 0.375f, 0.5f, 1};
+    auto P = [&](float f, float side) { return Vec{o.x + side * (hw + W * (0.09f + 0.27f * f)), o.y + H * (0.04f + (side < 0 ? 0.32f : 0.46f) * f * f + 0.10f * f)}; };
+    Vec q[4] = {{o.x - hw * 0.8f, o.y - bh / 2}, {o.x + hw * 0.8f, o.y - bh / 2}, {o.x + hw, o.y + bh / 2}, {o.x - hw, o.y + bh / 2}};
+    for (int i = 0; i < 4; ++i) c.line(q[i], q[(i + 1) % 4], hair, Role::Secondary);
+    auto half = [&](const Input& in, float sg, const float* det, int n, const char* name) {
+        c.text({o.x + sg * W * 0.3f, float(bounds.y) + th * 0.6f}, name, th, Role::Primary);
+        for (int i = 0; i < n; ++i) {
+            Vec p = P(det[i], sg);
+            c.fill({iround(p.x - k * 0.5f), iround(p.y - k * 0.4f), max(2, iround(k)), max(2, iround(k * 0.8f))}, Role::Primary);
+        }
+        if (!in.ok()) { c.text({o.x + sg * W * 0.24f, o.y + H * 0.3f}, kLost, th, Role::Caution); return; }
+        Vec a{o.x + sg * hw * 0.8f, o.y - bh / 2}, e = P(clamp(in.value() / 100, 0.0f, 1.0f), sg);
+        Vec m[4] = {{e.x - sg * k, e.y - k}, {e.x + sg * k, e.y - k * 0.3f}, {e.x + sg * k, e.y + k * 1.3f}, {e.x - sg * k, e.y + k * 0.7f}};
+        c.line(a, m[0], hair, Role::Normal);
+        for (int i = 0; i < 4; ++i) c.line(m[i], m[(i + 1) % 4], hair, Role::Normal);
+    };
+    half(s_, -1, slat, 4, "S");
+    half(f_, 1, flap, 5, "F");
+    if (cur_) c.text({o.x, float(bounds.bottom()) - th * 0.7f}, cur_, th, Role::Normal);
+}
+
+// ---- VerticalSpeed -----------------------------------------------------------------------
+
+static float climb_fraction(float fpm) {   // 1000, 2000 and 6000 ft/min at 50, 73 and 95 % of the way
+    float a = absf(fpm) / 1000, f = a < 1 ? a * 0.5f : a < 2 ? 0.5f + (a - 1) * 0.23f : 0.73f + (min(a, 6.3f) - 2) * 0.055f;
+    return fpm < 0 ? -f : f;
+}
+void VerticalSpeed::layout(const Style& s, Report& r) {
+    common_checks(s, r);
+    in_.check(r);
+    r.add(Rule::NotStandardised);
+}
+void VerticalSpeed::draw(Canvas& c, const Style& s) const {
+    if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
+    float th = text_px(s), x0 = float(bounds.x), x1 = float(bounds.right()), y0 = float(bounds.y), y1 = float(bounds.bottom());
+    float m = bounds.cy(), h = float(bounds.h) / 2, sl = (x1 - x0) * 0.45f, hair = max(1.0f, s.arc(3)), sx = x0 + th * 1.1f;
+    c.clip(bounds);
+    Vec p[6] = {{x0, y0}, {x1 - sl, y0}, {x1, y0 + sl * 2}, {x1, y1 - sl * 2}, {x1 - sl, y1}, {x0, y1}};
+    c.polygon(p, 6, Role::Shade);
+    static const int mark[] = {1, 2, 6};
+    for (int sg = -1; sg <= 1; sg += 2)
+        for (int v : mark) {
+            float y = m - climb_fraction(float(v * sg * 1000)) * h;
+            char t[2] = {char('0' + v), 0};
+            c.text({x0 + th * 0.55f, y}, t, th, Role::Primary);
+            c.line({sx, y}, {sx + s.major_len * 0.7f, y}, hair, Role::Primary);
+        }
+    c.line({sx, m}, {sx + s.major_len, m}, hair, Role::Primary);
+    if (in_.ok()) {   // the pivot lies far to the right, as on a dial
+        float y = m - climb_fraction(in_.value()) * h;
+        c.line({sx, y}, {x1, m + (y - m) * 0.55f}, max(2.0f, s.arc(4)), Role::Primary);
+    } else {
+        draw_failure(c, s, bounds, in_.v.state, th);
+    }
+    c.no_clip();
+}
+
+// ---- DeviationScale ------------------------------------------------------------------------
+
+void DeviationScale::layout(const Style& s, Report& r) { common_checks(s, r); in_.check(r); }
+void DeviationScale::draw(Canvas& c, const Style& s) const {
+    if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
+    bool v = bounds.h > bounds.w;
+    Vec o{bounds.cx(), bounds.cy()};
+    float q = max(4.0f, s.arc(11)), L = float(v ? bounds.h : bounds.w) / 2 - q - 1, hair = max(1.0f, s.arc(2.5f));
+    auto at = [&](float d) { return v ? Vec{o.x, o.y - d * L / 2} : Vec{o.x + d * L / 2, o.y}; };
+    for (int i = -2; i <= 2; ++i) if (i) c.circle(at(float(i)), max(2.0f, s.arc(5)), hair, Role::Primary);
+    if (v) c.line({o.x - q, o.y}, {o.x + q, o.y}, hair, Role::Primary); else c.line({o.x, o.y - q}, {o.x, o.y + q}, hair, Role::Primary);
+    if (!in_.ok()) { draw_failure(c, s, bounds, in_.v.state, text_px(s)); return; }
+    Vec p = at(clamp(in_.value(), -2.0f, 2.0f));
+    Vec d[4] = {{p.x, p.y - q}, {p.x + q * 0.7f, p.y}, {p.x, p.y + q}, {p.x - q * 0.7f, p.y}};
+    c.polygon(d, 4, Role::Command);
+}
+
+// ---- CompassArc ----------------------------------------------------------------------------
+
+void CompassArc::layout(const Style& s, Report& r) {
+    common_checks(s, r);
+    h_.check(r);
+    r.add(Rule::MovingScale);
+    float h = max(1.0f, float(bounds.h) - max(5.0f, s.arc(14))), w = float(bounds.w) / 2;
+    R_ = max(h * 0.75f, (w * w + h * h) / (2 * h));   // the card runs through the lower corners
+    float room = R_ * 0.5236f, need = Canvas::text_width("33", text_px(s)) * 1.3f;
+    if (room < need) r.add(Rule::DoesNotFit, room / s.ppa, need / s.ppa);
+}
+void CompassArc::draw(Canvas& c, const Style& s) const {
+    if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
+    float th = text_px(s), q = max(5.0f, s.arc(14)), hair = max(1.0f, s.arc(3));
+    Vec o{bounds.cx(), float(bounds.y) + q + R_};
+    c.clip(bounds);
+    c.disc(o, R_, Role::Shade);
+    if (h_.ok()) {
+        float h = h_.value();
+        for (int d = 0; d < 360; d += 5) {
+            float a = wrap180(float(d) - h);
+            if (absf(a) > 95) continue;
+            c.line(polar(o, R_ - (d % 10 ? s.minor_len : s.major_len), a), polar(o, R_, a), hair, Role::Primary);
+            if (d % 30) continue;
+            char t[8];
+            format(t, float(d / 10));
+            c.text(polar(o, R_ - s.major_len - s.gap - th * 0.7f, a), t, th, Role::Primary);
+        }
+        if (b_.ok()) {
+            float a = b_.value() - h, k = q * 0.6f / R_ * 57.3f;
+            Vec p[4] = {polar(o, R_ - hair, a - k), polar(o, R_ + q * 0.7f, a - k), polar(o, R_ + q * 0.7f, a + k), polar(o, R_ - hair, a + k)};
+            for (int i = 0; i < 4; ++i) c.line(p[i], p[(i + 1) % 4], hair, Role::Command);
+        }
+    }
+    Vec t[3] = {{o.x, o.y - R_}, {o.x - q * 0.6f, o.y - R_ - q}, {o.x + q * 0.6f, o.y - R_ - q}};
+    c.polygon(t, 3, Role::Primary);
+    if (!h_.ok()) draw_failure(c, s, bounds, h_.v.state, th);
+    c.no_clip();
+}
+
+// ---- KeyPanel ---------------------------------------------------------------------------------
+
+void KeyPanel::layout(const Style& s, Report& r) {
+    common_checks(s, r);
+    for (int i = 0; i < n_; ++i) {
+        float w = split_text(nullptr, {0, 0}, k_[i].t, text_px(s), Role::Primary), room = float(cap(k_[i]).w);
+        if (w > room) r.add(Rule::DoesNotFit, w / max(1.0f, room) * 100, 100);
+    }
+}
+void KeyPanel::draw(Canvas& c, const Style& s) const {
+    if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
+    float th = text_px(s);
+    int hair = iround(max(1.0f, s.arc(2)));
+    for (int i = 0; i < n_; ++i) {
+        const K& k = k_[i];
+        Rect b = cap(k);
+        if (k.role != Role::Background) c.fill(b, k.role);
+        c.frame(b, hair, Role::Secondary);
+        if (lamps_) {
+            Rect l{b.x + b.w * 3 / 10, b.y + hair * 2, b.w * 4 / 10, max(2, b.h / 12)};
+            if (k.v >= 0 && k.v == cur_) c.fill(l, Role::Primary); else c.frame(l, 1, Role::Secondary);
+        }
+        split_text(&c, {b.cx(), b.cy() + (lamps_ ? float(b.h) * 0.06f : 0)}, k.t, th, k.role == Role::Background ? Role::Primary : Role::OnAlert);
+    }
+}
+bool KeyPanel::touch(Vec p) {
+    for (int i = 0; i < n_; ++i) {
+        Rect b = cap(k_[i]);
+        if (p.x < float(b.x) || p.y < float(b.y) || p.x >= float(b.right()) || p.y >= float(b.bottom())) continue;
+        if (k_[i].v >= 0) *target_ = k_[i].v;
+        return true;
+    }
+    return false;
+}
+
+}  // namespace rmui

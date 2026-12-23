@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+dist/emulator.html linguist-generated -diff
+*.ino linguist-language=C++

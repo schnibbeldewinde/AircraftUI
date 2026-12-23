@@ -1,0 +1,86 @@
+// Anti-aliased software rasteriser that renders one horizontal strip at a time.
+#pragma once
+#include "core.hpp"
+
+namespace rmui {
+
+// Instruments draw with roles, never with colours. Themes and monochrome depend on it.
+enum class Role : uint8_t { Background, Primary, Secondary, Command, Normal, Caution, Warning, Advisory, OnAlert, Sky, Ground, Shade, Count };
+
+struct Theme {
+    const char* name;
+    uint32_t rgb[int(Role::Count)];
+    bool single_hue;  // colour carries no meaning -> code by shape and text
+};
+namespace themes {
+extern const Theme Airliner, HudGreen, ColorMfd, Classic, NvisA, NvisB, MonoGreen, MonoYellow, MonoOrange, MonoRed, MonoWhite, MonoBlue;
+}
+
+enum class PixelFormat : uint8_t { RGB565, RGB666, RGB332, Gray4, Gray2, Mono1 };
+constexpr bool is_color(PixelFormat f) { return f <= PixelFormat::RGB332; }
+constexpr int bits_per_pixel(PixelFormat f) {
+    constexpr int b[] = {16, 24, 8, 4, 2, 1};
+    return b[int(f)];
+}
+
+enum class HAlign : uint8_t { Left, Center, Right };
+
+class Canvas {
+public:
+    // Working pixels: 16 bit RGB565 for colour panels, 8 bit luminance otherwise.
+    Canvas(void* buffer, int width, PixelFormat f, const Theme& t);
+
+    void begin_strip(int y0, int rows);
+    void clip(Rect r);
+    void clip_circle(Vec c, float r);
+    void no_clip();
+    struct Clip { int x0, x1, y0, y1; Vec c; float r; };
+    Clip clip_state() const { return {cx0_, cx1_, cy0_, cy1_, cc_, cr_}; }
+    void clip_state(const Clip& k) { cx0_ = k.x0; cx1_ = k.x1; cy0_ = k.y0; cy1_ = k.y1; cc_ = k.c; cr_ = k.r; }
+    void clip_more(Rect r);   // keeps the present limits as well
+    bool visible(float y0, float y1) const { return y1 >= float(cy0_) && y0 <= float(cy1_); }
+
+    bool shape_coded() const { return !color_ || theme_->single_hue; }
+    bool mono() const { return format_ == PixelFormat::Mono1; }
+
+    void fill(Rect r, Role role);
+    void frame(Rect r, int thickness, Role role);
+    void polygon(const Vec* p, int n, Role role);    // convex, 3 to 8 points
+    void line(Vec a, Vec b, float width, Role role);  // flat ends
+    void dashed(Vec a, Vec b, float width, float on, float off, Role role);
+    void ring(Vec c, float r_in, float r_out, float deg0, float deg1, Role role);
+    void circle(Vec c, float r, float width, Role role) { ring(c, r - width / 2, r + width / 2, 0, 360, role); }
+    void disc(Vec c, float r, Role role) { ring(c, -1, r, 0, 360, role); }
+
+    // Text in the letter forms of MS33558, stroke 1/8 of the height. pos.y is the vertical centre.
+    // Rotation turns around pos. "^" prints the degree sign.
+    void text(Vec pos, const char* s, float height, Role role, HAlign a = HAlign::Center, float rot = 0);
+    void segments(Vec pos, const char* s, float height, Role role, HAlign a = HAlign::Right);  // 7-segment
+    void segments14(Vec pos, const char* s, float height, Role role, HAlign a = HAlign::Center);  // letters and digits
+    static float text_width(const char* s, float height);
+    static float segments_width(const char* s, float height);
+
+    // Convert the working strip to the panel's own byte layout. Returns the byte count.
+    // RGB565 and all narrower formats may be packed in place.
+    size_t pack(uint8_t* out, bool page_layout) const;
+    static size_t packed_size(int w, int rows, PixelFormat f) { return size_t((w * bits_per_pixel(f) + 7) / 8) * size_t(rows); }
+
+private:
+    bool row_span(int y, int& x0, int& x1) const;
+    void span(int y, int x0, int x1, Role role);
+    void blend(int x, int y, float cov, Role role);
+    static void capsule_row(float* mask, int mx0, int mx1, float yc, Vec a, Vec b, float hw);
+
+    void* buf_;
+    int w_, y0_ = 0, rows_ = 0;
+    int cx0_ = 0, cx1_ = 0, cy0_ = 0, cy1_ = 0;
+    Vec cc_{0, 0};
+    float cr_ = 0;
+    PixelFormat format_;
+    bool color_;
+    const Theme* theme_;
+    uint16_t c565_[int(Role::Count)];
+    uint8_t lum_[int(Role::Count)];
+};
+
+}  // namespace rmui

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rmui Emulator</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <h1>rmui</h1>
+  <div class="seg" id="mode" role="group" aria-label="Ansicht">
+    <button data-mode="examples" aria-pressed="true">Beispiele</button>
+    <button data-mode="kit" aria-pressed="false">Baukasten</button>
+  </div>
+  <label>Szenario
+    <select id="scenario">
+      <option value="flight">Flugdemo</option>
+      <option value="manual">Manuell</option>
+      <option value="fire">Triebwerksbrand</option>
+      <option value="failure">Sensorausfall</option>
+      <option value="frozen">Daten eingefroren</option>
+    </select>
+  </label>
+  <button id="pause" aria-pressed="false">Pause</button>
+  <button id="roll" aria-pressed="false" title="Die letzte Ziffer jeder Zahl rollt stufenlos durch">Rollende Ziffern</button>
+  <button id="ack">Alarm quittieren</button>
+  <span class="grow"></span>
+  <label>Zoom
+    <select id="zoom">
+      <option value="fit">Einpassen</option><option value="1">1:1</option><option value="2">2×</option><option value="4">4×</option><option value="mm">Originalgröße</option>
+    </select>
+  </label>
+  <label>Sicht
+    <select id="view">
+      <option value="">Normal</option><option value="gray">Graustufen</option><option value="deuter">Grünschwäche</option><option value="prot">Rotschwäche</option><option value="glare">Blendlicht</option>
+    </select>
+  </label>
+</header>
+<main>
+  <nav id="left" aria-label="Auswahl"></nav>
+  <section id="stage" aria-label="Displays">
+    <div id="screens"></div>
+    <div id="hw" aria-live="off"></div>
+  </section>
+  <aside>
+    <div class="seg tabs" id="tabs" role="group" aria-label="Einstellungen">
+      <button data-tab="display" aria-pressed="true">Display</button>
+      <button data-tab="data" aria-pressed="false">Daten</button>
+      <button data-tab="norm" aria-pressed="false">Norm <b id="badge"></b></button>
+      <button data-tab="code" aria-pressed="false">Code</button>
+    </div>
+    <div id="panel"></div>
+  </aside>
+</main>
+<svg width="0" height="0" aria-hidden="true"><defs>
+  <filter id="f-deuter" color-interpolation-filters="linearRGB"><feColorMatrix values=".367 .861 -.228 0 0  .280 .673 .047 0 0  -.012 .043 .969 0 0  0 0 0 1 0"/></filter>
+  <filter id="f-prot" color-interpolation-filters="linearRGB"><feColorMatrix values=".152 1.053 -.205 0 0  .115 .786 .099 0 0  -.004 -.048 1.052 0 0  0 0 0 1 0"/></filter>
+</defs></svg>
+<script>const WASM_B64="/*WASM*/"; const SNIPPETS=/*SNIPPETS*/;</script>
+<script>/*APP*/</script>
+</body>
+</html>

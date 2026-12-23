@@ -1,0 +1,22 @@
+# local toolchain and build output
+/.tools/
+/build/
+/dist/arduino/
+__pycache__/
+*.pyc
+
+# standards and third-party projects stay local, see Research/README.md
+*.pdf
+*.PDF
+/Research/*
+!/Research/README.md
+!/Research/_FEHLENDE_NORMEN.txt
+
+# examples built in place
+/examples/**/build/
+
+# local settings
+.claude/
+.vscode/
+.idea/
+.env
