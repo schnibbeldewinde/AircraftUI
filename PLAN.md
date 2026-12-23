@@ -593,4 +593,4 @@ M0 kommt bewusst zuerst: Es prüft die riskanteste Annahme, bevor Oberfläche un
 
 **Geklärt (22.12.2026):** beliebige Displays mit Controller, Farbe und monochrom, kein HDMI · Daten aus Programmvariablen · streng nach Norm · vollständiger Katalog der Darstellungen.
 
-**Ebenfalls geklärt:** Standard Cockpit und 60 cm, Abstand und Größe einstellbar · Testhardware RP2350 mit 320×240 (ST7789, SPI, TE) und 128×64-OLED · vorerst privat, Open Source später möglich. Lizenz: MIT (23.12.2026).
+**Ebenfalls geklärt:** Standard Cockpit und 60 cm, Abstand und Größe einstellbar · Testhardware RP2350 mit 320×240 (ST7789, SPI, TE) und 128×64-OLED · Open Source unter der MIT-Lizenz.
