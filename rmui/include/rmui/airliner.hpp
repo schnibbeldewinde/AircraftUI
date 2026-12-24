@@ -31,6 +31,8 @@ public:
         dec_ = decimals; bx_ = int16_t(x); by_ = int16_t(y); bw_ = int16_t(w); bh_ = int16_t(h); boxed_ = framed;
         return *this;
     }
+    EngineGauge& framed(bool on = true) { boxed_ = on; if (!on) drum_.outline(false); return *this; }
+    EngineGauge& digits(float right, float down, float size = 0) { shift_.set(right, down, size); return *this; }   // moves and resizes the number, see DigitShift
     EngineGauge& values(Role r) { vrole_ = r; return *this; }
     EngineGauge& drum(Drum d) { drum_ = d; has_drum_ = true; return *this; }                                    // rolling digits in the value box
     Vec natural() const override { return {12, 12}; }
@@ -41,8 +43,10 @@ public:
     void edit(Editor&) override;
 private:
     struct Limit { Input in; float at = 0; Role role = Role::Background; Mark m = Mark::Tick; };
-    int box() const { return hidden_ ? 0 : bw_; }
-    Rect value_box(const Style& s, float& th, bool& grown) const;    // at least as large as given, larger when the number needs it
+    int box() const { return hidden_ || shift_.hidden() ? 0 : bw_; }
+    float number_width(const Style& s, float th) const;               // of the widest number, with a margin
+    Rect design_box(const Style& s, float& th, bool& grown) const;    // at least as large as given, larger when the number needs it
+    Rect value_box(const Style& s, float& th, bool& grown) const;     // the same after digits()
     void numeral(float v) { if (nums_ < kNumerals) num_[nums_++] = v; }
     float angle(float v) const { return d0_ + (clamp(v, min(lo_, hi_), max(lo_, hi_)) - lo_) / (hi_ - lo_) * (d1_ - d0_); }
     Role state_role(Role normal) const;
@@ -50,6 +54,7 @@ private:
     Digits digits_;
     Drum drum_;
     float lo_ = 0, hi_ = 100, step_ = 0, div_ = 1, d0_ = 225, d1_ = 495, num_[kNumerals] = {}, R_ = 1;
+    DigitShift shift_;
     Zone zone_[6];
     Limit mark_[kMarks];
     int nums_ = 0, zones_ = 0, marks_ = 0, dec_ = 0, ndec_ = 0;
@@ -75,6 +80,7 @@ public:
     StripGauge& limit(float v, Role r) { if (limits_ < 4) lim_[limits_++] = {v, v, r}; return *this; }
     StripGauge& arrow(Role r) { arrow_ = true; prole_ = r; return *this; }
     StripGauge& readout(Value where, int decimals = 0, Role r = Role::Primary) { where_ = where; dec_ = decimals; vrole_ = r; return *this; }
+    StripGauge& framed(bool on = true) { outline_ = on; return *this; }   // without this call: a frame beside the scale, none below it
     Vec natural() const override { return where_ == Value::Left || where_ == Value::Right ? Vec{7, 6} : Vec{5, 10}; }
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
@@ -87,7 +93,9 @@ private:
     Zone zone_[6], lim_[4];
     int zones_ = 0, limits_ = 0, dec_ = 0;
     Role prole_ = Role::Primary, vrole_ = Role::Primary;
+    bool boxed() const { return outline_ < 0 ? where_ == Value::Left || where_ == Value::Right : outline_ > 0; }
     Value where_ = Value::None;
+    int8_t outline_ = -1;   // -1: as designed
     bool arrow_ = false;
 };
 
@@ -108,7 +116,7 @@ protected:
         int16_t x = 0, y = 0, w = 0, h = 0;
         const char* t = nullptr; const bool* on = nullptr;
         Input in; Digits d; float limit = 0, size = 1, room = 0.85f;
-        bool state = true, cond = false, low = false, plus = false;
+        bool state = true, cond = false, low = false, plus = false;   // plus: with a plus sign; for a box: without its line (no field of its own, to save RAM)
     };
     ~SketchCore() = default;
     virtual E* items() const = 0;
@@ -169,6 +177,7 @@ public:
     template <class U> ValueField(const char* name, Signal<U>& v, int places = 4, int decimals = 0, Role r = Role::Normal, bool framed = false)
         : name_(name), unit_(U::name), places_(int8_t(clamp(places, 1, 9))), dec_(int8_t(clamp(decimals, 0, 3))), value_(r), framed_(framed) { in_.s = &v; }
     ValueField& unit(const char* t) { unit_ = t; return *this; }
+    ValueField& framed(bool on = true) { framed_ = on; return *this; }
     ValueField& plus() { plus_ = true; return *this; }                          // "+15"
     ValueField& thousands() { thousands_ = true; return *this; }
     ValueField& align(HAlign a) { al_ = a; return *this; }                      // of the whole row in its field

@@ -89,6 +89,11 @@ static void stretch(Zone* z, int n, float lo0, float hi0, float lo, float hi) {
     }
 }
 template <class T> static void edit_decimals(Editor& e, T& n) { e(Prop::Decimals, n); n = T(clamp(int(n), 0, 3)); }
+void DigitShift::edit(Editor& e) {
+    float a = x, b = y, c = size;
+    e(Prop::NumberX, a); e(Prop::NumberY, b); e(Prop::NumberSize, c);
+    set(a, b, c);
+}
 static int places(float lo, float hi) { int n = 1; for (float q = max(absf(lo), absf(hi)); q >= 10 && n < 7; q /= 10) ++n; return n; }
 static void edit_scale(Editor& e, Scale& s) {
     float lo = s.lo, hi = s.hi;
@@ -103,13 +108,18 @@ void Dial::edit(Editor& e) {
     e(Prop::Signal, in_); e(Prop::Command, bug_); e(Prop::Label, label);
     if (kind_ == Kind::Turns) e(Prop::High, turn_);
     else if (!cyclic()) edit_scale(e, sc_);
-    e(Prop::Readout, readout_); edit_decimals(e, dec_);
+    e.group(Group::Digits);
+    int dec = has_drum_ ? drum_.decimals() : dec_, was = dec;
+    bool frame = framed_;
+    e(Prop::Readout, readout_); edit_decimals(e, dec); e(Prop::Framed, frame); shift_.edit(e);
+    if (dec != was) { dec_ = dec; if (has_drum_) drum_.format(places(sc_.lo, cyclic() ? 99999 : sc_.hi), dec); }
+    if (frame != framed_) framed(frame);
     e.zones(sc_.zone, sc_.zones, 6, sc_.lo, sc_.hi);
 }
 void LinearScale::edit(Editor& e) {
     e.group(Group::Scale);
     e(Prop::Signal, in_); e(Prop::Label, label); edit_scale(e, sc_);
-    e(Prop::Bar, bar_); e(Prop::Readout, readout_); edit_decimals(e, dec_);
+    e(Prop::Bar, bar_); e(Prop::Readout, readout_); edit_decimals(e, dec_); e(Prop::Framed, framed_);
     e.zones(sc_.zone, sc_.zones, 6, sc_.lo, sc_.hi);
 }
 void Tape::edit(Editor& e) {
@@ -117,15 +127,27 @@ void Tape::edit(Editor& e) {
     e(Prop::Signal, in_); e(Prop::Command, bug_); e(Prop::Trend, trend_); e(Prop::Label, label);
     e(Prop::Window, win_); e(Prop::Low, lo_); e(Prop::High, hi_);
     e(Prop::Mirrored, mirror_); e(Prop::Shaded, shaded_); e(Prop::Thousands, thousands_);
+    bool frame = framed_;
+    e(Prop::Framed, frame);
+    if (frame != framed_) framed(frame);
     e.zones(sc_.zone, sc_.zones, 6, lo_, hi_);
 }
 void CounterPointer::edit(Editor& e) {
     e.group(Group::Scale);
     e(Prop::Signal, in_); e(Prop::Command, cmd_); e(Prop::Label, label); e(Prop::High, turn_); e(Prop::Thousands, thousands_);
+    e.group(Group::Digits);
+    bool frame = framed_;
+    e(Prop::Framed, frame); shift_.edit(e);
+    if (frame != framed_) framed(frame);
 }
 void Readout::edit(Editor& e) {
     e.group(Group::Number);
-    e(Prop::Signal, in_); e(Prop::Label, label); edit_decimals(e, dec_); e(Prop::Thousands, thousands_); e(Prop::Framed, framed_);
+    e(Prop::Signal, in_); e(Prop::Label, label); edit_decimals(e, dec_); e(Prop::Thousands, thousands_);
+    bool drums = style_ == Digit::Drum, frame = framed_ || (drums && drum_.outlined()), was = frame;   // drums: the outline of their windows
+    e(Prop::Framed, frame);
+    if (frame == was) return;
+    framed_ = frame && !drums;
+    if (drums) drum_.outline(frame);
 }
 // Number of rows, keys or parts: more ones are filled with `fresh`. A negative or too large number is limited.
 template <class F> static void edit_items(Editor& e, int& n, int most, F fresh) {
@@ -152,6 +174,8 @@ void Attitude::edit(Editor& e) {
 void Hsi::edit(Editor& e) {
     e.group(Group::Compass);
     e(Prop::Signal, h_); e(Prop::Course, crs_); e(Prop::Deviation, dev_); e(Prop::Bearing, brg_); e(Prop::Command, bug_);
+    e.group(Group::Digits);
+    e(Prop::Framed, framed_); shift_.edit(e);
 }
 void SlipIndicator::edit(Editor& e) { e.group(Group::Horizon); e(Prop::Slip, in_); }
 void CompassArc::edit(Editor& e) { e.group(Group::Compass); e(Prop::Signal, h_); e(Prop::Command, b_); }
@@ -180,12 +204,15 @@ void EngineGauge::edit(Editor& e) {
     if (mode != old) { auto_ = mode == 2; if (mode == 0) nums_ = 0; }
     e(Prop::Unit, div_);
     if (!(absf(div_) > 1e-6f)) div_ = 1;
-    bool shown = !hidden_;
+    e(Prop::Wedge, wedge_); e(Prop::PointerColor, prole_); e(Prop::RingColor, ring_);
+    e.group(Group::Digits);
+    bool shown = !hidden_, frame = boxed_;
     e(Prop::Readout, shown); hidden_ = !shown;
     int dec = has_drum_ ? drum_.decimals() : dec_, was = dec;
     edit_decimals(e, dec);
     if (dec != was || range) { dec_ = dec; if (has_drum_) drum_.format(places(lo_, hi_), dec_); }
-    e(Prop::Framed, boxed_); e(Prop::ValueColor, vrole_); e(Prop::Wedge, wedge_); e(Prop::PointerColor, prole_); e(Prop::RingColor, ring_);
+    e(Prop::Framed, frame); shift_.edit(e); e(Prop::ValueColor, vrole_);
+    if (frame != boxed_) framed(frame);
     for (int i = 0; i < kMarks; ++i) {
         Limit& m = mark_[i];
         float at = m.at; Role ro = m.role; const SignalBase* s = m.in.s;
@@ -206,7 +233,11 @@ void StripGauge::edit(Editor& e) {
     float lo = lo_, hi = hi_;
     e(Prop::Low, lo_); e(Prop::High, hi_);
     if (lo != lo_ || hi != hi_) stretch(zone_, zones_, lo, hi, lo_, hi_);
-    e(Prop::Side, where_); edit_decimals(e, dec_); e(Prop::ValueColor, vrole_); e(Prop::Arrow, arrow_); e(Prop::PointerColor, prole_);
+    e(Prop::Side, where_); edit_decimals(e, dec_);
+    bool frame = boxed(), was = frame;
+    e(Prop::Framed, frame);
+    if (frame != was) framed(frame);
+    e(Prop::ValueColor, vrole_); e(Prop::Arrow, arrow_); e(Prop::PointerColor, prole_);
     for (int i = 0; i < 4; ++i) {
         Zone& m = lim_[i];
         Zone old = m;
@@ -234,6 +265,7 @@ void SketchCore::edit(Editor& e) {
             if (below != q.limit) q.low = true;         // turns amber below this value
         }
         if (line) e(Prop::Weight, q.dec);
+        if (box) { bool frame = !q.plus; e(Prop::Framed, frame); q.plus = !frame; }
         if (q.k == Kind::Arrow) { int d = q.w; e(Prop::Direction, d); q.w = int16_t(d & 3); }
         if (q.k == Kind::Valve) { bool up = q.w != 0; e(Prop::Upright, up); q.w = up; }
         e(Prop::Color, q.role);

@@ -97,6 +97,8 @@ Rechts steht für jede Skala, jeden farbigen Bereich, jede Zahl und jeden Text e
 - In Texten beginnt `|` eine zweite Zeile, `^` druckt das Gradzeichen.
 - **Rollende Ziffern** gilt nur für dieses Instrument: wie in der Kopfleiste, aus, rollt und rastet ein, oder stufenlos.
 - Ohne Haken bei **Als Ganzes skalieren** lassen sich Breite und Höhe frei ziehen. Schrift wird dabei nicht verzerrt, Rundanzeigen bleiben rund.
+- **Ziffernblock** gibt es bei allen Rundinstrumenten: **Nach rechts** und **Nach unten** verschieben die Zahl, **Größer** ändert ihre Größe, jeweils von −100 bis +100 %. 0 ist der vorgesehene Platz. Mehr dazu unter [Ziffern verschieben](#ziffern-verschieben-größe-und-rahmen-ändern).
+- **Rahmen** schaltet den Rahmen um eine Zahl an oder ab, bei jedem Instrument mit Ziffernblock.
 - Rahmen um Zahlen wachsen mit der Zahl. Reicht der Platz nicht, wird die Schrift kleiner.
 
 #### Eigene Signale, Schalter und Alarme
@@ -549,6 +551,32 @@ void skalen() {
     display.add(LinearScale{egt}.horizontal().bar().range(0, 1000).warning(850).readout()).place(0, 300);
 }
 ```
+
+### Ziffern verschieben, Größe und Rahmen ändern
+
+Bei allen Rundinstrumenten lässt sich der Ziffernblock verschieben und skalieren, zum Beispiel damit er besser in ein rundes Display passt:
+
+```cpp
+void rund() {
+    display.add(EngineDial{egt}.range(0, 1000).named("EGT").digits(-26, -8, 50).framed(false)).at({0, 0, 240, 240});
+    display.add(Dial{rpm}.readout().digits(0, -20)).at({240, 0, 240, 240});       // nur nach oben
+    display.add(Hsi{hdg}.set(Prop::NumberSize, 30)).at({0, 240, 240, 240});       // dasselbe als Eigenschaft
+}
+```
+
+`digits(rechts, unten, größer)`, jeweils −100 bis +100, ohne Aufruf bleibt alles am vorgesehenen Platz:
+
+| Wert | Bedeutung |
+| --- | --- |
+| `rechts`, `unten` | Prozent der Breite und Höhe des Instruments, negativ = links, oben |
+| `größer` | 0 = vorgesehene Größe, 100 = doppelt, −50 = halb, −100 = ausgeblendet |
+
+- Der Block bleibt immer ganz im Instrument. Am Rand hält er an, und passt er nicht, wird er kleiner.
+- Hinter verschobenen Ziffern ist die Skala verdeckt, die Beschriftung weicht aus.
+- Unter der Mindestgröße der Norm oder bei kaum unterscheidbaren Schriftgrößen erscheint ein Hinweis im Normbericht.
+- Das gilt für `Dial`, `ArcScale`, `CounterPointer`, `Hsi`, `EngineGauge` und `EngineDial`, mit springenden und rollenden Ziffern und mit Trommeln.
+
+`framed(false)` nimmt den Rahmen weg, `framed()` zeichnet ihn. Das geht bei jedem Ziffernblock, auch bei Bändern, Skalen, `Readout`, `ValueField` und einem `Drum`, dort mit `outline(false)`. In fertigen Gruppen heißt die Eigenschaft `Prop::Framed`.
 
 ### Zahlen und Text
 

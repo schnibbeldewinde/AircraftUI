@@ -104,9 +104,11 @@ details.prop > summary::before { content: "▸"; width: .8em; }
 details.prop[open] > summary::before { content: "▾"; }
 details.prop > summary span { flex: 1; min-width: 0; text-align: right; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 details.prop.own > summary { font-weight: 600; }
-details.prop > .row { padding-left: 1.2em; }
+details.prop > .row, details.prop > .percent { padding-left: 1.2em; }
 .pair > select, .pair > input[type=text] { min-width: 0; flex: 1; }
 .pair > .back { padding: 0 7px; flex: none; }
+.percent > input[type=range] { width: 100%; margin: 0 0 6px; }
+.percent .pair > input { flex: 1; min-width: 0; }
 .shelf { width: 100%; }
 .placed .ic,.placed .rm{padding:3px 0!important;text-align:center}
 nav .placed .ic{opacity:.55}

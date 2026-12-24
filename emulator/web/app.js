@@ -87,7 +87,7 @@ const FLAG_CPP = [], FLAGS = [];   // switches of the core, filled at the start
 // Properties of finished instruments. Names, types and values come from the core (RMUI_PROPS in edit.hpp); here are only the German words.
 const PROP_DE = {
   Signal: "Signal", Command: "Sollwert", Pitch: "Längsneigung", Bank: "Querneigung", Slip: "Schieben", Course: "Sollkurs", Deviation: "Ablage", Bearing: "Peilung", Trend: "Trend", Label: "Beschriftung",
-  Low: "Skala von", High: "Skala bis", Step: "Teilung", Numerals: "Skalenzahlen", Unit: "Skalenzahlen geteilt durch", Window: "Sichtbarer Bereich", Readout: "Zahlenwert anzeigen", Decimals: "Nachkommastellen", Framed: "Rahmen um den Wert",
+  Low: "Skala von", High: "Skala bis", Step: "Teilung", Numerals: "Skalenzahlen", Unit: "Skalenzahlen geteilt durch", Window: "Sichtbarer Bereich", Readout: "Zahlenwert anzeigen", Decimals: "Nachkommastellen", Framed: "Rahmen", NumberX: "Nach rechts, %", NumberY: "Nach unten, %", NumberSize: "Größer, %",
   ValueColor: "Farbe des Werts", Plus: "Pluszeichen", Below: "Gelb unter", Side: "Zahlenwert", Wedge: "Fläche statt Zeiger", Bar: "Balken", Arrow: "Pfeil statt Dreieck", PointerColor: "Farbe des Zeigers", PointerFrom: "Zeiger von, ‰", PointerTo: "Zeiger bis, ‰", RingColor: "Farbe der Skala",
   ZoneFrom: "Von", ZoneTo: "Bis", ZoneColor: "Farbe", LimitAt: "Bei", LimitSignal: "Folgt Signal", LimitColor: "Farbe", LimitMark: "Form", Mirrored: "Striche links", Shaded: "Grauer Hintergrund", Thousands: "Tausendertrennung", Ladder: "Nur Linien (HUD)", Round: "Rund", BankScale: "Querneigungsskala",
   Degrees: "Sichtbare Grad", Lamps: "Lampen", Value: "Wert beim Drücken", Text: "Text", Action: "Handlung", Result: "Text, wenn erledigt", Color: "Farbe", Flag: "Schalter", Size: "Schriftgröße, Faktor", Align: "Ausrichtung", Weight: "Strichstärke", Direction: "Richtung", Upright: "Senkrechte Leitung",
@@ -96,7 +96,7 @@ const PROP_DE = {
   Alert: "Alarm", Level: "Stufe", Look: "Aussehen", Unlit: "Dunkle Felder zeigen", Filled: "Gefüllt", FillColor: "Füllfarbe", Lined: "Umriss", Dashed: "Gestrichelt", Corner: "Ecken rund, ‰", Closed: "Geschlossen", Smooth: "Geglättet", Head: "Pfeilspitze", Motion: "Wirkung", Angle: "Gedreht, °",
   ShownBy: "Sichtbar nach Signal", ShownBelow: "sichtbar unter",
 };
-const GROUP_DE = { Gauge: "Anzeige", Strip: "Kurzskala", Tape: "Band", Horizon: "Horizont", Compass: "Kompass", Scale: "Skala", Zone: "Bereich", Limit: "Marke", Frame: "Geometrie", Caption: "Text", Number: "Zahl", Clock: "Uhr", Line: "Linie", Box: "Rahmen", Area: "Fläche", Tile: "Meldefeld", Arrow: "Pfeil", Valve: "Ventil", List: "Liste", Row: "Zeile", Keys: "Tasten", Key: "Taste", Alerts: "Meldungen", Alert: "Meldung", Shape: "Form", Point: "Punkt", Lamp: "Lampe", Chart: "Diagramm", Map: "Karte", Part: "Teil" };
+const GROUP_DE = { Gauge: "Anzeige", Strip: "Kurzskala", Tape: "Band", Horizon: "Horizont", Compass: "Kompass", Scale: "Skala", Zone: "Bereich", Limit: "Marke", Frame: "Geometrie", Caption: "Text", Digits: "Ziffernblock", Number: "Zahl", Clock: "Uhr", Line: "Linie", Box: "Rahmen", Area: "Fläche", Tile: "Meldefeld", Arrow: "Pfeil", Valve: "Ventil", List: "Liste", Row: "Zeile", Keys: "Tasten", Key: "Taste", Alerts: "Meldungen", Alert: "Meldung", Shape: "Form", Point: "Punkt", Lamp: "Lampe", Chart: "Diagramm", Map: "Karte", Part: "Teil" };
 const ROLES = ["Background", "Primary", "Secondary", "Command", "Normal", "Caution", "Warning", "Advisory", "OnAlert", "Sky", "Ground", "Shade"];
 const ROLES_DE = ["Hintergrund", "Weiß", "Grau", "Magenta", "Grün", "Gelb", "Rot", "Cyan", "Schwarz auf Meldung", "Himmel", "Boden", "Dunkelgrau"];
 const CHOICES = {   // German words, C++ names
@@ -446,8 +446,9 @@ function saveKit(step) {
 const storeKit = () => { try { localStorage.setItem("rmui-kit", hist.now); } catch { } };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function changeTag(a, b) {
+  const props = (x, y) => { const text = q => JSON.stringify(q), p = (x || []).map(text), q = (y || []).map(text); return [...new Set([...p.filter(t => !q.includes(t)), ...q.filter(t => !p.includes(t))].map(t => JSON.parse(t).slice(0, 2).join("")))].join(); };
   if (a.items.length !== b.items.length) return "";
-  return ["panel", "options", "signals", "flags", "ints", "alerts"].filter(k => !same(a[k], b[k])).join() + "|" + b.items.map((e, i) => same(e, a.items[i]) ? "" : i + Object.keys(e).filter(k => !same(e[k], a.items[i][k])).join()).join("");
+  return ["panel", "options", "signals", "flags", "ints", "alerts"].filter(k => !same(a[k], b[k])).join() + "|" + b.items.map((e, i) => same(e, a.items[i]) ? "" : i + Object.keys(e).filter(k => !same(e[k], a.items[i][k])).map(k => k === "props" ? k + ":" + props(a.items[i].props, e.props) : k).join()).join("");
 }
 function travel(from, to) {
   if (state.mode !== "kit" || !from.length) return;
@@ -773,7 +774,7 @@ function kitTab() {
   const rolling = row("Rollende Ziffern", select(ROLLS, e.roll || 0, v => { if (v) e.roll = v; else delete e.roll; kitChanged(true); }));
   if (e.kind >= SINGLES) {
     const list = readProps(i);
-    if (list.some(q => ["Number", "Clock", "Gauge", "Strip", "Tape"].includes(q.g) || q.g === "Row" && q.name === "Decimals")) out.push(rolling);
+    if (list.some(q => ["Digits", "Number", "Clock", "Gauge", "Strip", "Tape"].includes(q.g) || q.g === "Row" && q.name === "Decimals")) out.push(rolling);
     out.push(row("Schriftgröße", slider(e.text, 0.3, 3, 0.05, x => fmt(x * 100) + " %", v => set("text", v))), ...propTab(e, list), order, msg, io);
     return out;
   }
@@ -815,12 +816,13 @@ function kitTab() {
   if (DIGITS.includes(e.kind)) out.push(rolling);
   out.push(row("Schriftgröße", slider(e.text, 0.3, 3, 0.05, x => fmt(x * 100) + " %", v => set("text", v))));
   const covered = COVERED[f.includes("s") ? "s" : f.includes("z") ? "z" : e.kind === 15 || e.kind === 16 ? "o" : ""] || [];
-  out.push(...propTab(e, readProps(i).filter(q => !covered.includes(q.name))), order, msg, io);
+  out.push(...propTab(e, readProps(i).filter(q => !covered.includes(q.name) || q.g === "Digits" && (q.name === "Decimals" || !f.includes("r")))), order, msg, io);
   return out;
 }
 // Properties that the fields above already set.
 const ZONES = ["ZoneFrom", "ZoneTo", "ZoneColor"];
 const COVERED = { s: ["Signal", "Command", "Label", "Low", "High", "Step", "Readout", "Decimals", "Bar", "Mirrored", "Window", "Side", ...ZONES], z: ["Signal"], o: ["Round", "Ladder"] };
+const SHIFTS = ["NumberX", "NumberY", "NumberSize"];   // percent, -100 to 100
 const readProps = i => Array.from({ length: W.kit_props(i) }, (_, k) => { const [p, n, g, no, v, inst, nth] = [0, 1, 2, 3, 4, 5, 6].map(x => W.kit_prop(k, x)); return { inst, nth, name: props[p][0], type: props[p][1], n, g: groups[g], no, v, t: props[p][1] === T.Text ? str(W.kit_prop_text(k)).replaceAll("\n", "|") : "" }; });
 const signalSelect = (v, on, none, key) => { const s = el("select", { "data-k": key, onchange: x => on(x.target.value) }, none ? el("option", { value: "" }, "keins") : null, ...sigOptions()); s.value = v; return s; };
 // One section per scale, coloured range, text ... Changed fields carry a button that takes the change back.
@@ -829,6 +831,13 @@ function propTab(e, list) {
   const sets = [], used = {}, open = state.open ??= new Set();
   for (const q of list) { if (sets.at(-1)?.no !== q.no) sets.push({ no: q.no, g: q.g, list: [] }); sets.at(-1).list.push(q); }
   const own = q => (e.props || []).some(p => p[0] === q.name && p[1] === q.n);
+  // Slider and number for the same property. While dragging only the picture follows; the panel is rebuilt afterwards, or the slider would vanish under the pointer.
+  const percent = (q, title, back) => {
+    const key = q.name + q.n, limit = v => clampN(Math.round(v * 10) / 10, -100, 100), live = v => { changeKept(e, () => putProp(e, q.name, q.n, v)); kitChanged(false); };
+    const box = el("input", { type: "number", min: -100, max: 100, step: 1, "data-k": key, "aria-label": title, value: +q.v.toFixed(1), onchange: x => { const v = parseFloat(x.target.value); if (Number.isFinite(v)) setProp(e, q.name, q.n, limit(v)); } });
+    const bar = el("input", { type: "range", min: -100, max: 100, step: 1, "data-k": key + "r", "aria-label": title, value: q.v, oninput: x => { box.value = x.target.value; live(+x.target.value); }, onchange: x => setProp(e, q.name, q.n, +x.target.value) });
+    return el("div", { class: "percent" }, el("div", { class: "row" }, el("span", {}, title), el("span", { class: "pair" }, box, back)), bar);
+  };
   const field = (q, title) => {
     const key = q.name + q.n, on = v => setProp(e, q.name, q.n, v), num = (step, o = {}) => el("input", { type: "number", step, "data-k": key, value: +q.v.toFixed(3), onchange: x => { const v = parseFloat(x.target.value); if (Number.isFinite(v)) on(v); }, ...o });
     const pick = (names, v) => { const s = el("select", { "data-k": key, onchange: x => on(+x.target.value) }, ...names.map((t, j) => el("option", { value: j }, t))); s.value = v; return s; };
@@ -838,6 +847,7 @@ function propTab(e, list) {
       : q.type === T.Switch ? el("input", { type: "checkbox", "data-k": key, checked: q.v > 0, onchange: x => on(+x.target.checked) }) : q.type === T.Color ? pick(ROLES_DE.map((t, j) => j ? t : q.g === "Zone" || q.g === "Limit" ? "keine" : ["Alert", "Lamp"].includes(q.g) ? "nach Stufe" : q.g === "Key" || e.kind === 55 ? "ohne" : t), q.v)
       : q.type === T.Flag ? flags() : q.type === T.Variable ? named(intList().map(j => [INTS[j], intLabel(j)]), INTS[q.v] ?? "") : q.name === "Alert" ? named(alertsNow().map(a => [a.id, a.text]), q.v) : q.type === T.Choice ? pick(CHOICES[q.name][0], q.v) : num(q.type === T.Whole ? 1 : "any", q.name === "Decimals" ? { min: 0, max: 3 } : q.name === "Items" ? { min: 1 } : {});
     const back = own(q) ? el("button", { class: "back", title: "Wie im Original", "aria-label": title + " zurücksetzen", onclick: ev => { ev.preventDefault(); on(undefined); } }, "↺") : null;
+    if (SHIFTS.includes(q.name)) return percent(q, title, back);
     return row(title, el("span", { class: "pair" }, c, back));
   };
   const out = [el("h2", {}, "Eigenschaften")], spare = {};
@@ -847,7 +857,7 @@ function propTab(e, list) {
     if (empty) { const tag = s.g + list.findLast(q => q.no < s.no && q.g !== "Zone" && q.g !== "Limit")?.no; if (spare[tag]) continue; spare[tag] = true; }   // only one free section or mark per scale
     used[s.g] = (used[s.g] || 0) + 1;
     const many = sets.filter(q => q.g === s.g).length > 1, seen = {}, sig = s.list.find(q => q.type === T.Signal && q.v >= 0), word = s.list.find(q => q.type === T.Text && q.t);
-    const hint = empty ? "hinzufügen" : zone ? `${fmt(s.list[0].v, s.list[0].v % 1 ? 1 : 0)}, ${ROLES_DE[color.v]}` : word ? word.t : sig ? umlaut(str(W.signal_text(sig.v, 1))) : "";
+    const hint = empty ? "hinzufügen" : zone ? `${fmt(s.list[0].v, s.list[0].v % 1 ? 1 : 0)}, ${ROLES_DE[color.v]}` : s.g === "Digits" ? (s.list.some(own) ? "geändert" : "Ort, Größe, Rahmen") : word ? word.t : sig ? umlaut(str(W.signal_text(sig.v, 1))) : "";
     const fields = s.list.map((q, k) => {
       const same = s.list.filter(x => x.name === q.name).length > 1, nth = seen[q.name] = (seen[q.name] || 0) + 1;
       const title = q.name === "Size" && SHAPES.includes(e.kind) ? "Strichstärke" : s.g === "List" ? { Label1: "Titel", Label2: "Wort links", Color1: "Farbe des Titels", Color2: "Farbe offener Schritte" }[q.name + nth] || PROP_DE[q.name] : s.g === "Number" && e.kind === 47 ? { Text1: "Name", Text2: "Einheit", Color1: "Farbe des Namens", Color2: "Farbe der Zahl", Color3: "Farbe der Einheit", Color4: "Farbe des Rahmens" }[q.name + nth] || PROP_DE[q.name] : (PROP_DE[q.name] || q.name) + (same ? " " + nth : "");

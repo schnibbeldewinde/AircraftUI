@@ -17,7 +17,7 @@ eval(code + `
   kitChanged = () => applyKit();
   const out = [], sums = [], kinds = [], plain = setupCode();
   const other = (q, k) => q.type === T.Signal ? sigIds[(k * 7 + 3) % own.sig] : q.type === T.Flag ? FLAG_CPP[k % 7] : q.type === T.Variable ? INTS[k % own.num] : q.type === T.Text ? "T" + k : q.type === T.Switch ? +!q.v : q.type === T.Color ? 1 + k % 7
-    : q.type === T.Choice ? k % CHOICES[q.name][0].length : q.name === "Decimals" ? k % 3 : q.name === "Items" ? Math.min(q.v + 1, 8) : q.type === T.Whole ? Math.round(q.v * .9) + 1 : q.v * 1.25 + (q.name === "Low" ? 0 : 1);
+    : SHIFTS.includes(q.name) ? { NumberX: 18, NumberY: -12, NumberSize: 35 }[q.name] : q.type === T.Choice ? k % CHOICES[q.name][0].length : q.name === "Decimals" ? k % 3 : q.name === "Items" ? Math.min(q.v + 1, 8) : q.type === T.Whole ? Math.round(q.v * .9) + 1 : q.v * 1.25 + (q.name === "Low" ? 0 : 1);
   const pixels = () => new Uint8Array(W.memory.buffer, W.framebuffer(), W.panel_get(0) * W.panel_get(1) * 4).slice();
   const shot = (own = "") => {
     applyKit(); W.demo(7); W.render(7000);

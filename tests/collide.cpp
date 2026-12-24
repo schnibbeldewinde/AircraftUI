@@ -85,6 +85,43 @@ int main() {
             }
         }
     }
+    // Digits moved and resized by the user: nothing runs through them, and they stay inside their instrument.
+    static Signal<Degrees> hdg{{0, 360, 0}};
+    static const float spots[][3] = {{0, 0, 40}, {0, 0, 100}, {0, 0, -40}, {30, -20, 0}, {-30, 25, 60}, {100, 100, 0}, {-100, -100, 50}, {0, -28, 80}, {-100, 100, 100}, {12, 3, -60}};
+    for (int kind = 0; kind < 12; ++kind) for (auto& q : spots) for (int framed = 0; framed < 2; ++framed) for (int place = 0; place < 2; ++place) {
+        Options o; o.viewing_mm = 300; o.rolling_digits = true;
+        d.clear_pages(); d.options(o);
+        const Rect r = place ? Rect{100, 60, 220, 300} : Rect{40, 40, 400, 400};
+        auto put = [&](auto g) { d.page(0).add(g.at(r).digits(q[0], q[1], q[2]).framed(framed)); };
+        switch (kind) {
+            case 0: put(EngineGauge{v}.scale(0, 1000).readout(0, 500, 600, 400, 200)); break;
+            case 1: put(EngineDial{v}.range(0, 1000).named("EGT")); break;
+            case 2: put(Dial{v}.scale(0, 1000).readout().named("RPM")); break;
+            case 3: put(Dial{v}.scale(0, 1000).readout()); break;
+            case 4: put(Dial{v}.scale(-1000, 1000).readout().named("VS")); break;
+            case 5: put(Dial{v}.revolution(1000).second_pointer(10000).readout()); break;
+            case 6: put(ArcScale{v}.scale(0, 1000).readout().named("N1")); break;
+            case 7: put(CounterPointer{v}.revolution(1000).thousands()); break;
+            case 8: put(Hsi{hdg}); break;
+            case 9: put(Dial{hdg}.azimuth().readout()); break;
+            case 10: put(Dial{hdg}.moving_card().readout()); break;
+            default: put(EngineDial{v}.range(0, 10).drum(Drum{2, 1}.bare())); break;
+        }
+        d.begin();
+        static const float parts[] = {0, 0.1234f, 0.5f, 0.87f, 0.99999f, 1};
+        int hits = 0;
+        for (float k : parts) {
+            found.clear(); v.set((kind == 11 ? 10 : 1000) * k); hdg.set(360 * k); d.render(1000);
+            for (size_t m = 0; m < found.size(); ++m) {
+                Rect a = found[m];
+                int c = 0;
+                if (a.x < r.x - 1 || a.y < r.y - 1 || a.right() > r.right() + 1 || a.bottom() > r.bottom() + 1) c = 9999;
+                else for (int y = a.y; y < a.bottom(); ++y) for (int x = a.x; x < a.right(); ++x) { const uint8_t* p = panel.rgba() + (y * 480 + x) * 4; c += p[0] > 40 || p[1] > 40 || p[2] > 40; }
+                if (c && !hits++) { printf("moved: kind %d at %g %g %g, framed %d, place %d, value part %g  %d,%d %dx%d  %d\n", kind, double(q[0]), double(q[1]), double(q[2]), framed, place, double(k), a.x, a.y, a.w, a.h, c); ++bad; }
+            }
+            if (found.empty() && !hits++) { printf("moved: kind %d shows no digits\n", kind); ++bad; }
+        }
+    }
     printf("%d collisions\n", bad);
     return bad != 0;
 }

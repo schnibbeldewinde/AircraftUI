@@ -19,7 +19,7 @@ enum class Roll : uint8_t { Inherit, Off, Snap, Smooth };   // Snap: roll to the
 #define RMUI_PROPS(P) \
     P(Items, Whole) P(Signal, Signal) P(Command, Signal) P(Pitch, Signal) P(Bank, Signal) P(Slip, Signal) P(Course, Signal) P(Deviation, Signal) P(Bearing, Signal) P(Trend, Signal) P(Sweep, Signal) \
     P(Label, Text) P(Low, Number) P(High, Number) P(Step, Number) P(Numerals, Choice) P(Unit, Number) P(Window, Number) \
-    P(Readout, Switch) P(Decimals, Whole) P(Places, Whole) P(Framed, Switch) P(ValueColor, Color) P(Plus, Switch) P(Below, Number) P(Side, Choice) \
+    P(Readout, Switch) P(Decimals, Whole) P(Places, Whole) P(Framed, Switch) P(NumberX, Number) P(NumberY, Number) P(NumberSize, Number) P(ValueColor, Color) P(Plus, Switch) P(Below, Number) P(Side, Choice) \
     P(Wedge, Switch) P(Bar, Switch) P(Arrow, Switch) P(PointerColor, Color) P(PointerFrom, Whole) P(PointerTo, Whole) P(RingColor, Color) \
     P(ZoneFrom, Number) P(ZoneTo, Number) P(ZoneColor, Color) P(LimitAt, Number) P(LimitSignal, Signal) P(LimitColor, Color) P(LimitMark, Choice) \
     P(Mirrored, Switch) P(Shaded, Switch) P(Thousands, Switch) P(Ladder, Switch) P(Round, Switch) P(BankScale, Switch) P(Degrees, Number) P(Lamps, Switch) P(Target, Variable) P(Value, Whole) \
@@ -34,7 +34,7 @@ enum class Prop : uint8_t { RMUI_PROPS(RMUI_NAME) Count };
 enum class PropType : uint8_t { Signal, Text, Number, Whole, Switch, Color, Flag, Choice, Variable };
 
 // What the following properties belong to; only for tools that show them.
-#define RMUI_GROUPS(X) X(Gauge) X(Strip) X(Tape) X(Horizon) X(Compass) X(Scale) X(Zone) X(Limit) X(Frame) X(Caption) X(Number) X(Clock) X(Line) X(Box) X(Area) X(Tile) X(Arrow) X(Valve) X(List) X(Row) X(Keys) X(Key) X(Alerts) X(Alert) X(Shape) X(Point) X(Lamp) X(Chart) X(Map) X(Part)
+#define RMUI_GROUPS(X) X(Gauge) X(Strip) X(Tape) X(Horizon) X(Compass) X(Scale) X(Zone) X(Limit) X(Frame) X(Caption) X(Digits) X(Number) X(Clock) X(Line) X(Box) X(Area) X(Tile) X(Arrow) X(Valve) X(List) X(Row) X(Keys) X(Key) X(Alerts) X(Alert) X(Shape) X(Point) X(Lamp) X(Chart) X(Map) X(Part)
 #define RMUI_NAME(name) name,
 enum class Group : uint8_t { RMUI_GROUPS(RMUI_NAME) Count };
 #undef RMUI_NAME

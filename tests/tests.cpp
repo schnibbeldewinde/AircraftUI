@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <limits>
 
 #include "../emulator/wasm/virtual_panel.hpp"
@@ -599,8 +600,88 @@ static void flat_fields() {   // lettering shrinks in both directions and never 
     }
 }
 
+static void moved_digits() {   // digits of round gauges: place, size and frame, for every way of counting
+    static Signal<Percent> v{{-1000000, 1000000, 0}};
+    static Signal<Degrees> h{{0, 360, 0}};
+    panel.configure(big());
+    static Disp d(panel);
+    const Rect r{60, 60, 360, 360};
+    auto shot = [&](auto g, Roll roll, bool quiet = false) {
+        Options o; o.viewing_mm = 300;
+        d.clear_pages(); d.options(o);
+        d.page(0).add(g.at(r).rolling(roll));
+        d.begin(); v.set(73); h.set(73); d.render(100000); d.render(200000);
+        if (!quiet) for (int y = 0, stray = 0; y < 480; ++y) for (int x = 0; x < 480; ++x) if (x < r.x || y < r.y || x >= r.right() || y >= r.bottom()) { const uint8_t* p = panel.rgba() + (y * 480 + x) * 4; if (p[0] | p[1] | p[2]) { if (!stray++) CHECK(!"drawn outside of the instrument"); } }
+        return fb_hash(panel);
+    };
+    auto all = [&](const char* name, auto make, bool frame_first) {
+        for (Roll roll : {Roll::Off, Roll::Snap, Roll::Smooth}) {
+            uint32_t plain = shot(make(), roll);
+            auto fails = [&](const char* what) { printf("  %s, roll %d: %s\n", name, int(roll), what); return false; };
+            CHECK(shot(make().digits(0, 0, 0), roll) == plain || fails("digits(0, 0) moves something"));
+            CHECK(shot(make().digits(20, 0), roll) != plain || fails("x"));
+            CHECK(shot(make().digits(0, -20), roll) != plain || fails("y"));
+            CHECK(shot(make().digits(0, 0, 50), roll) != plain || fails("larger"));
+            CHECK(shot(make().digits(0, 0, -50), roll) != plain || fails("smaller"));
+            uint32_t none = shot(make().digits(0, 0, -100), roll);
+            CHECK(none != plain || fails("not hidden"));
+            CHECK(none == shot(make().digits(33, 12, -100), roll) || fails("hidden digits leave something behind"));
+            CHECK(shot(make().set(Prop::NumberX, 20).set(Prop::NumberY, -10).set(Prop::NumberSize, 30), roll) == shot(make().digits(20, -10, 30), roll) || fails("properties"));
+            uint32_t on = shot(make().framed(), roll), off = shot(make().framed(false), roll);
+            CHECK(on != off || fails("frame"));
+            CHECK((frame_first ? on : off) == plain || fails("frame by design"));
+            CHECK(shot(make().set(Prop::Framed, !frame_first), roll) == (frame_first ? off : on) || fails("frame as property"));
+            CHECK(shot(make().digits(1000, -1000, 1000), roll) == shot(make().digits(100, -100, 100), roll) || fails("limits"));
+            // Whatever the user does, the frame rate and the digits survive: extreme values in all combinations.
+            for (float x : {-100.0f, 37.0f, 100.0f}) for (float y : {-100.0f, 100.0f}) for (float k : {-94.0f, 100.0f}) shot(make().digits(x, y, k).framed(x > 0), roll);
+        }
+    };
+    all("Dial", [] { return Dial{v}.scale(0, 100).readout().named("RPM"); }, false);
+    all("Dial +/-", [] { return Dial{v}.scale(-100, 100).readout(); }, false);
+    all("Dial, turns", [] { return Dial{v}.revolution(1000).readout(); }, false);
+    all("Dial, azimuth", [] { return Dial{h}.azimuth().readout(); }, false);
+    all("Dial, card", [] { return Dial{h}.moving_card().readout(); }, false);
+    all("Dial, drum", [] { return Dial{v}.scale(0, 100).drum(Drum{3}); }, true);
+    all("Dial, glass drum", [] { return Dial{v}.scale(0, 100).drum(Drum{3}.glass().smooth()); }, true);
+    all("ArcScale", [] { return ArcScale{v}.scale(0, 100).readout().named("N1"); }, false);
+    all("EngineGauge", [] { return EngineGauge{v}.scale(0, 100).readout(0, 500, 600, 400, 200); }, true);
+    all("EngineDial", [] { return EngineDial{v}.range(0, 100).named("EGT"); }, true);
+    all("EngineDial, drum", [] { return EngineDial{v}.range(0, 100).drum(Drum{3, 1}.bare()); }, true);
+    all("CounterPointer", [] { return CounterPointer{v}.revolution(100); }, false);
+    all("CounterPointer, drum", [] { return CounterPointer{v}.revolution(100).drum(Drum{3}.glass()); }, true);
+    all("Hsi", [] { return Hsi{h}; }, true);
+    // The other number blocks: only the frame.
+    auto frame = [&](const char* name, auto make, bool by_design) {
+        for (Roll roll : {Roll::Off, Roll::Snap, Roll::Smooth}) {
+            uint32_t plain = shot(make(), roll), other = shot(make().set(Prop::Framed, !by_design), roll);
+            CHECK(plain != other || (printf("  %s, roll %d\n", name, int(roll)), false));
+            CHECK(shot(make().set(Prop::Framed, by_design), roll) == plain);
+            CHECK(shot(make().framed(!by_design), roll) == other || (printf("  %s, roll %d: framed()\n", name, int(roll)), name[0] == 'R'));   // a drum readout has two frames
+        }
+    };
+    frame("Tape", [] { return Tape{v}.window(100); }, true);
+    frame("Tape, horizontal", [] { return Tape{v}.horizontal().window(100); }, true);
+    frame("Tape, heading", [] { return Tape{h}.heading(); }, true);
+    frame("Tape, drum", [] { return Tape{v}.window(100).drum(Drum{3}.glass().smooth()); }, true);
+    frame("LinearScale", [] { return LinearScale{v}.scale(0, 100).readout(); }, false);
+    frame("LinearScale, horizontal", [] { return LinearScale{v}.horizontal().scale(0, 100).readout(); }, false);
+    frame("StripGauge below", [] { return StripGauge{v}.scale(0, 100).readout(StripGauge::Value::Below); }, false);
+    frame("StripGauge left", [] { return StripGauge{v}.scale(0, 100).readout(StripGauge::Value::Left); }, true);
+    frame("StripGauge right", [] { return StripGauge{v}.scale(0, 100).readout(StripGauge::Value::Right); }, true);
+    frame("Readout", [] { return Readout{v}; }, false);
+    frame("Readout, drum", [] { return Readout{v}.style(Digit::Drum); }, true);
+    frame("Readout, own drum", [] { return Readout{v}.drum(Drum{4}.glass()); }, true);
+    frame("ValueField", [] { return ValueField{"EGT", v, 4, 0, Role::Normal, true}; }, true);
+    auto boxed = [](bool on) { Symbol y; y.box(0, 0, 1000, 1000).value(900, 500, v); return y.set(Prop::Framed, on); };
+    CHECK(shot(boxed(true), Roll::Off) != shot(boxed(false), Roll::Off));
+    // Too small digits, or sizes that can hardly be told apart, are reported.
+    shot(Dial{v}.scale(0, 100).readout().digits(0, 0, -70), Roll::Off); CHECK(has(d.report(), Rule::TextHeight));
+    shot(Dial{v}.scale(0, 100).readout().digits(0, 0, 20), Roll::Off); CHECK(has(d.report(), Rule::SizeRatio));
+    shot(Dial{v}.scale(0, 100).readout().digits(10, 10, 60), Roll::Off); CHECK(!has(d.report(), Rule::SizeRatio) && !has(d.report(), Rule::TextHeight));
+}
+
 int main(int argc, char** argv) {
-    flat_fields();
+    flat_fields(); moved_digits();
     drawings(); taken_apart();
     drum_motion(); rolling_digits(); keys_and_reasons();
     clock_overflow(); numbers(); signals(); alerts(); rules(); single_parts(); settings(); link(); rendering(); blocks(); failure_flags();

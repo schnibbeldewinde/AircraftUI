@@ -186,6 +186,7 @@ void Hsi::layout(const Style& s, Report& r) {
     numeral_ = rn_ * 0.5236f >= tw * 0.85f + s.gap ? 30 : 90;
     if (numeral_ > 30) r.add(Rule::HeadingNumerals, 90, 30);
     if (s.opt->mark_scale < 0.99f) r.add(Rule::MarkSize, 27 * s.opt->mark_scale, 27);
+    shift_.check(s, r, th);
     if (rn_ < th * 1.5f) r.add(Rule::DoesNotFit, rn_ / s.ppa, th * 1.5f / s.ppa);
 }
 void Hsi::latch(uint32_t now, const Style& s) {
@@ -239,15 +240,21 @@ void Hsi::draw(Canvas& c, const Style& s) const {
     c.line({o.x - k, o.y - k * 0.1f}, {o.x + k, o.y - k * 0.1f}, s.major_w, Role::Primary);
     c.line({o.x - k * 0.4f, o.y + k * 0.8f}, {o.x + k * 0.4f, o.y + k * 0.8f}, s.major_w, Role::Primary);
     c.line({o.x, o.y - R_ - s.arc(8)}, {o.x, o.y - R_ + s.major_len}, s.major_w * 1.5f, Role::Command);
+    if (shift_.hidden()) return;
     float bw = Canvas::text_width("360", th) + th * 0.8f, by = o.y - R_ - s.arc(10) - th * 0.75f;
     Rect b{iround(o.x - bw / 2), iround(by - th * 0.7f), iround(bw), iround(th * 1.4f)};
+    if (shift_.any()) {
+        float k;
+        b = shift_.apply({b.cx(), b.cy()}, float(b.w), float(b.h), 0, bounds, k);
+        th *= k;
+    }
     c.fill(b, Role::Background);
-    c.frame(b, iround(max(1.0f, s.hair)), Role::Primary);
+    if (framed_) c.frame(b, iround(max(1.0f, s.hair)), Role::Primary);
     Number f;
     f.wrap = true; f.room = 0.7f - (max(1.0f, s.hair) + 2) / th;
     Canvas::Clip old = c.clip_state();
     c.clip_more(b.inset(iround(max(1.0f, s.hair))));
-    draw_number(c, s, {o.x, float(b.cy())}, digits_, th, Role::Primary, HAlign::Center, f);
+    draw_number(c, s, {shift_.any() ? b.cx() : o.x, float(b.cy())}, digits_, th, Role::Primary, HAlign::Center, f);
     c.clip_state(old);
 }
 

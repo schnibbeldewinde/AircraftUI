@@ -113,6 +113,21 @@ struct Number {
 };
 float draw_number(Canvas& c, const Style& s, Vec pos, const Digits& d, float th, Role role, HAlign al = HAlign::Center, Number f = {});  // returns the width
 
+// The digits of a round gauge, moved and resized from where the design puts them, e.g. to suit a round display.
+// All in percent: x to the right and y downwards of the width and height of the instrument, -100 .. 100;
+// size -100 .. 100: 0 = as designed, 100 = twice as large, -50 = half, -100 = no digits at all.
+struct DigitShift {
+    float x = 0, y = 0, size = 0;
+    void set(float right, float down, float larger) { x = clamp(right, -100.0f, 100.0f); y = clamp(down, -100.0f, 100.0f); size = clamp(larger, -100.0f, 100.0f); }
+    bool any() const { return x != 0 || y != 0 || size != 0; }
+    bool hidden() const { return size < -95; }               // smaller than a twentieth: nothing to be read
+    // Moves the block with this centre and size; it stays inside `room` as a whole, so that no digit is ever cut off.
+    // Returns the new place, larger by `border` pixels on each side; `k` = the factor for its size, less than asked for if it would not fit.
+    Rect apply(Vec centre, float w, float h, int border, Rect room, float& k) const;
+    void check(const Style& s, Report& r, float text_px) const;   // digits too small to read, sizes too similar
+    void edit(Editor& e);
+};
+
 // Counter drums that roll to the next number (MIL-HDBK-759C 5.2.6.2, Fig. 10).
 // By default numerals snap: they roll over in 0.2 s and rest, at most twice a second.
 // smooth(): the last drum follows the value without steps and shows at least two numbers.
@@ -122,6 +137,8 @@ public:
     Drum& smooth() { smooth_ = true; return *this; }
     Drum& glass() { glass_ = true; return *this; }              // one window without separate drums, as on electronic displays
     Drum& bare() { glass_ = bare_ = true; return *this; }        // like glass(), without the outline: for a box that is drawn anyway
+    Drum& outline(bool on) { bare_ = !on; return *this; }        // the frame around the digits, or around each drum
+    bool outlined() const { return !bare_; }
     Drum& size(float k) { k_ = clamp(k, 0.5f, 4.0f); return *this; }  // relative to the text of the instrument
     Drum& step(int n) { step_ = int8_t(clamp(n, 1, 50)); return *this; }  // last drum counts 00, 20, 40 ... (altimeter)
     Drum& format(int places, int decimals) { places_ = int8_t(clamp(places, 1, 7)); dec_ = int8_t(clamp(decimals, 0, 3)); init_ = false; return *this; }
@@ -152,6 +169,9 @@ inline float fit_text(float th, float width, float room, float high, int lines =
 float widest_number(float lo, float hi, const Digits& d, int decimals, bool thousands, float th);   // of a range and the number shown
 void check_digit_rate(const Style& s, Report& r, bool gross);
 void draw_failure(Canvas& c, const Style& s, Rect r, State st, float text_h);
+inline bool covers(Rect b, Vec p, float half_w, float half_h) { return p.x + half_w > float(b.x) && p.x - half_w < float(b.right()) && p.y + half_h > float(b.y) && p.y - half_h < float(b.bottom()); }
+Vec dodge(Rect b, Vec p, float half_w, float half_h, float gap, Rect room);   // centre of a text that makes way for moved digits: the nearest free place around them
+void draw_window(Canvas& c, const Style& s, Rect b, bool framed);   // empty background for digits, with or without a frame
 void draw_zone_shape(Canvas& c, Vec centre, float r, float width, float d0, float d1, Role role);
 
 enum class Clock : uint8_t { Twelve, Nine };
@@ -180,7 +200,9 @@ public:
     Dial& redline(float v) { red_ = v; has_red_ = true; return *this; }
     template <class U> Dial& bug(Signal<U>& v) { bug_.s = &v; return *this; }
     Dial& readout(bool on = true, int decimals = 0) { readout_ = on; dec_ = decimals; return *this; }
-    Dial& drum(Drum d) { drum_ = d; has_drum_ = readout_ = true; return *this; }   // counter in the dial that rolls to the next number
+    Dial& drum(Drum d) { drum_ = d; has_drum_ = readout_ = true; framed_ = d.outlined(); return *this; }   // counter in the dial that rolls to the next number
+    Dial& digits(float right, float down, float size = 0) { shift_.set(right, down, size); return *this; }   // moves and resizes the number, see DigitShift
+    Dial& framed(bool on = true) { framed_ = on; drum_.outline(on); return *this; }                          // frame around the number
     Dial& numerals_inside() { inside_pref_ = true; return *this; }
     Dial& min_max() { extremes_ = true; return *this; }           // small marks at the lowest and highest value since the start
 
@@ -196,6 +218,8 @@ private:
     float angle(float v) const;
     float mark_radius(float th, float step, bool inside) const;
     void pointer(Canvas& c, float deg, float tip, float from, float body, float tip_w, Role role) const;
+    struct Spot { Vec label, number; bool pair; };   // centres; pair: name and number side by side
+    Spot spot(const Style& s, float th) const;
     Input in_, in2_, bug_;
     Digits digits_;
     const char* unit_;
@@ -205,7 +229,8 @@ private:
     float d0_ = 225, d1_ = 495, turn_ = 0, turn2_ = 0, red_ = 0;
     Drum drum_;
     float lowest_ = 1e20f, highest_ = -1e20f;
-    bool has_drum_ = false, extremes_ = false, custom_ = false, has_red_ = false, readout_ = false, inside_pref_ = false, inside_ = false;
+    DigitShift shift_;
+    bool framed_ = false, has_drum_ = false, extremes_ = false, custom_ = false, has_red_ = false, readout_ = false, inside_pref_ = false, inside_ = false;
     int dec_ = 0;
     Vec c_{0, 0};
     float R_ = 0, rm_ = 0, sweep_ = 0;  // outer, mark base circle, circle reached by the pointer
@@ -228,6 +253,7 @@ public:
     LinearScale& zone(float from, float to, Role role) { return zone(Zone{from, to, role}); }
     LinearScale& zone(Zone z) { if (sc_.zones < 6) sc_.zone[sc_.zones++] = z; return *this; }
     LinearScale& readout(int decimals = 0) { readout_ = true; dec_ = decimals; return *this; }
+    LinearScale& framed(bool on = true) { framed_ = on; return *this; }   // frame around the number
     Vec natural() const override { return vert_ ? Vec{8, 22} : Vec{24, 7}; }
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
@@ -238,7 +264,7 @@ private:
     Digits digits_;
     const char* unit_;
     Scale sc_;
-    bool vert_ = true, bar_ = false, readout_ = false;
+    bool vert_ = true, bar_ = false, readout_ = false, framed_ = false;
     int dec_ = 0;
     Rect line_;     // the scale axis: base line of the marks
     float th_ = 0;
@@ -258,7 +284,8 @@ public:
     Tape& zone(float from, float to, Role role) { return zone(Zone{from, to, role}); }
     Tape& zone(Zone z) { if (sc_.zones < 6) sc_.zone[sc_.zones++] = z; return *this; }
     Tape& thousands() { thousands_ = true; return *this; }
-    Tape& drum(Drum d) { drum_ = d; has_drum_ = true; return *this; }   // rolling digits in the window
+    Tape& drum(Drum d) { drum_ = d; has_drum_ = true; framed_ = d.outlined(); return *this; }   // rolling digits in the window
+    Tape& framed(bool on = true) { framed_ = on; drum_.outline(on); return *this; }   // frame around the number; without it the window stays, so that no mark runs through the digits
     Tape& shaded() { shaded_ = true; return *this; }                    // grey tape background
     Vec natural() const override { return vert_ ? Vec{8, 22} : Vec{24, 6}; }
     void layout(const Style&, Report&) override;
@@ -272,7 +299,7 @@ private:
     Scale sc_;
     float win_ = 0, win_px_ = 1, lo_ = 0, hi_ = 1e6f, trend_s_ = 6, th_ = 0, bw_ = 0;
     Drum drum_;
-    bool has_drum_ = false, own_drum_ = false, shaded_ = false, vert_ = true, mirror_ = false, wrap_ = false, thousands_ = false;
+    bool has_drum_ = false, own_drum_ = false, framed_ = true, shaded_ = false, vert_ = true, mirror_ = false, wrap_ = false, thousands_ = false;
 };
 struct SpeedTape : Tape { explicit SpeedTape(Signal<Knots>& v) : Tape(v) { named("KT"); } };
 struct AltitudeTape : Tape { explicit AltitudeTape(Signal<Feet>& v) : Tape(v) { named("FT"); thousands(); } };
@@ -285,7 +312,9 @@ public:
     CounterPointer& revolution(float per_turn) { turn_ = per_turn; return *this; }
     template <class U> CounterPointer& command(Signal<U>& v) { cmd_.s = &v; return *this; }
     CounterPointer& thousands() { thousands_ = true; return *this; }
-    CounterPointer& drum(Drum d) { drum_ = d; has_drum_ = true; return *this; }
+    CounterPointer& drum(Drum d) { drum_ = d; has_drum_ = true; framed_ = d.outlined(); return *this; }
+    CounterPointer& digits(float right, float down, float size = 0) { shift_.set(right, down, size); return *this; }   // moves and resizes the number, see DigitShift
+    CounterPointer& framed(bool on = true) { framed_ = on; drum_.outline(on); return *this; }
     Vec natural() const override { return {9, 10}; }
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
@@ -297,7 +326,8 @@ private:
     const char* unit_;
     float turn_ = 100, r_ = 0;
     Drum drum_;
-    bool has_drum_ = false, thousands_ = false;
+    DigitShift shift_;
+    bool framed_ = false, has_drum_ = false, thousands_ = false;
 };
 
 // ---- B. Numbers -----------------------------------------------------------
@@ -312,7 +342,7 @@ public:
     Readout& places(int n) { places_ = n; return *this; }
     Readout& thousands() { thousands_ = true; return *this; }
     Readout& gross() { gross_ = true; return *this; }        // trend digits, 3-4 Hz
-    Readout& framed() { framed_ = true; return *this; }
+    Readout& framed(bool on = true) { framed_ = on; if (!on || style_ == Digit::Drum) drum_.outline(on); return *this; }   // false: neither a frame nor the outline of the drums
     Vec natural() const override { return {float(places_ + dec_) * 0.9f + 6, label ? 4.5f : 3.0f}; }
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
@@ -508,6 +538,8 @@ public:
     Hsi& course(Signal<Degrees>& crs, Signal<Scalar>& deviation) { crs_.s = &crs; dev_.s = &deviation; return *this; }  // dots, -2..2
     Hsi& bearing(Signal<Degrees>& b) { brg_.s = &b; return *this; }
     Hsi& bug(Signal<Degrees>& b) { bug_.s = &b; return *this; }
+    Hsi& digits(float right, float down, float size = 0) { shift_.set(right, down, size); return *this; }   // moves and resizes the heading, see DigitShift
+    Hsi& framed(bool on = true) { framed_ = on; return *this; }
     Vec natural() const override { return {24, 26}; }
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
@@ -516,8 +548,10 @@ public:
 private:
     Input h_, crs_, dev_, brg_, bug_;
     Digits digits_;
+    DigitShift shift_;
     float R_ = 0, rm_ = 0, rn_ = 0;
     int numeral_ = 30;
+    bool framed_ = true;
 };
 
 // Hover symbology after MIL-STD-1295A: velocity vector, acceleration cue, position box, climb rate, torque.
@@ -637,7 +671,7 @@ private:
 class TextField : public Base<TextField> {
 public:
     explicit TextField(const char* const& text) : src_(&text) {}
-    TextField& framed() { framed_ = true; return *this; }   // frame = active mode; inverse video is reserved for alerts
+    TextField& framed(bool on = true) { framed_ = on; return *this; }   // frame = active mode; inverse video is reserved for alerts
     TextField& role(Role r) { role_ = r; return *this; }
     TextField& segment14() { seg_ = true; return *this; }   // look of a 14-segment display, capitals only
     TextField& align(HAlign a) { al_ = a; return *this; }

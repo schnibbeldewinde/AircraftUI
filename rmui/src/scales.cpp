@@ -96,6 +96,38 @@ float draw_number(Canvas& c, const Style& s, Vec pos, const Digits& d, float th,
     }
     return width;
 }
+// ---- moved digits ----------------------------------------------------------------
+
+Rect DigitShift::apply(Vec p, float w, float h, int border, Rect room, float& k) const {
+    k = max(0.05f, 1 + size / 100);
+    k = min(k, min(float(room.w - 2 * border) / max(1.0f, w), float(room.h - 2 * border) / max(1.0f, h)));
+    k = max(k, 0.01f);
+    int W = iround(w * k) + 2 * border, H = iround(h * k) + 2 * border;
+    return {clamp(iround(p.x + float(room.w) * x / 100 - float(W) / 2), room.x, max(room.x, room.right() - W)),
+            clamp(iround(p.y + float(room.h) * y / 100 - float(H) / 2), room.y, max(room.y, room.bottom() - H)), W, H};
+}
+void DigitShift::check(const Style& s, Report& r, float text_px) const {
+    if (size == 0 || hidden()) return;
+    float k = 1 + size / 100, limit = text_arcmin_min(s.opt->context), got = text_px * k / s.ppa, ratio = k < 1 ? 1 / k : k;
+    if (k < 1 && got < limit * 0.99f) r.add(Rule::TextHeight, got, limit);
+    if (ratio < 1.45f) r.add(Rule::SizeRatio, ratio * 100, 150);
+}
+Vec dodge(Rect b, Vec p, float hw, float hh, float gap, Rect room) {
+    if (!covers(b, p, hw, hh)) return p;
+    const Vec to[4] = {{float(b.x) - gap - hw, p.y}, {float(b.right()) + gap + hw, p.y}, {p.x, float(b.y) - gap - hh}, {p.x, float(b.bottom()) + gap + hh}};
+    Vec best = p;
+    float way = 1e9f;
+    for (Vec q : to) {
+        float d = absf(q.x - p.x) + absf(q.y - p.y);
+        if (d < way && q.x - hw >= float(room.x) && q.x + hw <= float(room.right()) && q.y - hh >= float(room.y) && q.y + hh <= float(room.bottom())) { best = q; way = d; }
+    }
+    return best;   // no free place: where it was, partly covered
+}
+void draw_window(Canvas& c, const Style& s, Rect b, bool framed) {
+    c.fill(b, Role::Background);
+    if (framed) c.frame(b, iround(max(1.0f, s.hair)), s.mono ? Role::Primary : Role::Secondary);   // 1 bit has no dim level
+}
+
 // ---- Drum -----------------------------------------------------------------------
 
 static int32_t floor_div(int32_t a, int32_t b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
@@ -174,7 +206,7 @@ void Drum::draw(Canvas& c, const Style& s, float right, float yc, float th, Role
             c.text({(x0 + x) / 2, yc + y}, t, h, role);
         }
         if (pos >= float(blank) + 0.5f || p <= unit) lead = x0;
-        if (!glass_) { c.clip(cut(r)); c.frame(r, line, Role::Secondary); }
+        if (!glass_ && !bare_) { c.clip(cut(r)); c.frame(r, line, Role::Secondary); }
         x = x0;
         i += nd;
         for (int k = 0; k < nd; ++k) p *= 10;
@@ -379,6 +411,7 @@ void Dial::layout(const Style& s, Report& r) {
     // Numerals inside: the pointer ends before them so that it never covers one (1472H Fig. 27).
     sweep_ = inside_ ? R_ - s.major_len - 2 * s.gap - max(sc_.widest_label(th), th) : rm_;
     if (has_drum_) drum_.check(s, r);
+    if (readout_) shift_.check(s, r, th);
     if (has_drum_ && drum_.width(th) > sweep_ * 1.7f) r.add(Rule::DoesNotFit, drum_.width(th) / s.ppa, sweep_ * 1.7f / s.ppa);
     if (rm_ < s.major_len * 0.8f || sweep_ < th * 0.8f) r.add(Rule::DoesNotFit, rm_ / s.ppa, th / s.ppa);
 }
@@ -401,12 +434,45 @@ void Dial::pointer(Canvas& c, float deg, float tip, float from, float body, floa
     c.polygon(p, 6, role);
 }
 
+// Texts keep to the free lower gap of a part circle, otherwise above and below the hub.
+Dial::Spot Dial::spot(const Style& s, float th) const {
+    float base = max(sweep_, s.arc(12)), yl, yr, xl = c_.x;
+    if (kind_ == Kind::Arc) { yl = yr = min(float(bounds.bottom()) - th * 0.6f, c_.y - R_ * 0.28f + th * 0.8f); }
+    else if (kind_ == Kind::Part && !custom_) { yr = c_.y + R_ - th * (label ? 1.95f : 0.7f); yl = c_.y + R_ - th * 0.6f; }
+    else if (kind_ == Kind::PlusMinus) {   // the free sector lies opposite the zero
+        float f = readout_ && label ? th * 0.7f : 0;
+        if (zero_ == Clock::Nine) { xl = c_.x + s.arc(12) + base * 0.55f; yl = c_.y - f; yr = c_.y + f; }
+        else { yl = c_.y + base * 0.75f - f; yr = yl + 2 * f; }
+    }
+    else { float f = max(th * 1.2f, base * 0.45f); yl = c_.y - f; yr = c_.y + f; }
+    return {{xl, yl}, {xl, yr}, kind_ == Kind::Arc && label && readout_};
+}
+
 void Dial::draw(Canvas& c, const Style& s) const {
     if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
     float th = text_px(s);
     bool ok = in_.ok();
     c.clip(bounds);
     float base = max(sweep_, s.arc(12));   // circle reached by the pointer tip
+    // The number: where the design puts it, or moved, resized and framed in a window of its own.
+    Spot at = spot(s, th);
+    bool number = ok && readout_ && !shift_.hidden() && (has_drum_ || digits_.init), own = number && (shift_.any() || (framed_ && !has_drum_));
+    Number f;
+    f.dec = dec_; f.step = coarse(unit_, kind_ == Kind::Turns ? turn_ : (sc_.hi - sc_.lo) / 2);
+    f.wrap = s.roll != Roll::Off && (kind_ == Kind::Azimuth || kind_ == Kind::Card);
+    if (own) f.room = 0.66f; else if (kind_ == Kind::Part && label) f.room = 0.65f;
+    float nth = th;
+    Rect window{0, 0, 0, 0};
+    if (number && (own || has_drum_)) {
+        float w = has_drum_ ? drum_.width(th) : widest_number(sc_.lo, sc_.hi, digits_, dec_, false, th) + th * 0.6f, h = has_drum_ ? drum_.height(th) : th * 1.32f, k = 1;
+        if (at.pair) at.number.x = c_.x + th * (has_drum_ ? 0.5f : 0.2f) + w / 2;
+        if (has_drum_) at.number.y = min(at.number.y, float(bounds.bottom()) - h / 2);
+        if (own) {
+            window = shift_.apply(at.number, w, h, framed_ && !has_drum_ ? iround(max(1.0f, s.hair)) + 1 : 0, bounds, k);
+            at.number = {window.cx(), window.cy()};
+            nth = th * k;
+        }
+    }
     auto mark = [&](float deg, float len, float w) {
         float r0 = inside_ ? R_ - len : rm_, r1 = inside_ ? R_ : rm_ + len;
         c.line(polar(c_, r0, deg), polar(c_, r1, deg), w, Role::Primary);
@@ -440,7 +506,9 @@ void Dial::draw(Canvas& c, const Style& s) const {
                 format(t, kind_ == Kind::Turns ? float(i) : v, sc_.decimals);
             }
             float e = label_extent(t, th, deg);
-            c.text(polar(c_, inside_ ? R_ - s.major_len - s.gap - e : rm_ + s.major_len + s.gap + e, deg), t, th, Role::Primary);
+            Vec p = polar(c_, inside_ ? R_ - s.major_len - s.gap - e : rm_ + s.major_len + s.gap + e, deg);
+            if (own && covers(window, p, Canvas::text_width(t, th) / 2, th / 2)) continue;   // no half-hidden numerals behind the digits
+            c.text(p, t, th, Role::Primary);
         }
         if (has_red_) c.line(polar(c_, base, angle(red_)), polar(c_, inside_ ? R_ : rm_ + s.major_len, angle(red_)), s.major_w * 1.6f, Role::Warning);
         if (extremes_ && highest_ >= lowest_) for (int i = 0; i < 2; ++i) {
@@ -454,20 +522,11 @@ void Dial::draw(Canvas& c, const Style& s) const {
             c.polygon(p, 3, Role::Command);
         }
     }
-    // Texts keep to the free lower gap of a part circle, otherwise above and below the hub.
-    float yl, yr, xl = c_.x;
-    if (kind_ == Kind::Arc) { yl = yr = min(float(bounds.bottom()) - th * 0.6f, c_.y - R_ * 0.28f + th * 0.8f); }
-    else if (kind_ == Kind::Part && !custom_) { yr = c_.y + R_ - th * (label ? 1.95f : 0.7f); yl = c_.y + R_ - th * 0.6f; }
-    else if (kind_ == Kind::PlusMinus) {   // the free sector lies opposite the zero
-        float f = readout_ && label ? th * 0.7f : 0;
-        if (zero_ == Clock::Nine) { xl = c_.x + s.arc(12) + base * 0.55f; yl = c_.y - f; yr = c_.y + f; }
-        else { yl = c_.y + base * 0.75f - f; yr = yl + 2 * f; }
-    }
-    else { float f = max(th * 1.2f, base * 0.45f); yl = c_.y - f; yr = c_.y + f; }
-    bool pair = kind_ == Kind::Arc && label && readout_;
     if (label) {
-        if (pair) c.text({c_.x - th * 0.5f, yl}, label, th, Role::Primary, HAlign::Right);
-        else c.text({xl, yl}, label, th, Role::Primary);
+        float half = Canvas::text_width(label, th) / 2;
+        if (own) c.text(dodge(window, at.pair ? Vec{c_.x - th * 0.5f - half, at.label.y} : at.label, half, th / 2, s.gap, bounds), label, th, Role::Primary);
+        else if (at.pair) c.text({c_.x - th * 0.5f, at.label.y}, label, th, Role::Primary, HAlign::Right);
+        else c.text(at.label, label, th, Role::Primary);
     }
     float hub = max(2.0f, s.arc(7)), body = max(3.0f, s.arc(9)), tip = base - max(1.0f, s.arc(2)), tw = max(1.0f, s.minor_w);
     float from = kind_ == Kind::Arc ? rm_ * 0.55f : hub * 0.8f;
@@ -482,23 +541,19 @@ void Dial::draw(Canvas& c, const Style& s) const {
             pointer(c, angle(in_.value()), tip, from, body, tw, Role::Primary);
             if (kind_ != Kind::Arc) c.disc(c_, hub, Role::Primary);
         }
-        if (has_drum_) {
-            float w = drum_.width(th), y = min(yr, float(bounds.bottom()) - drum_.height(th) / 2);
-            drum_.draw(c, s, pair ? c_.x + th * 0.5f + w : (kind_ == Kind::Arc ? c_.x : xl) + w / 2, y, th, Role::Primary, bounds);
-        } else if (readout_ && digits_.init) {
-            Number f;
-            if (kind_ == Kind::Part && label) f.room = 0.65f;
-            f.dec = dec_; f.step = coarse(unit_, kind_ == Kind::Turns ? turn_ : (sc_.hi - sc_.lo) / 2);
-            if (kind_ == Kind::Arc) {
-                draw_number(c, s, {pair ? c_.x + th * 0.5f : c_.x, yr}, digits_, th, Role::Primary, pair ? HAlign::Left : HAlign::Center, f);
-            } else {
-                char t[20];
-                format(t, digits_.shown, dec_);
-                float w = Canvas::text_width(t, th) + th * 0.6f, h = s.roll != Roll::Off ? 2 * f.room : 1.4f;
-                f.wrap = s.roll != Roll::Off && (kind_ == Kind::Azimuth || kind_ == Kind::Card);
-                if (kind_ != Kind::Part) c.fill({iround(xl - w / 2), iround(yr - th * h / 2), iround(w), iround(th * h)}, Role::Background);
-                draw_number(c, s, {xl, yr}, digits_, th, Role::Primary, HAlign::Center, f);
-            }
+        if (number && has_drum_) {
+            drum_.draw(c, s, at.number.x + drum_.width(nth) / 2, at.number.y, nth, Role::Primary, bounds);
+        } else if (own) {
+            draw_window(c, s, window, framed_);
+            draw_number(c, s, at.number, digits_, nth, Role::Primary, HAlign::Center, f);
+        } else if (number && kind_ == Kind::Arc) {
+            draw_number(c, s, {at.pair ? c_.x + th * 0.5f : c_.x, at.number.y}, digits_, th, Role::Primary, at.pair ? HAlign::Left : HAlign::Center, f);
+        } else if (number) {
+            char t[20];
+            format(t, digits_.shown, dec_);
+            float w = Canvas::text_width(t, th) + th * 0.6f, h = s.roll != Roll::Off ? 2 * f.room : 1.4f;
+            if (kind_ != Kind::Part) c.fill({iround(at.number.x - w / 2), iround(at.number.y - th * h / 2), iround(w), iround(th * h)}, Role::Background);
+            draw_number(c, s, at.number, digits_, th, Role::Primary, HAlign::Center, f);
         }
     } else {
         Rect f = bounds;
@@ -605,7 +660,15 @@ void LinearScale::draw(Canvas& c, const Style& s) const {
         Number f;
         f.room = 0.8f;
         f.dec = dec_; f.step = coarse(unit_, (sc_.hi - sc_.lo) / 2);
-        if (vert_) draw_number(c, s, {bounds.cx(), float(bounds.bottom()) - th * 0.7f}, digits_, th, Role::Primary, HAlign::Center, f);
+        if (framed_) {
+            float w = min(float(bounds.w), widest_number(sc_.lo, sc_.hi, digits_, dec_, false, th) + th * 0.6f), h = th * (vert_ ? 1.5f : 1.3f);
+            Rect b = vert_ ? Rect{iround(bounds.cx() - w / 2), bounds.bottom() - iround(h), iround(w), iround(h)}
+                           : Rect{iround(ax + L - w), max(bounds.y, iround(ay - s.major_len - s.gap - th * 2.45f)), iround(w), iround(h)};
+            f.room = vert_ ? 0.66f : 0.58f;
+            draw_window(c, s, b, true);
+            draw_number(c, s, {b.cx(), b.cy()}, digits_, th, Role::Primary, HAlign::Center, f);
+        }
+        else if (vert_) draw_number(c, s, {bounds.cx(), float(bounds.bottom()) - th * 0.7f}, digits_, th, Role::Primary, HAlign::Center, f);
         else draw_number(c, s, {ax + L, ay - s.major_len - s.gap - th * 2}, digits_, th, Role::Primary, HAlign::Right, f);
     }
 }
@@ -616,7 +679,7 @@ void Tape::layout(const Style& s, Report& r) {
     common_checks(s, r);
     if (own_drum_) has_drum_ = own_drum_ = false;
     if (s.roll != Roll::Off && !has_drum_ && vert_) {
-        drum_ = Drum{unit_[0] == 'F' ? 5 : 3}.step(coarse(unit_, win_ > 0 ? win_ : 1000)).glass();
+        drum_ = Drum{unit_[0] == 'F' ? 5 : 3}.step(coarse(unit_, win_ > 0 ? win_ : 1000)).glass().outline(framed_);
         has_drum_ = own_drum_ = true;
     }
     drum_.follow(s);
@@ -714,7 +777,7 @@ void Tape::draw(Canvas& c, const Style& s) const {
         float x0 = mirror_ ? ax + notch : ax - notch - bw_;
         Rect b{iround(x0), iround(bounds.cy() - bh / 2), iround(bw_), iround(bh)};
         if (has_drum_) { drum_.draw(c, s, x0 + bw_, bounds.cy(), th, Role::Primary, bounds); c.clip(bounds); }
-        else { c.fill(b, Role::Background); c.frame(b, iround(max(1.0f, s.hair)), Role::Primary); }
+        else { c.fill(b, Role::Background); if (framed_) c.frame(b, iround(max(1.0f, s.hair)), Role::Primary); }
         float bx = mirror_ ? float(b.x) : float(b.right());
         Vec p[3] = {{bx, bounds.cy() - notch * 0.7f}, {bx, bounds.cy() + notch * 0.7f}, {ax, bounds.cy()}};
         c.polygon(p, 3, Role::Primary);
@@ -748,7 +811,7 @@ void Tape::draw(Canvas& c, const Style& s) const {
         c.line({bounds.cx(), ay - s.major_len}, {bounds.cx(), ay + s.gap + 1}, s.major_w * 1.3f, Role::Command);
         (void)q;
         Rect b{iround(bounds.cx() - bw_ / 2), iround(ay + s.gap), iround(bw_), bounds.bottom() - iround(ay + s.gap)};
-        c.frame(b, iround(max(1.0f, s.hair)), Role::Primary);
+        if (framed_) c.frame(b, iround(max(1.0f, s.hair)), Role::Primary);
         c.clip_more(b.inset(iround(max(1.0f, s.hair))));
         draw_number(c, s, {bounds.cx(), float(b.cy())}, digits_, th, Role::Primary, HAlign::Center, value);
     }
@@ -764,6 +827,7 @@ void CounterPointer::layout(const Style& s, Report& r) {
     if (!has_drum_) check_digit_rate(s, r, true);
     float th = text_px(s), head = cmd_ ? th * 1.2f : 0;
     r_ = min(float(bounds.w) / 2, (float(bounds.h) - head) / 2) - s.arc(16);
+    shift_.check(s, r, th);
     float half = has_drum_ ? drum_.width(th) / 2 : Canvas::text_width(thousands_ ? "88,888" : "888", th) / 2;
     if (r_ - s.arc(20) < half) r.add(Rule::DoesNotFit, r_ / s.ppa, (half + s.arc(20)) / s.ppa);
 }
@@ -782,8 +846,23 @@ void CounterPointer::draw(Canvas& c, const Style& s) const {
     float outer = r_ - dot * 2, len = min(r_ * 0.36f, max(s.arc(16), r_ * 0.25f));
     c.line(polar(o, outer - len, a), polar(o, outer, a), max(1.0f, s.major_w), Role::Primary);
     char t[20];
-    if (has_drum_) drum_.draw(c, s, o.x + drum_.width(th) / 2, o.y, th, Role::Primary, bounds);
-    else { Number f; f.thousands = thousands_; f.step = coarse(unit_, turn_); draw_number(c, s, o, digits_, th, Role::Primary, HAlign::Center, f); }
+    Rect window{0, 0, 0, 0};
+    if (!shift_.hidden()) {
+        Number f;
+        f.thousands = thousands_; f.step = coarse(unit_, turn_);
+        bool own = shift_.any() || (framed_ && !has_drum_);
+        Vec p = o;
+        float nth = th;
+        if (own) {   // a window of its own, moved and resized
+            float w = has_drum_ ? drum_.width(th) : widest_number(0, turn_, digits_, 0, thousands_, th) + th * 0.6f, h = has_drum_ ? drum_.height(th) : th * 1.32f, k;
+            Rect& b = window;
+            b = shift_.apply(o, w, h, framed_ && !has_drum_ ? iround(max(1.0f, s.hair)) + 1 : 0, bounds, k);
+            p = {b.cx(), b.cy()}; nth = th * k; f.room = 0.66f;
+            if (!has_drum_) draw_window(c, s, b, framed_);
+        }
+        if (has_drum_) drum_.draw(c, s, p.x + drum_.width(nth) / 2, p.y, nth, Role::Primary, bounds);
+        else draw_number(c, s, p, digits_, nth, Role::Primary, HAlign::Center, f);
+    }
     if (cmd_.ok()) {
         float e = cmd_.value() - v;
         if (absf(e) < turn_ * 0.4f) {  // caret only while it lies on the shorter way round
@@ -796,7 +875,7 @@ void CounterPointer::draw(Canvas& c, const Style& s) const {
             c.text({bounds.cx(), float(bounds.y) + th * 0.55f}, t, th, Role::Command);
         }
     }
-    if (label) c.text({o.x, o.y + th * 1.25f}, label, th, Role::Primary);
+    if (label) c.text(dodge(window, {o.x, o.y + th * 1.25f}, Canvas::text_width(label, th) / 2, th / 2, s.gap, bounds), label, th, Role::Primary);
 }
 
 // ---- Readout ------------------------------------------------------------------------------
@@ -805,7 +884,7 @@ void Readout::layout(const Style& s, Report& r) {
     common_checks(s, r);
     in_.check(r);
     if (style_ == Digit::Drum) {
-        if (!set_) { drum_ = Drum(places_, dec_); set_ = true; }
+        if (!set_) { bool lines = drum_.outlined(); drum_ = Drum(places_, dec_).outline(lines); set_ = true; }
         drum_.follow(s);
     }
     if (style_ == Digit::Plain || (style_ == Digit::Drum && s.roll == Roll::Smooth)) check_digit_rate(s, r, gross_);

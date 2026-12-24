@@ -81,7 +81,8 @@ void EngineGauge::layout(const Style& s, Report& r) {
     if (box()) {
         float small = th;
         bool grown;
-        value_box(s, small, grown);
+        design_box(s, small, grown);
+        shift_.check(s, r, small);
         if (small < th * 0.99f) r.add(Rule::DoesNotFit, th / small * 100, 100);
     }
 }
@@ -99,11 +100,14 @@ Role EngineGauge::state_role(Role normal) const {
 }
 // The field given by readout() is the smallest one. A longer number, larger lettering or a greater range widen it to the left,
 // then it moves back into the gauge; only a number wider than the whole gauge gets smaller.
-Rect EngineGauge::value_box(const Style& s, float& th, bool& grown) const {
+float EngineGauge::number_width(const Style& s, float th) const {
+    bool drums = has_drum_ && s.roll == Roll::Off && !s.roll_set;
+    return (drums ? drum_.width(th) : widest_number(lo_, hi_, digits_, has_drum_ ? drum_.decimals() : dec_, false, th)) + th * 0.5f;
+}
+Rect EngineGauge::design_box(const Style& s, float& th, bool& grown) const {
     Rect b{iround(float(bounds.x) + float(bounds.w) * float(bx_) / 1000), iround(float(bounds.y) + float(bounds.h) * float(by_) / 1000), bounds.w * bw_ / 1000, bounds.h * bh_ / 1000};
     int fw = boxed_ ? iround(max(1.0f, s.arc(3))) : 0;
-    bool drums = has_drum_ && s.roll == Roll::Off && !s.roll_set;
-    float need = (drums ? drum_.width(th) : widest_number(lo_, hi_, digits_, has_drum_ ? drum_.decimals() : dec_, false, th)) + th * 0.5f + float(2 * fw);
+    float need = number_width(s, th) + float(2 * fw);
     grown = false;
     if (need > float(b.w) + 1) {
         grown = true;
@@ -119,10 +123,27 @@ Rect EngineGauge::value_box(const Style& s, float& th, bool& grown) const {
     }
     return b;
 }
+// Moved or resized digits. A framed field keeps its proportions; without a frame only the digits themselves count,
+// otherwise the empty rest of the field would keep them away from the edge.
+Rect EngineGauge::value_box(const Style& s, float& th, bool& grown) const {
+    Rect b = design_box(s, th, grown);
+    if (!shift_.any()) return b;
+    int fw = boxed_ ? iround(max(1.0f, s.arc(3))) : 0;
+    float right = float(b.right()), w = float(b.w - 2 * fw), h = float(b.h - 2 * fw), k;
+    if (!boxed_) {
+        if (!grown) right -= th * 0.1f;              // the margin is 0.35 in the designed field, 0.25 in a tight one
+        w = max(number_width(s, th), Canvas::text_width(kLost, th) + th * 0.5f);
+        h = max(th * 1.4f, has_drum_ && s.roll == Roll::Off && !s.roll_set ? drum_.height(th) : 0.0f);
+        grown = true;
+    }
+    b = shift_.apply({right - float(fw) - w / 2, b.cy()}, w, h, fw, bounds, k);
+    th *= k;
+    return b;
+}
 void EngineGauge::draw(Canvas& c, const Style& s) const {
     if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
     float th = text_px(s), rw = max(1.5f, s.arc(4)), len = min(R_ * 0.2f, s.major_len);
-    bool ok = in_.ok(), grown = false;
+    bool ok = in_.ok(), grown = false, moved = shift_.any();
     float bth = th;
     Rect b{0, 0, 0, 0};
     if (box()) b = value_box(s, bth, grown);
@@ -155,8 +176,7 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         format(t, v, absf(v - float(iround(v))) < 0.01f ? 0 : ndec_);
         float a = angle(num_[i]), e = Canvas::text_width(t, th) / 2 * absf(sin_deg(a)) + th / 2 * absf(cos_deg(a));
         Vec p = polar(c_, R_ - (step_ > 0 ? len : rw) - s.gap - e, a);
-        float hw = Canvas::text_width(t, th) / 2;
-        if (grown && p.x + hw > float(b.x) && p.x - hw < float(b.right()) && p.y + th / 2 > float(b.y) && p.y - th / 2 < float(b.bottom())) continue;   // no half-hidden numerals behind the field
+        if ((grown || moved) && covers(b, p, Canvas::text_width(t, th) / 2, th / 2)) continue;   // no half-hidden numerals behind the field
         c.text(p, t, th, Role::Primary);
     }
     for (int i = 0; i < marks_; ++i) {
@@ -179,7 +199,8 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
     }
     if (box()) {
         int fw = iround(max(1.0f, s.arc(3)));
-        if (boxed_) { c.fill(b, Role::Background); c.frame(b, fw, vrole_ == Role::Primary ? Role::Primary : Role::Secondary); }
+        if (boxed_ || moved) c.fill(b, Role::Background);      // moved digits may lie on the scale or the pointer
+        if (boxed_) c.frame(b, fw, vrole_ == Role::Primary ? Role::Primary : Role::Secondary);
         float xr = float(b.right()) - (grown ? bth * 0.25f + float(boxed_ ? fw : 0) : bth * 0.35f);
         if (!ok) c.text({xr, b.cy()}, kLost, bth, Role::Caution, HAlign::Right);
         else if (has_drum_ && s.roll == Roll::Off && !s.roll_set) drum_.draw(c, s, xr, b.cy(), bth, state_role(vrole_), boxed_ ? b.inset(fw) : bounds);
@@ -197,9 +218,21 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         // Below the dial; if the number is there, beside it on the side with more room.
         Vec p{bounds.cx(), float(bounds.bottom()) - th * 0.6f};
         float half = Canvas::text_width(label, th) / 2, W = float(bounds.w), H = float(bounds.h);
-        float x0 = float(b.x - bounds.x), x1 = float(b.right() - bounds.x), y0 = float(b.y - bounds.y), y1 = float(b.bottom() - bounds.y);
-        if (box() && W / 2 + half > x0 && W / 2 - half < x1 && H - th * 1.1f < y1 && H - th * 0.1f > y0 && max(x0, W - x1) >= half * 2 + s.gap)
-            p = {float(bounds.x) + (x0 >= W - x1 ? x0 - s.gap - half : x1 + s.gap + half), float(bounds.y) + (y0 + y1) / 2};
+        auto beside = [&](Rect q) {
+            Vec at = p;
+            float x0 = float(q.x - bounds.x), x1 = float(q.right() - bounds.x), y0 = float(q.y - bounds.y), y1 = float(q.bottom() - bounds.y);
+            if (box() && W / 2 + half > x0 && W / 2 - half < x1 && H - th * 1.1f < y1 && H - th * 0.1f > y0 && max(x0, W - x1) >= half * 2 + s.gap)
+                at = {float(bounds.x) + (x0 >= W - x1 ? x0 - s.gap - half : x1 + s.gap + half), float(bounds.y) + (y0 + y1) / 2};
+            return at;
+        };
+        Vec at = beside(b);
+        if (box() && moved) {   // the name stays where the design has it, unless the digits have been moved onto it
+            float dth = th;
+            bool g;
+            Vec old = beside(design_box(s, dth, g));
+            at = covers(b, old, half, th / 2) ? dodge(b, at, half, th / 2, s.gap, bounds) : old;
+        }
+        p = at;
         c.text(p, label, th, Role::Primary);
     }
     c.no_clip();
@@ -252,12 +285,21 @@ void StripGauge::draw(Canvas& c, const Style& s) const {
         else c.text(p, kLost, th, Role::Caution, al);
     };
     float need = widest_number(lo_, hi_, digits_, dec_, false, th);
+    if (where_ == Value::Below && boxed()) {
+        float full = th;
+        th = fit_text(th, need + th * 0.6f, float(bounds.w)); f.room = 0.64f;
+        float bw = min(float(bounds.w), widest_number(lo_, hi_, digits_, dec_, false, th) + th * 0.6f);
+        Rect b{iround(bounds.cx() - bw / 2), bounds.bottom() - iround(full * 1.5f), iround(bw), iround(full * 1.5f)};
+        draw_window(c, s, b, true);
+        value({bounds.cx(), b.cy()}, HAlign::Center);
+        return;
+    }
     if (where_ == Value::Below) { th = fit_text(th, need, float(bounds.w)); f.room = 0.8f; value({bounds.cx(), float(bounds.bottom()) - th * 0.6f}, HAlign::Center); return; }
     float bw = float(bounds.w) - q * 2.6f - w, full = th;
     th = fit_text(th, need + th * 0.5f, bw);     // the number has to stay inside its field
     f.room = 0.9f - (max(1.0f, s.arc(3)) + 1) / th;
     Rect b{where_ == Value::Left ? bounds.x : iround(float(bounds.right()) - bw), iround(bounds.cy() - full * 0.9f), iround(bw), iround(full * 1.8f)};
-    c.frame(b, iround(max(1.0f, s.arc(3))), Role::Primary);
+    if (boxed()) c.frame(b, iround(max(1.0f, s.arc(3))), Role::Primary);
     value({float(b.right()) - (th < full ? th * 0.25f : th * 0.4f), float(b.cy())}, HAlign::Right);
 }
 
@@ -353,7 +395,7 @@ void SketchCore::draw(Canvas& c, const Style& s) const {
             }
             case Kind::Line: if (e.dec > 0) c.line(p, pt(e.w, e.h), hair * float(e.dec), e.role); break;
             case Kind::Box:
-                c.frame(b, iround(hair), e.role);
+                if (!e.plus) c.frame(b, iround(hair), e.role);
                 if (e.t) {   // the title interrupts the upper edge
                     float w = Canvas::text_width(e.t, base) + base * 0.6f;
                     c.fill({iround(b.cx() - w / 2), b.y - 1, iround(w), iround(hair) + 2}, Role::Background);
