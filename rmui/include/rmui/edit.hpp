@@ -17,7 +17,7 @@ enum class Roll : uint8_t { Inherit, Off, Snap, Smooth };   // Snap: roll to the
 
 // Name and type of all properties. A block with several values has several of a kind; they are counted from 0 in the order of drawing.
 #define RMUI_PROPS(P) \
-    P(Items, Whole) P(Signal, Signal) P(Command, Signal) P(Pitch, Signal) P(Bank, Signal) P(Slip, Signal) P(Course, Signal) P(Deviation, Signal) P(Bearing, Signal) P(Trend, Signal) P(Sweep, Signal) \
+    P(Items, Whole) P(Signal, Signal) P(Command, Signal) P(Pitch, Signal) P(Bank, Signal) P(Slip, Signal) P(Climb, Signal) P(Course, Signal) P(Deviation, Signal) P(Bearing, Signal) P(Trend, Signal) P(Sweep, Signal) \
     P(Label, Text) P(Low, Number) P(High, Number) P(Step, Number) P(Numerals, Choice) P(Unit, Number) P(Window, Number) \
     P(Readout, Switch) P(Decimals, Whole) P(Places, Whole) P(Framed, Switch) P(NumberX, Number) P(NumberY, Number) P(NumberSize, Number) P(ValueColor, Color) P(Plus, Switch) P(Below, Number) P(Side, Choice) \
     P(Wedge, Switch) P(Bar, Switch) P(Arrow, Switch) P(PointerColor, Color) P(PointerFrom, Whole) P(PointerTo, Whole) P(RingColor, Color) \

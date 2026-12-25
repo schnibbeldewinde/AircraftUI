@@ -63,7 +63,7 @@ Im Baukasten zeichnest und gestaltest du eine Anzeige und bekommst ein fertiges 
 3. Links den **Typ** wählen, zum Beispiel „Fluglage“, oder oben einen Namen suchen. Unter **Verkehrsflugzeug** stehen die Instrumente von ECAM, EICAS, PFD und Triebwerksmonitor. Der Knopf **Farben wie im Original einstellen** wählt dazu das passende Theme.
 4. Das Instrument ins Display ziehen. Oder anklicken und dann ins Display klicken. Vor dem Ablegen ändert das Mausrad die Größe, Umschalt + Klick legt mehrere ab, Esc bricht ab.
 5. Mit der Maus verschieben, an den Ecken die Größe ändern. Kanten und Mitten rasten an anderen Elementen und am Displayrand ein, mit gedrückter Alt-Taste nicht. Unter **Raster** stellst du ein festes Raster ein. Ein roter Rahmen zeigt, dass sich Instrumente überlappen.
-6. Rechts einstellen: Signal, Messbereich, Farben, Beschriftung und mehr.
+6. Rechts einstellen: Variable, Messbereich, Farben, Beschriftung und mehr.
 7. Unter **Code** das Board wählen und auf **Projekt speichern** klicken.
 
 #### Selbst zeichnen
@@ -103,9 +103,31 @@ Rechts steht für jede Skala, jeden farbigen Bereich, jede Zahl und jeden Text e
 - **Rahmen** schaltet den Rahmen um eine Zahl an oder ab, bei jedem Instrument mit Ziffernblock.
 - Rahmen um Zahlen wachsen mit der Zahl. Reicht der Platz nicht, wird die Schrift kleiner.
 
-#### Eigene Signale, Schalter und Alarme
+#### Variablen, Schalter und Alarme
 
-Unter **Daten** legst du eigene Namen an, zum Beispiel ein Signal `pressure` von 0 bis 12. Sie stehen danach überall zur Auswahl und im erzeugten Code. Erlaubt sind 16 Signale, 16 Schalter, 4 Tastenziele und 24 Alarme. Ein Tastenziel ist die Variable, in die eine Taste ihren Wert schreibt.
+Es gibt keine fest vorgegebenen Variablen. Jedes Design hat seine eigene Liste, sie steht unter **Daten**.
+
+- **Name, Einheit und Bereich** sind frei, zum Beispiel `ladedruck`, `BAR`, -1 bis 2. Der Name gilt auch im erzeugten Code.
+- **Anlegen** kannst du eine Variable unter **Daten** oder direkt bei einem Element: in der Auswahl **Signal** ganz oben auf **Neue Variable …**.
+- **Beispiele** gibt es für KFZ (Ladedruck, Batteriespannung, Öltemperatur, Öldruck, Drehzahl und mehr) und Luftfahrt. Sie sind nur Vorlagen: Du kannst sie umbenennen, ändern und löschen.
+- Ein neues Instrument bringt ein passendes Beispiel mit, damit es gleich etwas zeigt. Wählst du eine andere Variable, verschwindet das Beispiel wieder.
+- Eine Variable, die ein Element noch benutzt, lässt sich nicht löschen.
+- Auch fertig verdrahtete Instrumente wie Horizont und HSI nehmen deine Variablen: unter **Eigenschaften** wählen.
+- Bis dein Programm Werte liefert, laufen alle Variablen im Emulator in ihrem Bereich hin und her. Mit dem Szenario **Manuell** stellst du sie selbst.
+
+Der erzeugte Code enthält genau die Variablen, die das Design benutzt:
+
+```cpp
+struct Unit_deg_C { static constexpr const char* name = "^C"; };   // Einheit
+struct Design {
+    Signal<Bar> ladedruck;         // -1 ... 2
+    Signal<Unit_deg_C> oil_temp;   // Öltemperatur, 0 ... 150
+};
+```
+
+Nur die fertigen Baugruppen aus **Verkehrsflugzeug** lesen intern aus `clusters::Data`. Benutzt ein Design sie, erbt `Design` davon, und deine Namen stehen für dieselben Werte.
+
+Möglich sind je Design 64 neu angelegte Variablen, 32 Schalter, 8 Tastenziele und 24 Alarme. Ein Tastenziel ist die Variable, in die eine Taste ihren Wert schreibt.
 
 #### Fertiges Projekt
 
@@ -392,6 +414,14 @@ Einheiten schützen vor Verwechslung: Ein `AltitudeTape` nimmt nur `Signal<Feet>
 ```cpp
 struct Bpm { static constexpr const char* name = "BPM"; };
 Signal<Bpm> puls;
+```
+
+Verlangt ein Instrument eine bestimmte Einheit und dein Signal hat eine andere, gibst du es mit `as<…>` ausdrücklich frei. Der Zahlenwert bleibt dabei unverändert:
+
+```cpp
+struct Grad { static constexpr const char* name = "^"; };
+Signal<Grad> winkel;
+display.add(Attitude{as<Degrees>(winkel), roll});
 ```
 
 ### Vorhandene Variable anbinden

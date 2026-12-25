@@ -1,21 +1,82 @@
 // The design tool: own signals and alerts, selection of several elements, taking blocks apart, drawing.
 // Follows app.js in the same page; project.js comes after it.
 
-// ---- own signals, switches, numbers, alerts ----------------------------------------------------------
-// The core keeps places u1..u16, f1..f16, n1..n4 for them; the user gives each a name, which the generated code declares.
-const own = { sig: 0, flag: 0, num: 0 };   // first place of each kind, set at the start
-const INTS = [], INT_NAMES = [];
-const OWN_LISTS = { signals: ["u", 16], flags: ["f", 16], ints: ["n", 4] };
-const mine = list => state.mode === "kit" && state.kit?.[list] || [];
-const cid = u => [...mine("signals"), ...mine("flags"), ...mine("ints")].find(q => q.u === u)?.id ?? u;   // name in the generated code
-const sigShown = j => j < own.sig || mine("signals").some(q => q.u === sigIds[j]);
-const sigLabel = j => j < own.sig ? umlaut(str(W.signal_text(j, 1))) : cid(sigIds[j]);
-const sigOptions = () => { const all = sigIds.flatMap((id, j) => sigShown(j) ? [el("option", { value: id }, sigLabel(j))] : []); return [...all.slice(own.sig), ...all.slice(0, own.sig)]; };
-const flagShown = j => j < own.flag || mine("flags").some(q => q.u === FLAG_CPP[j]);
-const flagLabel = j => j < own.flag ? FLAGS[j] : cid(FLAG_CPP[j]);
-const flagList = () => FLAG_CPP.map((_, j) => j).filter(flagShown);
-const intList = () => INTS.map((_, j) => j).filter(j => j < own.num || mine("ints").some(q => q.u === INTS[j]));
-const intLabel = j => j < own.num ? INT_NAMES[j] : cid(INTS[j]);
+// ---- variables of the design, alerts -------------------------------------------------------------------
+// A layout brings its own list of variables: { u: place in the core, id: name in the code, unit, lo, hi, name: meaning of an example }.
+// The places u1..., f1..., n1... are free; the others hold values that the demonstration of the core moves. The user sees neither:
+// the generated code declares the variables that the design uses, under the names of the list.
+// `auto` marks an example that came along with an instrument; it leaves again with it, unless the user changed it.
+const own = { sig: 0, flag: 0, num: 0 };   // first free place of each kind, set at the start
+const INTS = [], INT_NAMES = [], BUILT = [], FLAG_BUILT = [];   // names, unit, range and first value as the core brings them
+const LISTS = {
+  signals: { at: sigIds, first: "sig", word: "Neue Variable", base: "value" }, flags: { at: FLAG_CPP, first: "flag", word: "Neuer Schalter", base: "lamp" }, ints: { at: INTS, first: "num", word: "Neues Tastenziel", base: "choice" },
+};
+const CAR = {   // examples: name in the code, meaning, unit, range
+  signals: [["boost", "Ladedruck", "BAR", -1, 2], ["battery_volts", "Batteriespannung", "V", 8, 16], ["oil_temp", "Öltemperatur", "^C", 0, 150], ["oil_pressure", "Öldruck", "BAR", 0, 8],
+    ["coolant_temp", "Kühlwassertemperatur", "^C", 0, 130], ["engine_rpm", "Motordrehzahl", "1/MIN", 0, 8000], ["speed", "Geschwindigkeit", "KM/H", 0, 260], ["fuel_level", "Tankinhalt", "%", 0, 100],
+    ["fuel_pressure", "Kraftstoffdruck", "BAR", 0, 6], ["exhaust_temp", "Abgastemperatur", "^C", 0, 1000], ["intake_temp", "Ansauglufttemperatur", "^C", -20, 80], ["air_fuel", "Luft-Kraftstoff-Verhältnis", "AFR", 10, 20],
+    ["throttle", "Drosselklappe", "%", 0, 100], ["gearbox_temp", "Getriebeöltemperatur", "^C", 0, 150], ["outside_temp", "Außentemperatur", "^C", -30, 50], ["trip", "Tageskilometer", "KM", 0, 999], ["consumption", "Verbrauch", "L/100", 0, 25]],
+  flags: [["check_engine", "Motorkontrollleuchte"], ["high_beam", "Fernlicht"], ["turn_left", "Blinker links"], ["turn_right", "Blinker rechts"], ["handbrake", "Handbremse"], ["fan", "Lüfter"]], ints: [],
+};
+const CONSTANT = ["yes", "no"];   // switches that are always on, always off
+const inKit = () => state.mode === "kit" && !!state.kit;
+const mine = list => inKit() && state.kit[list] || [];
+const entry = (list, u) => mine(list).find(q => q.u === u);
+const shown = (list, j) => inKit() ? !!entry(list, LISTS[list].at[j]) : j < own[LISTS[list].first];
+const about = (list, j) => list === "signals" ? BUILT[j].name : (list === "flags" ? FLAGS : INT_NAMES)[j];   // what the core calls it
+const labelOf = (list, j) => { const q = entry(list, LISTS[list].at[j]); return q ? q.name || q.id : about(list, j) || LISTS[list].at[j]; };
+const sigShown = j => shown("signals", j), flagShown = j => shown("flags", j), sigLabel = j => labelOf("signals", j), flagLabel = j => labelOf("flags", j);
+// Everything a selection offers: the variables of the design, a new one, examples. take() turns the choice into a place.
+function varOptions(list) {
+  const at = LISTS[list].at, all = mine(list), names = new Set(all.map(q => q.id)), taken = new Set(all.map(q => q.u)), opt = (v, t) => el("option", { value: v }, t), group = (label, items) => items.length ? [el("optgroup", { label }, ...items)] : [];
+  return [...group("In diesem Design", all.map(q => opt(q.u, q.name ? `${q.id}, ${q.name}` : q.id))), opt("+", LISTS[list].word + " …"),
+    ...(list === "flags" ? group("Fest", CONSTANT.map(u => opt(u, labelOf(list, at.indexOf(u))))) : []),
+    ...group("Beispiele KFZ", CAR[list].filter(q => !names.has(q[0])).map(q => opt("+" + q[0], q[1]))),
+    ...group("Beispiele Luftfahrt", at.slice(0, own[LISTS[list].first]).flatMap((u, j) => taken.has(u) || CONSTANT.includes(u) ? [] : [opt(u, about(list, j))]))];
+}
+function take(list, v) {   // "+" = a new variable, "+name" = an example; undefined = no room
+  if (!v.startsWith("+")) return v;
+  const { at, first, base } = LISTS[list], all = mine(list), u = at.slice(own[first]).find(x => !all.some(q => q.u === x)), ex = CAR[list].find(q => "+" + q[0] === v), signal = list === "signals";
+  if (!u) return undefined;
+  (state.kit[list] ??= []).push(ex ? { u, id: freeName(ex[0]), name: ex[1], ...(signal ? { unit: ex[2], lo: ex[3], hi: ex[4] } : {}), auto: 1 } : { u, id: freeName(base), ...(signal ? { unit: "", lo: 0, hi: 100 } : {}) });
+  applyOwn();
+  return u;
+}
+function freeName(base) {
+  const all = Object.keys(LISTS).flatMap(l => state.kit[l] || []).map(q => q.id), ok = t => validName(t) && !all.includes(t);
+  base = base.replace(/\W/g, "");
+  if (ok(base)) return base;
+  let n = 2; while (!ok(base + n)) n++;
+  return base + n;
+}
+const listOfType = t => t === T.Signal ? "signals" : t === T.Flag ? "flags" : t === T.Variable ? "ints" : null;
+const inputs = i => Array.from({ length: W.kit_props(i) }, (_, k) => [listOfType(props[W.kit_prop(k, 0)][1]), W.kit_prop(k, 4)]).flatMap(([l, v]) => l && v >= 0 ? [[l, LISTS[l].at[v]]] : []);
+function hiddenInputs(e) {   // an element that is not drawn: what its fields name
+  const f = KINDS[e.kind][1], out = (e.props || []).flatMap(([name, , v]) => { const l = listOfType(props.find(q => q[0] === name)[1]); return l ? [[l, v]] : []; });
+  if (e.kind >= SINGLES) return out;
+  if (/[syz]/.test(f)) out.push(["signals", e.s]);
+  if (/[ayz]/.test(f)) out.push(...[e.aux, ...(e.more || [])].filter(Boolean).map(u => ["signals", u]));
+  if (f.includes("g")) out.push(["flags", FLAG_CPP[e.hi]]);
+  if (f.includes("F") && e.lo > 0) out.push(["flags", FLAG_CPP[e.lo - 1]]);
+  return out;
+}
+const inUse = { signals: new Set(), flags: new Set(), ints: new Set() };
+function ensureVars() {   // the list follows the design; called at the end of applyKit()
+  for (const s of Object.values(inUse)) s.clear();
+  state.kit.items.forEach((e, i) => { for (const [l, u] of e.hide ? hiddenInputs(e) : inputs(i)) if (!CONSTANT.includes(u)) inUse[l].add(u); });
+  let changed = false;
+  for (const [l, { at }] of Object.entries(LISTS)) {
+    const all = state.kit[l] || [], keep = all.filter(q => !q.auto || inUse[l].has(q.u)), have = new Set(keep.map(q => q.u));
+    if (keep.length !== all.length) { state.kit[l] = keep; changed = true; }
+    for (const u of inUse[l]) {
+      if (have.has(u)) continue;
+      const j = at.indexOf(u), { unit, lo, hi } = BUILT[j] || {};
+      (state.kit[l] ??= []).push({ u, id: freeName(u), ...(about(l, j) ? { name: about(l, j) } : {}), ...(l === "signals" ? { unit, lo, hi } : {}), auto: 1 }); changed = true;
+    }
+    if (state.kit[l] && !state.kit[l].length) delete state.kit[l];
+  }
+  if (changed) applyOwn();
+}
 let alertsAsBuilt = [];
 const alertsNow = () => Array.from({ length: W.alert_count() }, (_, i) => ({ id: W.alert_id(i), level: W.alert_level(i), text: str(W.alert_name(i)), on: W.alert_active(i) }));
 function setAlerts(list) {
@@ -26,54 +87,62 @@ function setAlerts(list) {
 }
 const alertById = (id, on) => { const i = alertsNow().findIndex(a => a.id === id); if (i >= 0) W.alert_set(i, on); };
 function applyOwn() {   // hands the names and ranges of the layout to the core
-  mine("signals").forEach(q => W.signal_range(sigIds.indexOf(q.u), q.lo, q.hi));
+  const put = (p, s) => new Uint8Array(W.memory.buffer).set([...new TextEncoder().encode(s), 0], p);
+  sigIds.forEach((u, j) => {
+    const b = BUILT[j], { id = u, unit = "", lo, hi } = entry("signals", u) || b, now = [id, unit, lo, hi].join();
+    if (b.now === now) return;
+    b.now = now;
+    W.signal_range(j, lo, hi); put(W.signal_label(j), tableName(id)); put(W.signal_unit(j), unit); W.signal_named(j);
+  });
   const want = mine("alerts").length ? mine("alerts") : alertsAsBuilt, plain = a => a.map(({ id, level, text }) => [id, level, text]);
   if (!same(plain(want), plain(alertsNow()))) setAlerts(want);
 }
-function moveOwn(t) { mine("signals").forEach((q, k) => W.signal_set(sigIds.indexOf(q.u), q.lo + (q.hi - q.lo) * (.5 + .45 * Math.sin(t * (.35 + .07 * k) + k)))); }
-const WORDS = "alignas alignof and asm auto bool break case catch char class const continue default delete do double else enum explicit export extern false float for friend goto if inline int long namespace new not nullptr operator or private protected public register return short signed sizeof static struct switch template this throw true try typedef union unsigned using virtual void volatile while xor alerts tracks contacts step tile yes no mode flap_text sys_page baro_key softkey baro_in baro_std baro_qnh".split(" ");
-const validName = id => typeof id === "string" && /^[a-z][a-z0-9_]{0,29}$/i.test(id) && !id.includes("__") && !WORDS.includes(id) && !sigIds.includes(id) && !FLAG_CPP.includes(id) && !INTS.includes(id);
+const tableName = id => id.toUpperCase().replaceAll("_", " ").slice(0, 31);
+// Moves the variables that the demonstration of the core does not know, or knows with another range.
+function moveOwn(t) { mine("signals").forEach((q, k) => { const j = sigIds.indexOf(q.u); if (j >= own.sig || q.lo !== BUILT[j].lo || q.hi !== BUILT[j].hi) W.signal_set(j, q.lo + (q.hi - q.lo) * (.5 + .45 * Math.sin(t * (.35 + .07 * (k % 9)) + k))); }); }
+const WORDS = "alignas alignof and asm auto bool break case catch char class const continue default delete do double else enum explicit export extern false float for friend goto if inline int long namespace new not nullptr operator or private protected public register return short signed sizeof static struct switch template this throw true try typedef union unsigned using virtual void volatile while xor alerts tracks contacts step tile yes no mode flap_text baro_in baro_std baro_qnh rmui clusters data v d a Design Data Signal Scalar Knots Feet FeetPerMinute Degrees Percent Bar Celsius Volts Track Contact Alerts Affiliation Domain Level as panel display usb io options panel_desc cluster design_alerts HIGH LOW INPUT OUTPUT PI DEC HEX LED_BUILTIN".split(" ");
+const validName = id => typeof id === "string" && /^[a-z][a-z0-9_]{0,29}$/i.test(id) && !id.includes("__") && !WORDS.includes(id) && !/^unit_/i.test(id);
 function validOwn(k) {
-  const names = [], num = x => typeof x === "number" && Number.isFinite(x);
-  for (const [list, [c, max]] of Object.entries(OWN_LISTS)) {
+  const names = [], num = x => typeof x === "number" && Number.isFinite(x), text = (x, n) => x === undefined || typeof x === "string" && x.length <= n;
+  for (const [list, { at }] of Object.entries(LISTS)) {
     if (k[list] === undefined) continue;
-    if (!Array.isArray(k[list]) || k[list].length > max) return false;
-    for (const q of k[list]) { if (!new RegExp(`^${c}([1-9]|1[0-6])$`).test(q?.u) || +q.u.slice(1) > max || !validName(q.id) || names.includes(q.id) || names.includes(q.u)) return false; names.push(q.id, q.u); }
+    if (!Array.isArray(k[list]) || new Set(k[list].map(q => q?.u)).size !== k[list].length) return false;
+    for (const q of k[list]) { if (!at.includes(q?.u) || CONSTANT.includes(q.u) || !validName(q.id) || names.includes(q.id) || !text(q.name, 60) || !text(q.unit, 11) || q.unit && !/^[\x20-\x7e]*$/.test(q.unit)) return false; names.push(q.id); }
   }
   if (k.signals?.some(q => !num(q.lo) || !num(q.hi) || q.hi <= q.lo)) return false;
   return k.alerts === undefined || Array.isArray(k.alerts) && k.alerts.length <= 24 && new Set(k.alerts.map(a => a?.id)).size === k.alerts.length && k.alerts.every(a => Number.isInteger(a.id) && a.id >= 0 && a.id < 256 && [0, 1, 2].includes(a.level) && typeof a.text === "string");
-}
-function addOwn(list) {
-  const [c, max] = OWN_LISTS[list], all = state.kit[list] ??= [], u = Array.from({ length: max }, (_, i) => c + (i + 1)).find(x => !all.some(q => q.u === x));
-  if (!u) return;
-  const base = { signals: "value", flags: "lamp", ints: "choice" }[list], taken = ["signals", "flags", "ints"].flatMap(l => (state.kit[l] || []).map(q => q.id));
-  let n = 1; while (taken.includes(base + n) || !validName(base + n)) n++;
-  all.push({ u, id: base + n, ...(list === "signals" ? { lo: 0, hi: 100 } : {}) });
-  ownChanged();
-}
-function dropOwn(list, q) {   // what used it goes back to a signal of the core
-  state.kit[list] = state.kit[list].filter(x => x !== q); if (!state.kit[list].length) delete state.kit[list];
-  for (const e of state.kit.items) {
-    if (e.s === q.u) e.s = "rpm1";
-    if (e.aux === q.u) e.aux = "";
-    if (e.more) e.more = e.more.map(x => x === q.u ? "" : x);
-    if (e.props) { e.props = e.props.filter(p => p[2] !== q.u); if (!e.props.length) delete e.props; }
-    if (list === "flags" && [52, 53].includes(e.kind) && FLAG_CPP[e.lo - 1] === q.u) e.lo = 0;
-    if (list === "flags" && e.kind === 41 && FLAG_CPP[e.hi] === q.u) e.hi = 0;
-  }
-  ownChanged();
 }
 function ownChanged() { applyOwn(); applyKit(); saveKit(true); kitOverlay(); renderPanel(); }
 function ownTab() {
   if (state.mode !== "kit") return [];
   const note = t => { const m = $("#ownmsg"); if (m) m.textContent = t; };
-  const name = q => el("input", { type: "text", maxLength: 30, value: q.id, "aria-label": "Name im Code", title: "Name im Code: Buchstaben, Ziffern, Unterstrich", onchange: x => { const v = x.target.value.trim(), others = ["signals", "flags", "ints"].flatMap(l => (state.kit[l] || []).filter(o => o !== q).map(o => o.id)); if (!validName(v) || others.includes(v)) { x.target.value = q.id; note(`„${v}“ geht nicht: Der Name ist vergeben oder kein C++-Name.`); return; } q.id = v; ownChanged(); } });
-  const rm = (list, q) => el("button", { class: "back", title: "Entfernen", "aria-label": cid(q.u) + " entfernen", onclick: () => dropOwn(list, q) }, "✕");
-  const lim = (q, k) => number(q[k], v => { const n = { ...q, [k]: v }; if (n.hi <= n.lo) { note("Das Ende muss größer als der Anfang sein."); renderPanel(); return; } q[k] = v; ownChanged(); }, { "aria-label": k === "lo" ? "von" : "bis", step: "any" });
-  const list = (key, title, add) => [el("h2", {}, title), ...(state.kit[key] || []).map(q => el("div", { class: "pair ownrow" }, name(q), ...(key === "signals" ? [lim(q, "lo"), "bis", lim(q, "hi")] : []), rm(key, q))), el("button", { onclick: () => addOwn(key), disabled: (state.kit[key] || []).length >= OWN_LISTS[key][1] }, add)];
+  const touched = q => { delete q.auto; ownChanged(); };
+  const name = q => el("input", { type: "text", maxLength: 30, value: q.id, "aria-label": "Name im Code", title: (q.name ? q.name + ". " : "") + "Name im Code: Buchstaben, Ziffern, Unterstrich", onchange: x => {
+    const v = x.target.value.trim(), others = Object.keys(LISTS).flatMap(l => (state.kit[l] || []).filter(o => o !== q).map(o => o.id));
+    if (!validName(v) || others.includes(v)) { x.target.value = q.id; note(`„${v}“ geht nicht: Der Name ist vergeben oder kein C++-Name.`); return; }
+    if (v !== q.id) delete q.name;
+    q.id = v; touched(q);
+  } });
+  const unit = q => el("input", { type: "text", class: "unit", maxLength: 11, value: (q.unit || "").replaceAll("^", "°"), placeholder: "Einheit", "aria-label": "Einheit von " + q.id, title: "Einheit, frei wählbar", onchange: x => { q.unit = x.target.value.trim().replaceAll("°", "^").replace(/[^\x20-\x7e]/g, "").slice(0, 11); touched(q); } });
+  const rm = (key, q) => { const used = inUse[key].has(q.u); return el("button", { class: "back", disabled: used, title: used ? "Wird von einem Element benutzt" : "Entfernen", "aria-label": q.id + " entfernen", onclick: () => { state.kit[key] = state.kit[key].filter(x => x !== q); if (!state.kit[key].length) delete state.kit[key]; ownChanged(); } }, "✕"); };
+  const lim = (q, k) => number(q[k], v => { const n = { ...q, [k]: v }; if (n.hi <= n.lo) { note("Das Ende muss größer als der Anfang sein."); renderPanel(); return; } q[k] = v; touched(q); }, { "aria-label": k === "lo" ? "von" : "bis", step: "any" });
+  const add = (key, v) => {
+    const u = take(key, v);
+    if (u === undefined) { note("Mehr Variablen dieser Art sind nicht möglich."); return false; }
+    if (!entry(key, u)) { const j = LISTS[key].at.indexOf(u), { unit, lo, hi } = BUILT[j] || {}; (state.kit[key] ??= []).push({ u, id: freeName(u), name: about(key, j), ...(key === "signals" ? { unit, lo, hi } : {}) }); }
+    delete entry(key, u).auto;
+    return true;
+  };
+  const more = key => {
+    const pick = v => v === "+cars" ? CAR[key].filter(q => !mine(key).some(o => o.id === q[0])).every(q => add(key, "+" + q[0])) : add(key, v);
+    const s = el("select", { "aria-label": "Beispiel hinzufügen", onchange: x => { if (x.target.value && pick(x.target.value)) ownChanged(); } }, el("option", { value: "" }, "Beispiel hinzufügen …"), CAR[key].length ? el("option", { value: "+cars" }, "Alle Beispiele KFZ") : null, ...varOptions(key).filter(o => o.label?.startsWith("Beispiele")));
+    s.value = ""; return s;
+  };
+  const list = (key, title, text) => [el("h2", {}, title), ...(state.kit[key] || []).map(q => el("div", { class: "ownrow" }, el("div", { class: "pair" }, name(q), key === "signals" ? unit(q) : null, rm(key, q)), key === "signals" ? el("div", { class: "pair" }, lim(q, "lo"), "bis", lim(q, "hi")) : null)),
+    el("div", { class: "btns" }, el("button", { onclick: () => { if (add(key, "+")) ownChanged(); } }, text), more(key))];
   const alerts = state.kit.alerts || alertsAsBuilt.map(({ id, level, text }) => ({ id, level, text })), keep = a => { state.kit.alerts = a; ownChanged(); };
-  return [el("p", { class: "hint", id: "ownmsg", role: "status" }, "Eigene Namen stehen danach überall zur Auswahl und im erzeugten Code."),
-    ...list("signals", "Eigene Signale", "Signal anlegen"), ...list("flags", "Eigene Schalter", "Schalter anlegen"), ...list("ints", "Eigene Tastenziele", "Ziel für Tasten anlegen"),
+  return [el("p", { class: "hint", id: "ownmsg", role: "status" }, "Die Variablen dieses Designs. Name, Einheit und Bereich sind frei. Der erzeugte Code enthält genau die, die das Design benutzt."),
+    ...list("signals", "Variablen", "Variable anlegen"), ...list("flags", "Schalter", "Schalter anlegen"), ...list("ints", "Tastenziele", "Tastenziel anlegen"),
     el("h2", {}, "Alarme des Designs"),
     ...alerts.map((a, i) => { const set = (k, v) => keep(alerts.map((x, j) => j === i ? { ...x, [k]: v } : x)); return el("div", { class: "pair ownrow" }, el("input", { type: "text", maxLength: 31, value: a.text, "aria-label": "Text des Alarms", onchange: x => set("text", asText(x.target.value) || "ALERT") }), select(["Warnung", "Vorsicht", "Hinweis"], a.level, v => set("level", v)), el("button", { class: "back", title: "Entfernen", "aria-label": a.text + " entfernen", disabled: alerts.length < 2, onclick: () => keep(alerts.filter(x => x !== a)) }, "✕")); }),
     el("div", { class: "btns" }, el("button", { disabled: alerts.length >= 24, onclick: () => { let id = 100; while (alerts.some(a => a.id === id)) id++; keep([...alerts, { id, level: 1, text: "NEW ALERT" }]); } }, "Alarm anlegen"), state.kit.alerts ? el("button", { onclick: () => { delete state.kit.alerts; ownChanged(); } }, "Wie im Original") : null)];
@@ -166,7 +235,7 @@ function insertCopies(list) {
 function copySel(cut) { const list = chosen(); if (!list.length) return; state.clip = JSON.stringify(list); if (cut) removeSel(); }
 function pasteClip() {
   if (!state.clip) return;
-  const list = JSON.parse(state.clip).filter(e => validItem(e) && [e.s, e.aux, ...(e.more || [])].every(id => !id || sigShown(sigIds.indexOf(id))));
+  const list = JSON.parse(state.clip).filter(e => validItem(e) && [e.s, e.aux, ...(e.more || [])].every(id => !id || sigIds.indexOf(id) < own.sig || sigShown(sigIds.indexOf(id))));
   list.forEach(settle);
   insertCopies(list);
 }
@@ -454,7 +523,7 @@ function shapeCode(e, f) {
   for (const [p, w] of [["Dashed", "dashed"], ["Closed", "closed"], ["Smooth", "smooth"], ["Head", "arrow"]]) if (take(p) > 0) c += `.${w}()`;
   const turn = take("Angle"); if (turn) c += `.turned(${f(turn)})`;
   const sig = take("Signal"), motion = take("Motion"), lo = take("Low"), hi = take("High");
-  if (sig) c += `.follow(v.${cid(sig)}, ${f(lo ?? 0)}, ${f(hi ?? 100)}${motion ? ", Motion::" + CHOICES.Motion[2][motion] : ""})`;
+  if (sig) c += `.follow(v.${sig}, ${f(lo ?? 0)}, ${f(hi ?? 100)}${motion ? ", Motion::" + CHOICES.Motion[2][motion] : ""})`;
   else for (const [n, v] of [["Motion", motion], ["Low", lo], ["High", hi]]) if (v !== undefined) list.push([n, 0, v]);
   const zones = [];
   for (let n = 0; n < 3; n++) { const z = ["ZoneFrom", "ZoneTo", "ZoneColor"].map(p => list.findIndex(q => q[0] === p && q[1] === n)); if (z.some(i => i < 0)) break; zones.push(z); c += `.zone(${f(list[z[0]][2])}, ${f(list[z[1]][2])}, Role::${ROLES[list[z[2]][2]]})`; }

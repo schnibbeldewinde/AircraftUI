@@ -368,7 +368,7 @@ public:
         if (n_ < kRows) { row_[n_].name = name; row_[n_].unit = U::name; row_[n_].in.s = &v; row_[n_].dec = decimals; ++n_; }
         return *this;
     }
-    Vec natural() const override { return {16, float(n_) * 1.7f}; }
+    Vec natural() const override;   // wide enough for the longest name, five digits and the unit
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
     void draw(Canvas&, const Style&) const override;

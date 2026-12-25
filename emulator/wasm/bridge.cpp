@@ -8,12 +8,12 @@ namespace {
 constexpr int kSlots = 5, kItems = 256, kProps = 3000;   // displays; places of the construction kit, the last one is for the thumbnails
 constexpr int place(int slot) { return clamp(slot, 0, kItems - 1); }
 clusters::Data data;
-// Signals, switches and numbers the user names himself. The generated code declares them.
-constexpr int kOwn = 16, kOwnInts = 4;
+// Room for the variables that the user makes in the construction kit. The page knows their names; the generated code declares them.
+constexpr int kOwn = 64, kOwnFlags = 32, kOwnInts = 8;
 struct Own : Signal<Scalar> { Own() : Signal<Scalar>(SignalOptions{-1e8f, 1e8f, 0}) { set(0); } } own[kOwn];
-bool own_flag[kOwn];
+bool own_flag[kOwnFlags];
 int own_int[kOwnInts];
-char own_id[kOwn][4], own_flag_id[kOwn][4], own_int_id[kOwnInts][4];
+char own_id[kOwn][4], own_flag_id[kOwnFlags][4], own_int_id[kOwnInts][4];
 VirtualPanel panel[kSlots];
 using Disp = Display<1024 * 3 * 16, 262144>;
 alignas(Disp) uint8_t disp_mem[kSlots][sizeof(Disp)];
@@ -23,7 +23,7 @@ int cur = 0;
 char text_buf[kItems][64];
 Vec natural_px[kItems];   // size at zoom 1, for the construction kit
 const char* text_ptr[kItems];
-char key_buf[kItems][64], id_upper[128 + kOwn][12];   // soft-key legends cut at the commas; signal names for tables
+char key_buf[kItems][64];   // soft-key legends cut at the commas
 int more_sig[2], more_n = 0;               // third and fourth signal of the next kit_add()
 struct { int only = -1, points = 0; float w = 0, h = 0, scale = 0; } next;   // further settings of the next kit_add()
 int16_t path[128];
@@ -62,6 +62,9 @@ constexpr int kThemeCount = int(sizeof kThemes / sizeof kThemes[0]);
     X(tile[0], "Meldefeld 1") X(tile[1], "Meldefeld 2") X(tile[2], "Meldefeld 3") X(tile[3], "Meldefeld 4") X(tile[4], "Meldefeld 5") X(tile[5], "Meldefeld 6") \
     X(tile[6], "Meldefeld 7") X(tile[7], "Meldefeld 8") X(tile[8], "Meldefeld 9") X(tile[9], "Meldefeld 10") X(tile[10], "Meldefeld 11") X(tile[11], "Meldefeld 12") X(yes, "immer") X(no, "nie")
 
+// The unit of a variable is a type in C++ but a text in the page: with_signal() sets the name before it is read.
+struct Named { static const char* name; };
+const char* Named::name = "";
 #define UNITS(X) X(Scalar) X(Knots) X(Feet) X(FeetPerMinute) X(Degrees) X(Percent) X(Bar) X(Celsius) X(Volts)
 template <class U> constexpr int unit_of() {
     int k = 0;
@@ -72,29 +75,29 @@ template <class U> constexpr int unit_of() {
 }
 struct SigMeta { SignalBase* s; const char* id; const char* name; float lo, hi; const char* unit; int u; };
 #define META(id, label, lo, hi) {&data.id, #id, label, lo, hi, decltype(data.id)::unit::name, unit_of<decltype(data.id)::unit>()},
-#define OWN(i) {&own[i], own_id[i], "", 0, 100, "", 0},
-SigMeta sig[] = {SIGNALS(META) OWN(0) OWN(1) OWN(2) OWN(3) OWN(4) OWN(5) OWN(6) OWN(7) OWN(8) OWN(9) OWN(10) OWN(11) OWN(12) OWN(13) OWN(14) OWN(15)};
-constexpr int kSig = int(sizeof sig / sizeof sig[0]);
+#define ONE(...) + 1
+constexpr int kSig = 0 SIGNALS(ONE) + kOwn;
+SigMeta sig[kSig] = {SIGNALS(META)};   // init() adds the own ones
+char sig_label[kSig][32], unit_text[kSig][12];   // names in tables; units set by the user
 
 // Calls f with the typed signal, so that units stay part of the type.
 template <class F> void with_signal(int i, F f) {
     if (i < 0 || i >= kSig) return;
+    if (sig[i].u < 0) { Named::name = sig[i].unit; f(*static_cast<Signal<Named>*>(sig[i].s)); return; }
     int k = 0;
 #define TRY(name) if (sig[i].u == k++) { f(*static_cast<Signal<name>*>(sig[i].s)); return; }
     UNITS(TRY)
 #undef TRY
 }
 bool feet(const SignalBase&) { return false; }
-bool feet(const Signal<Feet>&) { return true; }
+bool feet(const Signal<Feet>&) { return true; }   // a unit text "FT" keeps the type Feet, see signal_named()
 struct FlagMeta { bool* f; const char *id, *name; };
 #define META_FLAG(id, label) {&data.id, #id, label},
-#define OWN_FLAG(i) {&own_flag[i], own_flag_id[i], ""},
-FlagMeta flags[] = {FLAGS(META_FLAG) OWN_FLAG(0) OWN_FLAG(1) OWN_FLAG(2) OWN_FLAG(3) OWN_FLAG(4) OWN_FLAG(5) OWN_FLAG(6) OWN_FLAG(7) OWN_FLAG(8) OWN_FLAG(9) OWN_FLAG(10) OWN_FLAG(11) OWN_FLAG(12) OWN_FLAG(13) OWN_FLAG(14) OWN_FLAG(15)};
+constexpr int kFlags = 0 FLAGS(ONE) + kOwnFlags;
+FlagMeta flags[kFlags] = {FLAGS(META_FLAG)};
 struct IntMeta { int* v; const char *id, *name; };
-IntMeta ints[] = {{&data.sys_page, "sys_page", "Systemseite"}, {&data.baro_key, "baro_key", "Baro-Taste"}, {&data.softkey, "softkey", "Softkey"},
-                  {&own_int[0], own_int_id[0], ""}, {&own_int[1], own_int_id[1], ""}, {&own_int[2], own_int_id[2], ""}, {&own_int[3], own_int_id[3], ""}};
-constexpr int kInts = int(sizeof ints / sizeof ints[0]);
-constexpr int kFlags = int(sizeof flags / sizeof flags[0]);
+constexpr int kInts = 3 + kOwnInts;
+IntMeta ints[kInts] = {{&data.sys_page, "sys_page", "Systemseite"}, {&data.baro_key, "baro_key", "Baro-Taste"}, {&data.softkey, "softkey", "Softkey"}};
 bool* flag(int i) { return i >= 0 && i < kFlags ? flags[i].f : nullptr; }
 // What stands in a place of the kit, for the settings made afterwards.
 Frame* kit_frame[kItems];
@@ -141,14 +144,14 @@ EXPORT(init) void init() {
     if (done) return;
     done = true;
     clusters::define_alerts(data.alerts);
-    auto name = [](char* t, char c, int i) { *t++ = c; if (i > 8) *t++ = '1'; *t++ = char('0' + (i + 1) % 10); *t = 0; };
-    for (int i = 0; i < kOwn; ++i) { name(own_id[i], 'u', i); name(own_flag_id[i], 'f', i); }
-    for (int i = 0; i < kOwnInts; ++i) name(own_int_id[i], 'n', i);
+    auto name = [](char* t, char c, int i) { *t++ = c; if (i > 8) *t++ = char('0' + (i + 1) / 10); *t++ = char('0' + (i + 1) % 10); *t = 0; };
+    for (int i = 0; i < kOwn; ++i) { name(own_id[i], 'u', i); sig[kSig - kOwn + i] = {&own[i], own_id[i], "", 0, 100, "", 0}; }
+    for (int i = 0; i < kOwnFlags; ++i) { name(own_flag_id[i], 'f', i); flags[kFlags - kOwnFlags + i] = {&own_flag[i], own_flag_id[i], ""}; }
+    for (int i = 0; i < kOwnInts; ++i) { name(own_int_id[i], 'n', i); ints[kInts - kOwnInts + i] = {&own_int[i], own_int_id[i], ""}; }
     for (int i = 0; i < kSlots; ++i) { panel[i].configure({}); disp[i] = new (disp_mem[i]) Disp(panel[i], opt[i]); }
     for (int i = 0; i < kItems; ++i) text_ptr[i] = text_buf[i];
-    static_assert(kSig <= 128 + kOwn);
     for (int i = 0; i < kSig; ++i)
-        for (int k = 0; k < 11 && sig[i].id[k]; ++k) id_upper[i][k] = sig[i].id[k] == '_' ? ' ' : char(sig[i].id[k] >= 'a' ? sig[i].id[k] - 32 : sig[i].id[k]);
+        for (int k = 0; k < 31 && sig[i].id[k]; ++k) sig_label[i][k] = sig[i].id[k] == '_' ? ' ' : char(sig[i].id[k] >= 'a' ? sig[i].id[k] - 32 : sig[i].id[k]);
 }
 EXPORT(select_slot) void select_slot(int i) { cur = clamp(i, 0, kSlots - 1); }
 
@@ -218,8 +221,19 @@ EXPORT(signal_invalidate) void signal_invalidate(int i) { if (i >= 0 && i < kSig
 EXPORT(signal_value) float signal_value(int i, float now_ms) { return sig[clamp(i, 0, kSig - 1)].s->read(uint32_t(now_ms)).value; }
 EXPORT(signal_state) int signal_state(int i, float now_ms) { return int(sig[clamp(i, 0, kSig - 1)].s->read(uint32_t(now_ms)).state); }
 EXPORT(signal_range) void signal_range(int i, float lo, float hi) { if (i >= 0 && i < kSig) { sig[i].lo = lo; sig[i].hi = hi; } }
+EXPORT(signal_label) char* signal_label(int i) { return sig_label[clamp(i, 0, kSig - 1)]; }   // room for the name in tables and charts, 31 characters
+EXPORT(signal_unit) char* signal_unit(int i) { return unit_text[clamp(i, 0, kSig - 1)]; }   // room for the unit, 11 characters; then signal_named()
+EXPORT(signal_named) void signal_named(int i) {   // the units of the library keep their types
+    if (i < 0 || i >= kSig) return;
+    int k = 0;
+    sig[i].unit = unit_text[i]; sig[i].u = -1;
+    auto equal = [](const char* a, const char* b) { while (*a && *a == *b) ++a, ++b; return *a == *b; };
+#define TRY(name_) if (equal(unit_text[i], name_::name)) sig[i].u = k; ++k;
+    UNITS(TRY)
+#undef TRY
+}
 EXPORT(own_first) int own_first() { return kSig - kOwn; }          // place of the first own signal, switch, number
-EXPORT(own_first_flag) int own_first_flag() { return kFlags - kOwn; }
+EXPORT(own_first_flag) int own_first_flag() { return kFlags - kOwnFlags; }
 EXPORT(own_first_int) int own_first_int() { return kInts - kOwnInts; }
 EXPORT(int_count) int int_count() { return kInts; }
 EXPORT(int_text) const char* int_text(int i, int k) { return k ? ints[clamp(i, 0, kInts - 1)].name : ints[clamp(i, 0, kInts - 1)].id; }
@@ -491,10 +505,10 @@ EXPORT(kit_add) int kit_add(int kind, int slot, int x, int y, int w, int h, int 
         e.scale(lo, hi, step);
         if (opts & 512) e.stacked();
         if (opts & 1024) e.histogram();
-        for (int i = 0; i < 4; ++i) with_signal(all[i], [&](auto& v) { e.bar(id_upper[all[i]], v); });
+        for (int i = 0; i < 4; ++i) with_signal(all[i], [&](auto& v) { e.bar(sig_label[all[i]], v); });
         zones(e); finish(e); p.add(e);
     }
-    else if (kind == 34) { PieChart e; for (int i = 0; i < 4; ++i) with_signal(all[i], [&](auto& v) { e.part(id_upper[all[i]], v); }); finish(e); p.add(e); }
+    else if (kind == 34) { PieChart e; for (int i = 0; i < 4; ++i) with_signal(all[i], [&](auto& v) { e.part(sig_label[all[i]], v); }); finish(e); p.add(e); }
     else if (kind == 35) {
         // The plot only reads plain numbers, so the units may be dropped; two nested with_signal() would triple the code size.
         const SigMeta &a = sig[clamp(s, 0, kSig - 1)], &b = sig[clamp(aux >= 0 ? aux : s, 0, kSig - 1)];
@@ -508,7 +522,7 @@ EXPORT(kit_add) int kit_add(int kind, int slot, int x, int y, int w, int h, int 
         finish(e); p.add(e);
     }
     else if (kind <= 39) { SensorScope e{kind == 37 ? Scope::B : kind == 38 ? Scope::Ppi : Scope::ThreatRing, data.contacts, 4}; e.range(40000); if (kind != 39) e.sweep(data.sweep); finish(e); p.add(e); }
-    else if (kind == 40) { Table e; for (int i = 0; i < 4; ++i) with_signal(all[i], [&](auto& v) { e.row(id_upper[all[i]], v, sig[all[i]].hi <= 40 ? 1 : 0); }); finish(e); p.add(e); }
+    else if (kind == 40) { Table e; for (int i = 0; i < 4; ++i) with_signal(all[i], [&](auto& v) { e.row(sig_label[all[i]], v, sig[all[i]].hi <= 40 ? 1 : 0); }); finish(e); p.add(e); }
     else if (kind == 41) {
         const Role roles[] = {Role::Normal, Role::Caution, Role::Warning};
         IndicatorLight e{*flag(clamp(int(hi), 0, kFlags - 1)), roles[clamp(int(step), 0, 2)]};

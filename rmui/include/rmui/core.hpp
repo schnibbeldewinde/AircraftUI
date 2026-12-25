@@ -117,6 +117,9 @@ public:
     using unit = Unit;
     using SignalBase::SignalBase;
 };
+// Your own unit is one line:   struct Kmh { static constexpr const char* name = "KM/H"; };   Signal<Kmh> speed;
+// as<Degrees>(tilt) hands a signal with another unit to an instrument that asks for degrees. The number stays as it is.
+template <class To, class From> Signal<To>& as(Signal<From>& s) { return static_cast<Signal<To>&>(static_cast<SignalBase&>(s)); }
 
 template <class Unit = Scalar>
 Signal<Unit> bind(const volatile float& v, SignalOptions o = {}) { return Signal<Unit>(&v, nullptr, o); }

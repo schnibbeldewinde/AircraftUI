@@ -167,7 +167,7 @@ void Table::edit(Editor& e) {
 
 void Attitude::edit(Editor& e) {
     e.group(Group::Horizon);
-    e(Prop::Pitch, p_); e(Prop::Bank, r_); e(Prop::Slip, slip_);
+    e(Prop::Pitch, p_); e(Prop::Bank, r_); e(Prop::Slip, slip_); e(Prop::Climb, fpa_);
     e(Prop::Command, fp_); e(Prop::Command, fr_);       // command bars: pitch, bank
     e(Prop::Degrees, fov_); e(Prop::BankScale, bank_); e(Prop::Ladder, ladder_); e(Prop::Round, round_);
 }
@@ -420,9 +420,9 @@ void PolarProfile::edit(Editor& e) {
         if (!(absf(norm_[i]) > 1e-6f)) norm_[i] = 1;
     }
 }
-void HoverDisplay::edit(Editor& e) {     // speed ahead and right, then the full scales in knots and metres
+void HoverDisplay::edit(Editor& e) {     // speed, acceleration, position, each ahead and right; then the full scales in knots and metres
     e.group(Group::Map);
-    e(Prop::Signal, vx_); e(Prop::Signal, vy_); e(Prop::Range, kt_); e(Prop::Range, m_);
+    e(Prop::Signal, vx_); e(Prop::Signal, vy_); e(Prop::Signal, ax_); e(Prop::Signal, ay_); e(Prop::Signal, px_); e(Prop::Signal, py_); e(Prop::Range, kt_); e(Prop::Range, m_);
     kt_ = max(kt_, 0.1f); m_ = max(m_, 0.1f);
 }
 void TacticalMap::edit(Editor& e) { e.group(Group::Map); e(Prop::Signal, h_); e(Prop::Range, range_); e(Prop::Grid, grid_); range_ = max(range_, 1.0f); }

@@ -119,8 +119,10 @@ nav .placed .hid{opacity:.5;text-decoration:line-through}
 #tools input{width:64px}
 #tools select{width:104px}
 #tools label{white-space:nowrap}
-.ownrow{margin-bottom:5px}
+.ownrow{margin-bottom:9px}
+.ownrow .pair{margin-bottom:3px}
 .ownrow input[type=text]{flex:2;min-width:0}
 .ownrow input[type=number]{flex:1;min-width:0;width:60px}
+.ownrow input.unit{flex:1;width:64px}
 .ownrow .back{flex:none;padding:0 8px}
 button.main{border-color:var(--on)}

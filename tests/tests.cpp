@@ -36,6 +36,7 @@ static void numbers() {
     }
     CHECK(absf(sin_deg(30) - 0.5f) < 1e-5f); CHECK(absf(wrap180(359) + 1) < 1e-3f); CHECK(absf(wrap360(-10) - 350) < 1e-3f);
 }
+struct Kmh { static constexpr const char* name = "KM/H"; };   // a unit of the user
 static void signals() {
     Signal<Knots> s{{0, 500, 200}};
     CHECK(s.read(0).state == State::NoData);
@@ -49,6 +50,8 @@ static void signals() {
     float var = 3; bool ok = true;
     auto b = bind<Bar>(var, ok, {0, 10});
     CHECK(b.read(0).ok()); var = 4; CHECK(b.read(0).value == 4); ok = false; CHECK(!b.read(0).ok());
+    Signal<Kmh> fast; fast.set(120);
+    CHECK(&as<Knots>(fast) == static_cast<SignalBase*>(&fast) && as<Knots>(fast).read(0).value == 120);   // the same signal under another unit
 }
 static void alerts() {
     Alerts a;

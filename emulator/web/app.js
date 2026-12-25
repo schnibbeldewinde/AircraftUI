@@ -86,7 +86,7 @@ const FLAG_CPP = [], FLAGS = [];   // switches of the core, filled at the start
 
 // Properties of finished instruments. Names, types and values come from the core (RMUI_PROPS in edit.hpp); here are only the German words.
 const PROP_DE = {
-  Signal: "Signal", Command: "Sollwert", Pitch: "Längsneigung", Bank: "Querneigung", Slip: "Schieben", Course: "Sollkurs", Deviation: "Ablage", Bearing: "Peilung", Trend: "Trend", Label: "Beschriftung",
+  Signal: "Signal", Command: "Sollwert", Pitch: "Längsneigung", Bank: "Querneigung", Slip: "Schieben", Climb: "Flugwegwinkel", Course: "Sollkurs", Deviation: "Ablage", Bearing: "Peilung", Trend: "Trend", Label: "Beschriftung",
   Low: "Skala von", High: "Skala bis", Step: "Teilung", Numerals: "Skalenzahlen", Unit: "Skalenzahlen geteilt durch", Window: "Sichtbarer Bereich", Readout: "Zahlenwert anzeigen", Decimals: "Nachkommastellen", Framed: "Rahmen", NumberX: "Nach rechts, %", NumberY: "Nach unten, %", NumberSize: "Größer, %",
   ValueColor: "Farbe des Werts", Plus: "Pluszeichen", Below: "Gelb unter", Side: "Zahlenwert", Wedge: "Fläche statt Zeiger", Bar: "Balken", Arrow: "Pfeil statt Dreieck", PointerColor: "Farbe des Zeigers", PointerFrom: "Zeiger von, ‰", PointerTo: "Zeiger bis, ‰", RingColor: "Farbe der Skala",
   ZoneFrom: "Von", ZoneTo: "Bis", ZoneColor: "Farbe", LimitAt: "Bei", LimitSignal: "Folgt Signal", LimitColor: "Farbe", LimitMark: "Form", Mirrored: "Striche links", Shaded: "Grauer Hintergrund", Thousands: "Tausendertrennung", Ladder: "Nur Linien (HUD)", Round: "Rund", BankScale: "Querneigungsskala",
@@ -159,15 +159,17 @@ async function start() {   // the core and the names it brings along
   W = m.instance.exports;
   W._initialize?.();
   W.init();
-  for (let i = 0; i < W.signal_count(); i++) sigIds.push(str(W.signal_text(i, 0)));
+  for (let i = 0; i < W.signal_count(); i++) { sigIds.push(str(W.signal_text(i, 0))); BUILT.push({ name: umlaut(str(W.signal_text(i, 1))), unit: str(W.signal_text(i, 2)), lo: W.signal_limit(i, 0), hi: W.signal_limit(i, 1) }); }
   for (let i = 0; i < W.example_count(); i++) exIds.push(str(W.example_id(i)));
-  for (let i = 0; i < W.flag_count(); i++) { FLAG_CPP.push(str(W.flag_text(i, 0))); FLAGS.push(umlaut(str(W.flag_text(i, 1)))); }
+  for (let i = 0; i < W.flag_count(); i++) { FLAG_CPP.push(str(W.flag_text(i, 0))); FLAGS.push(umlaut(str(W.flag_text(i, 1)))); FLAG_BUILT.push(W.flag_get(i)); }
   props = Array.from({ length: W.prop_count() }, (_, i) => [str(W.prop_name(i)), W.prop_type(i)]); groups = Array.from({ length: W.group_count() }, (_, i) => str(W.group_name(i)));
   sigIds.forEach((id, i) => { if (!W.signal_state(i, 0)) rest[id] = W.signal_value(i, 0); });
   for (let i = 0; i < W.int_count(); i++) { INTS.push(str(W.int_text(i, 0))); INT_NAMES.push(str(W.int_text(i, 1))); }
   Object.assign(own, { sig: W.own_first(), flag: W.own_first_flag(), num: W.own_first_int() });
   alertsAsBuilt = alertsNow();
   exIds.forEach(id => KINDS.push([EX[id]?.[0] || id, "B", 0, 0, null, id]));   // whole clusters are blocks as well
+  slot(4); WIRED.forEach(k => { W.kit_clear(); addItem(newItem(k), 255); FIXED[k] = readProps(255).filter(q => [T.Signal, T.Flag, T.Variable].includes(q.type)).map(q => [q.name, q.n, (q.type === T.Signal ? sigIds : q.type === T.Flag ? FLAG_CPP : INTS)[q.v]]); });
+  W.kit_clear(); slot(0);
 }
 async function boot() {
   await start();
@@ -358,7 +360,7 @@ function displayTab() {
 function dataTab() {
   const manual = state.scenario === "manual";
   return [...ownTab(), el("p", { class: "hint" }, manual ? "Werte mit den Reglern setzen. Das Häkchen schaltet ein Signal gültig oder ungültig." : "Die Werte laufen aus dem Szenario. Sobald du einen Regler bewegst, wechselt es auf „Manuell“."),
-    el("h2", {}, "Signale"),
+    el("h2", {}, inKit() ? "Werte" : "Signale"),
     el("input", { type: "search", id: "sigfind", placeholder: "Signal suchen", "aria-label": "Signal suchen", value: state.sigFind || "", oninput: e => { state.sigFind = e.target.value; findSignals(); } }),
     ...sigIds.map((id, i) => {
       if (!sigShown(i)) return "";
@@ -536,6 +538,7 @@ function setProp(e, name, n, v) {   // undefined = as designed
 function applyKit() {
   slot(0); W.kit_clear(); W.options_set(12, +!state.kit.opaque);
   state.kit.items.forEach(addItem);
+  if (inKit()) ensureVars();
   if (state.pend?.on) addItem(state.pend.e, state.kit.items.length);
   if (state.draft) addItem(state.draft, state.kit.items.length);
 }
@@ -657,7 +660,7 @@ function decorate(guides = []) {   // frame of the new instrument, guide lines, 
 const focusBox = () => screens[0].d.querySelector(".box.lead")?.focus({ preventScroll: true });
 // Toolbar, list of the placed instruments, chosen instrument on the left.
 const NAMELESS = [8, 9, 10, 15, 16, 17, 19, 20, 21, 22, 23, 24, 28, 29, 30, 31, 32, 36, 37, 38, 39, 40, 44, 45];   // a label would change nothing in the picture
-const nameOf = e => { const k = KINDS[e.kind], a = e.kind === 60 && !e.label && alertsNow().find(a => a.id === e.hi); return e.name || a && `${a.text} (${k[0]})` || SOLO(e) && e.label && `${e.label.replaceAll("|", " ")} (${k[0]})` || k[0] + (e.side ? " " + e.side : "") + (e.label ? ": " + e.label : /[sz]/.test(k[1]) ? ": " + cid(e.s) : ""); };
+const nameOf = e => { const k = KINDS[e.kind], a = e.kind === 60 && !e.label && alertsNow().find(a => a.id === e.hi); return e.name || a && `${a.text} (${k[0]})` || SOLO(e) && e.label && `${e.label.replaceAll("|", " ")} (${k[0]})` || k[0] + (e.side ? " " + e.side : "") + (e.label ? ": " + e.label : /[sz]/.test(k[1]) ? ": " + sigLabel(sigIds.indexOf(e.s)) : ""); };
 function kitUi() {
   const kit = state.mode === "kit", n = state.kit?.items || [], p = state.pend, s = kit ? sels() : [];
   $("#kitbar").hidden = !kit; $("main").classList.toggle("kit", kit);
@@ -780,7 +783,8 @@ function kitTab() {
   if (!e) return [el("h2", {}, "Baukasten"), msg, io];
   if (sels().length > 1) return multiTab(io);
   const k = KINDS[e.kind], f = k[1], set = (n, v) => { changeKept(e, () => { e[n] = v; }); kitChanged(false); }, bit = (n, b) => el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!(e.opts & b), onchange: x => set("opts", x.target.checked ? e.opts | b : e.opts & ~b) }), n);
-  const sigSel = (v, on, none) => { const s = el("select", { onchange: x => on(x.target.value) }, none ? el("option", { value: "" }, "keiner") : null, ...sigOptions()); s.value = v; return s; };
+  const via = (list, on) => x => { const u = take(list, x.target.value); if (u === undefined) { renderPanel(); $("#kitmsg").textContent = "Mehr Variablen sind nicht möglich."; return; } on(u); renderPanel(); };
+  const sigSel = (v, on, none) => { const s = el("select", { onchange: via("signals", on) }, none ? el("option", { value: "" }, "keiner") : null, ...varOptions("signals")); s.value = v; return s; };
   const maybe = n => el("input", { type: "number", value: e[n] ?? "", placeholder: "keine", onchange: x => set(n, x.target.value === "" ? null : parseFloat(x.target.value)) });
   const out = [el("h2", {}, k[0] + (e.only !== undefined && !k[0].includes(":") ? ", Teil " + (e.only + 1) : "")), row("Name", el("input", { type: "text", maxLength: 40, value: e.name || "", placeholder: nameOf({ ...e, name: "" }), title: "Erscheint in der Liste und als Kommentar im Code", onchange: x => { const t = x.target.value.trim(); if (t) e.name = t; else delete e.name; kitChanged(true); } }))];
   if (splittable(i)) out.push(el("div", { class: "btns" }, el("button", { class: "main", title: "Jedes Teil wird ein eigenes Element, das du frei platzieren und ändern kannst", onclick: () => explode([i]) }, "In Einzelteile zerlegen")));
@@ -834,7 +838,7 @@ function kitTab() {
     out.push(row("Signal 1", sigSel(e.s, v => set("s", v))), row("Signal 2", sigSel(e.aux, v => set("aux", v), true)), row("Signal 3", sigSel(e.more?.[0] || "", v => more(0, v), true)), row("Signal 4", sigSel(e.more?.[1] || "", v => more(1, v), true)));
   }
   if (f.includes("v")) out.push(bit("Gestapelt", 512), bit("Histogramm", 1024));
-  if (f.includes("g")) out.push(row("Schalter", (() => { const l = flagList(), s = el("select", { onchange: x => set("hi", +x.target.value) }, ...l.map(j => el("option", { value: j }, flagLabel(j)))); s.value = e.hi; return s; })()), row("Farbe", select(["Normal", "Vorsicht", "Warnung"], e.step, v => set("step", v))));
+  if (f.includes("g")) out.push(row("Schalter", (() => { const s = el("select", { onchange: via("flags", u => set("hi", FLAG_CPP.indexOf(u))) }, ...varOptions("flags")); s.value = FLAG_CPP[e.hi]; return s; })()), row("Farbe", select(["Normal", "Vorsicht", "Warnung"], e.step, v => set("step", v))));
   if (e.kind === 1) out.push(bit("Null oben statt links", 2));
   if (DIGITS.includes(e.kind)) out.push(rolling);
   out.push(row("Schriftgröße", slider(e.text, 0.3, 3, 0.05, x => fmt(x * 100) + " %", v => set("text", v))));
@@ -847,7 +851,7 @@ const ZONES = ["ZoneFrom", "ZoneTo", "ZoneColor"];
 const COVERED = { s: ["Signal", "Command", "Label", "Low", "High", "Step", "Readout", "Decimals", "Bar", "Mirrored", "Window", "Side", ...ZONES], z: ["Signal"], o: ["Round", "Ladder"] };
 const SHIFTS = ["NumberX", "NumberY", "NumberSize"];   // percent, -100 to 100
 const readProps = i => Array.from({ length: W.kit_props(i) }, (_, k) => { const [p, n, g, no, v, inst, nth] = [0, 1, 2, 3, 4, 5, 6].map(x => W.kit_prop(k, x)); return { inst, nth, name: props[p][0], type: props[p][1], n, g: groups[g], no, v, t: props[p][1] === T.Text ? str(W.kit_prop_text(k)).replaceAll("\n", "|") : "" }; });
-const signalSelect = (v, on, none, key) => { const s = el("select", { "data-k": key, onchange: x => on(x.target.value) }, none ? el("option", { value: "" }, "keins") : null, ...sigOptions()); s.value = v; return s; };
+const varSelect = (list, v, on, none, key) => { const s = el("select", { "data-k": key, onchange: x => { const u = take(list, x.target.value); if (u) on(u); else renderPanel(); } }, none ? el("option", { value: "" }, "keins") : null, ...varOptions(list)); s.value = v; return s; };
 // One section per scale, coloured range, text ... Changed fields carry a button that takes the change back.
 function propTab(e, list) {
   if (!list.length) return [];
@@ -864,11 +868,10 @@ function propTab(e, list) {
   const field = (q, title) => {
     const key = q.name + q.n, on = v => setProp(e, q.name, q.n, v), num = (step, o = {}) => el("input", { type: "number", step, "data-k": key, value: +q.v.toFixed(3), onchange: x => { const v = parseFloat(x.target.value); if (Number.isFinite(v)) on(v); }, ...o });
     const pick = (names, v) => { const s = el("select", { "data-k": key, onchange: x => on(+x.target.value) }, ...names.map((t, j) => el("option", { value: j }, t))); s.value = v; return s; };
-    const flags = () => { const s = el("select", { "data-k": key, onchange: x => x.target.value && on(x.target.value) }, q.v < 0 ? el("option", { value: "" }, "ohne") : null, ...flagList().map(j => el("option", { value: FLAG_CPP[j] }, flagLabel(j)))); s.value = q.v < 0 ? "" : FLAG_CPP[q.v]; return s; };
     const named = (list, v) => { const s = el("select", { "data-k": key, onchange: x => on(isNaN(x.target.value) ? x.target.value : +x.target.value) }, ...list.map(([a, t]) => el("option", { value: a }, t))); s.value = v; return s; };
-    const c = q.type === T.Signal ? signalSelect(q.v < 0 ? "" : sigIds[q.v], v => v && on(v), q.v < 0, key) : q.type === T.Text ? el("input", { type: "text", maxLength: 60, "data-k": key, value: q.t, title: "| beginnt eine zweite Zeile, wo das vorgesehen ist", onchange: x => on(x.target.value) })
+    const c = q.type === T.Signal ? varSelect("signals", sigIds[q.v] ?? "", on, q.v < 0, key) : q.type === T.Text ? el("input", { type: "text", maxLength: 60, "data-k": key, value: q.t, title: "| beginnt eine zweite Zeile, wo das vorgesehen ist", onchange: x => on(x.target.value) })
       : q.type === T.Switch ? el("input", { type: "checkbox", "data-k": key, checked: q.v > 0, onchange: x => on(+x.target.checked) }) : q.type === T.Color ? pick(ROLES_DE.map((t, j) => j ? t : q.g === "Zone" || q.g === "Limit" ? "keine" : ["Alert", "Lamp"].includes(q.g) ? "nach Stufe" : q.g === "Key" || e.kind === 55 ? "ohne" : t), q.v)
-      : q.type === T.Flag ? flags() : q.type === T.Variable ? named(intList().map(j => [INTS[j], intLabel(j)]), INTS[q.v] ?? "") : q.name === "Alert" ? named(alertsNow().map(a => [a.id, a.text]), q.v) : q.type === T.Choice ? pick(CHOICES[q.name][0], q.v) : num(q.type === T.Whole ? 1 : "any", q.name === "Decimals" ? { min: 0, max: 3 } : q.name === "Items" ? { min: 1 } : {});
+      : q.type === T.Flag ? varSelect("flags", FLAG_CPP[q.v] ?? "", on, q.v < 0, key) : q.type === T.Variable ? varSelect("ints", INTS[q.v] ?? "", on, q.v < 0, key) : q.name === "Alert" ? named(alertsNow().map(a => [a.id, a.text]), q.v) : q.type === T.Choice ? pick(CHOICES[q.name][0], q.v) : num(q.type === T.Whole ? 1 : "any", q.name === "Decimals" ? { min: 0, max: 3 } : q.name === "Items" ? { min: 1 } : {});
     const back = own(q) ? el("button", { class: "back", title: "Wie im Original", "aria-label": title + " zurücksetzen", onclick: ev => { ev.preventDefault(); on(undefined); } }, "↺") : null;
     if (SHIFTS.includes(q.name)) return percent(q, title, back);
     return row(title, el("span", { class: "pair" }, c, back));
@@ -880,10 +883,10 @@ function propTab(e, list) {
     if (empty) { const tag = s.g + list.findLast(q => q.no < s.no && q.g !== "Zone" && q.g !== "Limit")?.no; if (spare[tag]) continue; spare[tag] = true; }   // only one free section or mark per scale
     used[s.g] = (used[s.g] || 0) + 1;
     const many = sets.filter(q => q.g === s.g).length > 1, seen = {}, sig = s.list.find(q => q.type === T.Signal && q.v >= 0), word = s.list.find(q => q.type === T.Text && q.t);
-    const hint = empty ? "hinzufügen" : zone ? `${fmt(s.list[0].v, s.list[0].v % 1 ? 1 : 0)}, ${ROLES_DE[color.v]}` : s.g === "Digits" ? (s.list.some(own) ? "geändert" : "Ort, Größe, Rahmen") : word ? word.t : sig ? umlaut(str(W.signal_text(sig.v, 1))) : "";
+    const hint = empty ? "hinzufügen" : zone ? `${fmt(s.list[0].v, s.list[0].v % 1 ? 1 : 0)}, ${ROLES_DE[color.v]}` : s.g === "Digits" ? (s.list.some(own) ? "geändert" : "Ort, Größe, Rahmen") : word ? word.t : sig ? sigLabel(sig.v) : "";
     const fields = s.list.map((q, k) => {
       const same = s.list.filter(x => x.name === q.name).length > 1, nth = seen[q.name] = (seen[q.name] || 0) + 1;
-      const title = q.name === "Size" && SHAPES.includes(e.kind) ? "Strichstärke" : s.g === "List" ? { Label1: "Titel", Label2: "Wort links", Color1: "Farbe des Titels", Color2: "Farbe offener Schritte" }[q.name + nth] || PROP_DE[q.name] : s.g === "Number" && e.kind === 47 ? { Text1: "Name", Text2: "Einheit", Color1: "Farbe des Namens", Color2: "Farbe der Zahl", Color3: "Farbe der Einheit", Color4: "Farbe des Rahmens" }[q.name + nth] || PROP_DE[q.name] : (PROP_DE[q.name] || q.name) + (same ? " " + nth : "");
+      const title = e.kind === 23 && q.name === "Signal" ? ["Fahrt längs", "Fahrt quer", "Beschleunigung längs", "Beschleunigung quer", "Position längs", "Position quer"][nth - 1] : q.name === "Size" && SHAPES.includes(e.kind) ? "Strichstärke" : s.g === "List" ? { Label1: "Titel", Label2: "Wort links", Color1: "Farbe des Titels", Color2: "Farbe offener Schritte" }[q.name + nth] || PROP_DE[q.name] : s.g === "Number" && e.kind === 47 ? { Text1: "Name", Text2: "Einheit", Color1: "Farbe des Namens", Color2: "Farbe der Zahl", Color3: "Farbe der Einheit", Color4: "Farbe des Rahmens" }[q.name + nth] || PROP_DE[q.name] : (PROP_DE[q.name] || q.name) + (same ? " " + nth : "");
       return field(q, title);
     });
     const key = e.kind + s.g + s.no, lead = SOLO(e) ? !zone && !(SHAPES.includes(e.kind) && s.g === "Scale") : first && !["Caption", "Number", "Line", "Box", "Area", "Tile", "Arrow", "Valve", "Row"].includes(s.g);
@@ -900,12 +903,46 @@ function propCode(e, block, only) {
   const list = sorted(only || e.props), out = e.roll ? [e.roll === 3 ? ".rolling()" : `.rolling(Roll::${ROLL_CPP[e.roll]})`] : [];
   for (const [name, n, v] of list) {
     const t = props.find(q => q[0] === name)[1], at = n ? ", " + n : "", c = CHOICES[name];
-    const code = t === T.Signal || t === T.Flag ? "v." + cid(v) : t === T.Variable ? "&v." + cid(v) : t === T.Text ? JSON.stringify(asText(v)) : t === T.Switch ? String(v > 0) : t === T.Color ? "Role::" + ROLES[v] : t === T.Choice && c[1] ? c[1] + c[2][v] : f(v);
+    const code = t === T.Signal || t === T.Flag ? "v." + v : t === T.Variable ? "&v." + v : t === T.Text ? JSON.stringify(asText(v)) : t === T.Switch ? String(v > 0) : t === T.Color ? "Role::" + ROLES[v] : t === T.Choice && c[1] ? c[1] + c[2][v] : f(v);
     out.push(block && name === "Signal" ? `.signal(${code}${at})` : block && name === "Label" ? `.named(${code}${at})` : block && name === "Decimals" ? `.decimals(${code}${at})` : `.set(Prop::${name}, ${code}${at})`);
   }
   return out.map((t, i) => i && i % 5 === 0 ? "\n        " + t : t).join("");
 }
-function kitCode() {
+// Instruments that come fully wired. FIXED holds their inputs as [property, number, place in the core], read from the core at the start.
+const WIRED = [15, 16, 17, 23, 24, 28, 29, 30, 31, 32, 36, 37, 38, 42, 43, 44, 45, 55], FIXED = {}, TYPED = [15, 16, 17, 23, 24, 28, 29, 30, 31, 32, 37, 38];   // the last ones ask for certain units
+const UNIT_CPP = { "": "Scalar", KT: "Knots", FT: "Feet", FPM: "FeetPerMinute", DEG: "Degrees", "%": "Percent", BAR: "Bar", C: "Celsius", V: "Volts" };
+const unitType = unit => UNIT_CPP[unit] || "Unit_" + unit.replace(/[^A-Za-z0-9]/g, c => c === "/" ? "_per_" : c === "^" ? "deg_" : "_x" + c.charCodeAt(0).toString(16));   // a unit of the user becomes a type of its own
+const unitOf = u => { const q = entry("signals", u); return q ? q.unit || "" : BUILT[sigIds.indexOf(u)].unit; };
+const PLACE = /"(?:[^"\\]|\\.)*"|\/\/.*|\bv\.([a-z]\w*(?:\[\d+\])?)/g;   // a value in the code; texts and comments match without a name
+function wire(text, e) {   // puts the variables chosen by the user directly into the constructor; also returns what is left to set
+  const rows = {}, seen = {}, count = {};
+  let left = e.props || [];
+  for (const q of FIXED[e.kind]) (rows[q[2]] ??= []).push(q);
+  for (const [, u] of text.matchAll(PLACE)) if (u) count[u] = (count[u] || 0) + 1;
+  const out = text.replace(PLACE, (m, u) => {
+    if (!u || !rows[u]) return m;
+    const [name, n] = rows[u][seen[u] = (seen[u] ?? -1) + 1] || [], own = count[u] === rows[u].length && left.find(p => p[0] === name && p[1] === n);
+    if (own) left = left.filter(p => p !== own);
+    const to = own ? own[2] : u, want = sigIds.includes(u) && unitType(BUILT[sigIds.indexOf(u)].unit);
+    return TYPED.includes(e.kind) && want && unitType(unitOf(to)) !== want ? `as<${want}>(v.${to})` : "v." + to;
+  });
+  return [out, left];
+}
+// What a design declares besides its variables. The targets are examples.
+const EXTRA = {
+  tracks: `    Track tracks[6] = {   // Beispiele: hier deine eigenen Ziele eintragen
+        {3200, 4100, 210, 180, Affiliation::Hostile, Domain::Air, "H1", true}, {-2800, 5200, 100, 0, Affiliation::Hostile, Domain::Land, "H2", true},
+        {-4200, -1500, 45, 60, Affiliation::Friend, Domain::Air, "F1", true}, {1500, -4200, 0, 0, Affiliation::Friend, Domain::Land, "F2", true},
+        {5200, -800, 270, 40, Affiliation::Neutral, Domain::Sea, "N1", true}, {-900, 2100, 150, 90, Affiliation::Unknown, Domain::Air, "U1", true},
+    };`,
+  contacts: "    Contact contacts[4] = {{-22, 28000, true}, {8, 16000, true}, {35, 33000, true}, {-140, 21000, true}};   // Beispiele",
+  flap_text: '    const char* flap_text = "0";   // Stellung der Klappen als Text', yes: "    const bool yes = true;", no: "    const bool no = false;", alerts: "    Alerts alerts;",
+};
+const kitCode = () => kitPlan().code;
+// The code and what it uses: `signals`, `flags`, `ints` list places of the core. While the lines are put together they contain places;
+// the names of the variables come in at the end. Ready-made blocks read from clusters::Data, so a design with blocks inherits from it
+// and gives the same values other names where the user changed them. Every other design declares only its own variables.
+function kitPlan() {
   const f = x => { const s = String(+(+x).toFixed(3)); return s.includes(".") ? s + "f" : s; }, q = s => JSON.stringify(s.replace(/[^\x20-\x7e\n]/g, ""));
   const out = [];
   for (const e of state.kit.items) {
@@ -913,27 +950,27 @@ function kitCode() {
     if (e.name) out.push(`    // ${e.name.replace(/[^\x20-\x7e\u00a0-\u024f]|\\/g, "")}`);
     const spot = `.place(${e.x}, ${e.y}, ${f(zoomOf(e, state.kit.items.indexOf(e)))})`, block = `clusters::${e.kind < GROUPS_AT ? "parts::" + partId(e) : e.block}`;
     if (e.kind >= SINGLES) { out.push(`    d.add(${e.only !== undefined ? `only(${block}, ${e.only})` : block}, v)${scaled(e) ? spot : `.at({${e.x}, ${e.y}, ${e.w}, ${e.h}})`}${e.text !== 1 ? `.text(${f(e.text)})` : ""}${propCode(e, true)};`); continue; }
-    const at = e.z ? `.shape(${shapeOf(e).map(f).join(", ")}).place(${e.x}, ${e.y}, ${f(e.z)})` : scaled(e) ? spot : `.at({${e.x}, ${e.y}, ${e.w}, ${e.h}})`, sig = `v.${cid(e.s)}`, sc = `.scale(${f(e.lo)}, ${f(e.hi)}${e.step ? ", " + f(e.step) : ""})`, o = e.opts;
+    const at = e.z ? `.shape(${shapeOf(e).map(f).join(", ")}).place(${e.x}, ${e.y}, ${f(e.z)})` : scaled(e) ? spot : `.at({${e.x}, ${e.y}, ${e.w}, ${e.h}})`, sig = `v.${e.s}`, sc = `.scale(${f(e.lo)}, ${f(e.hi)}${e.step ? ", " + f(e.step) : ""})`, o = e.opts;
     if (SHAPES.includes(e.kind)) { const [c, left] = shapeCode(e, f); out.push(`    d.add(${c}${at}${propCode(e, false, left)});`); continue; }
-    const tail = (e.text !== 1 ? `.text(${f(e.text)})` : "") + (e.label && e.kind !== 25 && e.kind !== 42 && !SOLO(e) ? `.named(${q(e.label)})` : "") + propCode(e, false);
+    const tail = (e.text !== 1 ? `.text(${f(e.text)})` : "") + (e.label && e.kind !== 25 && e.kind !== 42 && !SOLO(e) ? `.named(${q(e.label)})` : "");
     const c = e.caution, w = e.warning, ok = x => x != null && x > e.lo && x < e.hi;
     const zone = (ok(c) ? `.zone(${f(c)}, ${f(w != null && w > c ? Math.min(w, e.hi) : e.hi)}, Role::Caution)` : "") + (ok(w) ? `.zone(${f(w)}, ${f(e.hi)}, Role::Warning)` : "");
-    const ro = o & 1 ? ".readout()" : "", bug = e.aux ? `.bug(v.${cid(e.aux)})` : "", num = `.places(${Math.round(e.hi)})${e.step ? `.decimals(${Math.round(e.step)})` : ""}`;
+    const ro = o & 1 ? ".readout()" : "", bug = e.aux ? `.bug(v.${e.aux})` : "", num = `.places(${Math.round(e.hi)})${e.step ? `.decimals(${Math.round(e.step)})` : ""}`;
     const dig = Math.min(7, String(Math.trunc(Math.max(Math.abs(e.lo), Math.abs(e.hi)))).length), dr = (n, x = "") => `.drum(Drum{${n}}${o & 128 ? ".smooth()" : ""}${x})`, dd = n => o & 64 ? dr(n) : "", feet = str(W.signal_text(sigIds.indexOf(e.s), 2)) === "FT";
     const top = id => W.signal_limit(sigIds.indexOf(id), 1), lim = id => `${f(W.signal_limit(sigIds.indexOf(id), 0))}, ${f(top(id))}`;
-    const multi = m => [e.s, e.aux, ...(e.more || [])].filter(Boolean).map(id => `.${m}(${q(id.toUpperCase().replaceAll("_", " "))}, v.${cid(id)}${m === "row" && top(id) <= 40 ? ", 1" : ""})`).join("");
-    const col = `Role::${ROLES[roleIndex(e)]}`, on = e.lo > 0 ? `v.${cid(FLAG_CPP[e.lo - 1])}` : "v.yes", two = q(e.label.replaceAll(",", "\n"));
+    const multi = m => [e.s, e.aux, ...(e.more || [])].filter(Boolean).map(id => `.${m}(${q(tableName(entry("signals", id)?.id ?? id))}, v.${id}${m === "row" && top(id) <= 40 ? ", 1" : ""})`).join("");
+    const col = `Role::${ROLES[roleIndex(e)]}`, on = e.lo > 0 ? `v.${FLAG_CPP[e.lo - 1]}` : "v.yes", two = q(e.label.replaceAll(",", "\n"));
     const s = [() => `Dial{${sig}}${at}${sc}${zone}${ro}${dd(dig)}${bug}`, () => `Dial{${sig}}${at}${sc}.zero(Clock::${o & 2 ? "Twelve" : "Nine"})${zone}${ro}${dd(dig)}${bug}`, () => `Dial{${sig}}${at}.revolution(${f(e.hi)}).second_pointer(${f(e.hi * 10)})${ro}${dd(5)}${bug}`, () => `Dial{${sig}}${at}.azimuth()${bug}`, () => `Dial{${sig}}${at}.moving_card()${bug}`, () => `ArcScale{${sig}}${at}${sc}${zone}${ro}${dd(dig)}${bug}`,
       () => `LinearScale{${sig}}${at}${sc}${o & 4 ? ".bar()" : ""}${zone}${ro}`, () => `LinearScale{${sig}}${at}.horizontal()${sc}${o & 4 ? ".bar()" : ""}${zone}${ro}`, () => `Tape{${sig}}${at}.window(${f(e.hi)})${o & 8 ? ".mirrored()" : ""}${o & 64 ? dr(feet ? 5 : 3, ".glass()") : ""}${bug}`, () => `Tape{${sig}}${at}.horizontal().window(${f(e.hi)})${bug}`, () => `Tape{${sig}}${at}.heading().window(${f(Math.max(30, e.hi))})${bug}`,
-      () => `CounterPointer{${sig}}${at}.revolution(${f(e.hi)})${e.hi >= 1000 ? ".thousands()" : ""}${o & 64 ? dr(e.hi >= 1000 ? 5 : 3, ".glass()") : ""}${e.aux ? `.command(v.${cid(e.aux)})` : ""}`, () => `Readout{${sig}}${at}${num}`, () => `Readout{${sig}}${at}${num}.style(Digit::Segment7)`, () => `Readout{${sig}}${at}${o & 128 ? `.drum(Drum{${Math.round(e.hi)}, ${Math.round(e.step)}}.smooth())` : num + ".style(Digit::Drum)"}`,
+      () => `CounterPointer{${sig}}${at}.revolution(${f(e.hi)})${e.hi >= 1000 ? ".thousands()" : ""}${o & 64 ? dr(e.hi >= 1000 ? 5 : 3, ".glass()") : ""}${e.aux ? `.command(v.${e.aux})` : ""}`, () => `Readout{${sig}}${at}${num}`, () => `Readout{${sig}}${at}${num}.style(Digit::Segment7)`, () => `Readout{${sig}}${at}${o & 128 ? `.drum(Drum{${Math.round(e.hi)}, ${Math.round(e.step)}}.smooth())` : num + ".style(Digit::Drum)"}`,
       () => `Attitude{v.pitch, v.roll}${at}.slip(v.slip)${o & 16 ? ".round()" : ""}`, () => `Attitude{v.pitch, v.roll}${at}.ladder().flight_path(v.fpa)`, () => `Hsi{v.hdg}${at}.course(v.course, v.dev).bearing(v.bearing)`, () => `TrendGraph{${sig}}${at}${sc}.seconds(30)${ok(w) ? `.limit(${f(w)})` : ""}`, () => `AlertList{v.alerts}${at}`, () => `AlertPanel{v.alerts}${at}.columns(${Math.round(e.hi)})`,
       () => `MasterLight{v.alerts, Level::Warning}${at}`, () => `MasterLight{v.alerts, Level::Caution}${at}`, () => `HoverDisplay{v.vx, v.vy}${at}.acceleration(v.ax, v.ay).position(v.px, v.py)`, () => `TacticalMap{v.tracks, 6}${at}.range(6000).heading_up(v.hdg)`, null,
       () => `EngineDial{${sig}}${at}${sc.replace(".scale", ".range").replace(/(\([^,]*,[^,)]*).*\)$/, "$1)")}${o & 1 ? "" : ".readout(0, 0, 0, 0, 0)"}${o & 64 ? dr(dig, ".bare()") : ""}${zone}${bug}`,
       () => `StripGauge{${sig}}${at}.scale(${f(e.lo)}, ${f(e.hi)})${o & 1 ? ".readout(StripGauge::Value::Below)" : ""}${zone}`, () => `VerticalSpeed{v.vs}${at}`, () => `DeviationScale{v.glide}${at}`, () => `FlapIndicator{v.slats, v.flaps, v.flap_text}${at}`, () => `CompassArc{v.hdg}${at}.bug(v.course)`,
       () => `SlipIndicator{v.slip}${at}`, () => `BarChart{}${multi("bar")}${at}${sc}${o & 512 ? ".stacked()" : ""}${o & 1024 ? ".histogram()" : ""}${zone}`, () => `PieChart{}${multi("part")}${at}`,
-      () => `ScatterPlot{${sig}, v.${cid(e.aux || e.s)}}${at}.scale_x(${lim(e.s)}).scale_y(${lim(e.aux || e.s)})`, () => `PolarProfile{}.axis("RPM", v.rpm1, 86).axis("TRQ", v.torque, 74).axis("EGT", v.egt, 640).axis("OIL", v.oil, 5.1f).axis("VOLT", v.volts, 28)${at}`,
+      () => `ScatterPlot{${sig}, v.${e.aux || e.s}}${at}.scale_x(${lim(e.s)}).scale_y(${lim(e.aux || e.s)})`, () => `PolarProfile{}.axis("RPM", v.rpm1, 86).axis("TRQ", v.torque, 74).axis("EGT", v.egt, 640).axis("OIL", v.oil, 5.1f).axis("VOLT", v.volts, 28)${at}`,
       () => `SensorScope{Scope::B, v.contacts, 4}${at}.range(40000).sweep(v.sweep)`, () => `SensorScope{Scope::Ppi, v.contacts, 4}${at}.range(40000).sweep(v.sweep)`, () => `SensorScope{Scope::ThreatRing, v.contacts, 4}${at}.range(40000)`,
-      () => `Table{}${multi("row")}${at}`, () => `IndicatorLight{v.${cid(FLAG_CPP[e.hi])}, Role::${["Normal", "Caution", "Warning"][e.step]}}${at}`,
+      () => `Table{}${multi("row")}${at}`, () => `IndicatorLight{v.${FLAG_CPP[e.hi]}, Role::${["Normal", "Caution", "Warning"][e.step]}}${at}`,
       () => `SoftKeys{SoftKeys::Edge::${o & 2048 ? "Left" : "Top"}}${e.label.split(",").filter(Boolean).map(t => `.key(${q(t)})`).join("")}.active(v.softkey)${at}`,
       () => `Checklist{}.item("FUEL PUMPS", v.pump_l).item("CROSSFEED", v.valve_x).item("GEAR DOWN", v.gear).item("ARMAMENT", v.armed)${at}`,
       () => `Mimic{}.pipe(210, 420, 210, 860, v.valve_l).pipe(790, 420, 790, 860, v.valve_r).pipe(210, 560, 790, 560, v.valve_x)\n        .tank("LEFT", 60, 60, 300, 360, v.fuel_l, 1000).tank("RIGHT", 640, 60, 300, 360, v.fuel_r, 1000)\n        .valve("V1", 210, 690, true, v.valve_l).valve("V2", 790, 690, true, v.valve_r).valve("X", 500, 560, false, v.valve_x)\n        .pump("P1", 210, 880, v.pump_l).pump("P2", 790, 880, v.pump_r)${at}`,
@@ -942,25 +979,45 @@ function kitCode() {
       () => `LineSymbol{LineSymbol::Run::${["Horizontal", "Vertical", "Falling", "Rising"][e.step]}, ${col}, ${Math.round(e.lo)}}${at}`, () => `FrameSymbol{${e.label ? q(e.label) : "nullptr"}, ${col}}${at}`, () => `BusBar{${q(e.label)}, ${col}}${at}`,
       () => `ArrowSymbol{ArrowSymbol::Dir::${["Up", "Right", "Down", "Left"][e.step]}, ${col}}${at}`, () => `ValveSymbol{${e.step > 0}, ${on}, ${col}}${at}`, () => `TileSymbol{${two}, ${col}, ${on}}${at}`, () => `ClockField{${sig}, ${col}}${at}`,
       () => `KeySymbol{${two}, v.sys_page, ${Math.round(e.step)}${roleIndex(e) ? ", " + col : ""}}${at}`, null, null, null, null, () => `AlertField{v.alerts, ${Math.round(e.hi)}${e.label ? ", " + q(e.label) : ""}}${at}`][e.kind];
-    if (e.kind === 25) out.push(`    static const char* text${out.length} = ${q(e.label)};\n    d.add(TextField{text${out.length}}${at}${o & 32 ? ".framed()" : ""}${tail});`);
-    else out.push(`    d.add(${s()}${tail});`);
+    if (e.kind === 25) out.push(`    static const char* text${out.length} = ${q(e.label)};\n    d.add(TextField{text${out.length}}${at}${o & 32 ? ".framed()" : ""}${tail}${propCode(e, false)});`);
+    else { const [text, left] = FIXED[e.kind] ? wire(s(), e) : [s(), e.props]; out.push(`    d.add(${text}${tail}${propCode(e, false, left)});`); }
   }
   if (!out.some(t => /\bv\b/.test(t.replace(/\/\/.*/, "")))) out.unshift("    (void)v;");
-  const names = [...mine("signals").map(q => `    Signal<Scalar> ${q.id};   // ${f(q.lo)} ... ${f(q.hi)}`), ...mine("flags").map(q => `    bool ${q.id} = false;`), ...mine("ints").map(q => `    int ${q.id} = 0;`)], alerts = mine("alerts");
-  return (names.length ? `struct Design : clusters::Data {   // deine eigenen Werte, dazu alle der Bibliothek\n${names.join("\n")}\n};\n` : "") +
+  const used = { signals: new Set(), flags: new Set(), ints: new Set() }, extra = new Set(), blocks = state.kit.items.some(e => e.kind >= SINGLES && !e.hide);
+  const listOf = u => CONSTANT.includes(u) ? undefined : Object.keys(LISTS).find(l => LISTS[l].at.includes(u)), named = (l, u) => entry(l, u)?.id ?? u.replace(/\W/g, "");
+  const code = out.join("\n").replace(PLACE, (m, u) => { if (!u) return m; const l = listOf(u); if (l) used[l].add(u); else extra.add(u); return "v." + (l ? named(l, u) : u); });
+  state.kit.items.forEach((e, i) => { if (e.kind >= SINGLES && !e.hide) for (const [l, u] of inputs(i)) if (!CONSTANT.includes(u)) used[l].add(u); });
+  const units = new Map(), members = [];
+  for (const l in used) {
+    used[l] = LISTS[l].at.filter(u => used[l].has(u));   // in the order of the core
+    for (const u of used[l]) {
+      const j = LISTS[l].at.indexOf(u), id = named(l, u), q = entry(l, u), inherited = blocks && j < own[LISTS[l].first], unit = l === "signals" ? unitOf(u) : "", kind = unitType(unit), was = l === "signals" ? unitType(BUILT[j].unit) : kind;
+      const type = l === "signals" ? `Signal<${kind}>` : l === "flags" ? "bool" : "int", from = `clusters::Data::${u}`;
+      if (kind.startsWith("Unit_")) units.set(kind, unit);
+      if (inherited) { if (id !== u || kind !== was) members.push(`    ${type}& ${id} = ${kind === was ? from : `as<${kind}>(${from})`};`); continue; }
+      const note = [q?.name, q && l === "signals" ? `${+q.lo.toFixed(3)} ... ${+q.hi.toFixed(3)}` : ""].filter(Boolean).join(", ");
+      members.push(`    ${type} ${id}${l === "signals" ? "" : l === "ints" ? " = 0" : j < own.flag && FLAG_BUILT[j] ? " = true" : " = false"};${note ? "   // " + note : ""}`);
+    }
+  }
+  if (!blocks) for (const x of extra) members.push(EXTRA[x]);
+  const type = blocks && !members.length ? "clusters::Data" : "Design", alerts = !blocks && !extra.has("alerts") ? [] : mine("alerts").length ? mine("alerts") : blocks ? [] : alertsAsBuilt;
+  return { ...used, blocks, type, alerts: alerts.length ? "design_alerts" : blocks ? "clusters::define_alerts" : null, code:
+    [...units].map(([t, unit]) => `struct ${t} { static constexpr const char* name = ${JSON.stringify(unit)}; };   // Einheit\n`).join("") +
+    (type === "Design" ? `struct Design${blocks ? " : clusters::Data" : ""} {   // ${blocks ? "deine Namen; die fertigen Baugruppen lesen aus clusters::Data" : "alle Werte, die dieses Design zeigt"}\n${members.join("\n")}\n};\n` : "") +
     (alerts.length ? `void design_alerts(Alerts& a) {   // einmal am Anfang aufrufen; melden mit a.raise(id), beenden mit a.clear(id)\n${alerts.map(a => `    a.define(${a.id}, Level::${CHOICES.Level[2][a.level]}, ${q(a.text)});`).join("\n")}\n}\n` : "") +
-    `void cluster(Frame& d, ${names.length ? "Design" : "clusters::Data"}& v) {   // aufrufen mit cluster(display.whole(), data)\n${out.join("\n")}\n}`;
+    `void cluster(Frame& d, ${type}& v) {   // aufrufen mit cluster(display.whole(), data)\n${code}\n}` };
 }
 
 // ---- values to a real board ----------------------------------------------------------------------
 // Sends the signals of the emulator as text lines (rmui/link.hpp) over a serial port that the user picks.
 const board = { port: null, out: null, at: 0, busy: false, sent: 0, baud: 115200 };
 const linkLine = body => { let x = 0; for (const c of body) x ^= c.charCodeAt(0); return `${body}*${x.toString(16).toUpperCase().padStart(2, "0")}\n`; };
+const codeName = (list, u) => entry(list, u)?.id ?? u;
 function linkText() {   // all values, in lines of at most 180 characters
   const lines = []; let body = "";
   const add = t => { if (body.length + t.length > 175) { lines.push(linkLine(body)); body = ""; } body += (body ? " " : "") + t; };
-  sigIds.forEach((id, i) => { if (!sigShown(i)) return; const st = W.signal_state(i, clock), v = W.signal_value(i, clock), top = W.signal_limit(i, 1); add(`${cid(id)}=${st ? "-" : +v.toFixed(top <= 40 ? 3 : top <= 400 ? 2 : 0)}`); });
-  FLAG_CPP.forEach((id, i) => { if (i < 7 || i >= own.flag && flagShown(i)) add(`${cid(id)}=${W.flag_get(i)}`); });
+  sigIds.forEach((id, i) => { if (!sigShown(i)) return; const st = W.signal_state(i, clock), v = W.signal_value(i, clock), top = W.signal_limit(i, 1); add(`${codeName("signals", id)}=${st ? "-" : +v.toFixed(top <= 40 ? 3 : top <= 400 ? 2 : 0)}`); });
+  FLAG_CPP.forEach((id, i) => { if (inKit() ? flagShown(i) : i < 7) add(`${codeName("flags", id)}=${W.flag_get(i)}`); });
   lines.push(linkLine(body));
   return lines.join("");
 }

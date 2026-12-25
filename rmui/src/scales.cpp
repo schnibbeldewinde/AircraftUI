@@ -243,6 +243,7 @@ void check_digit_rate(const Style& s, Report& r, bool gross) {
     if (s.roll == Roll::Off) check_hz(s, r, gross);
     else if (!gross && s.roll == Roll::Smooth) r.add(Rule::DigitRate, s.opt->target_fps, 1);   // moves with every picture: fine beside a pointer or tape, not for exact reading
 }
+static bool feet(const char* unit) { return unit[0] == 'F' && (unit[1] == 'T' || unit[1] == 'P'); }   // FT, FPM; any other unit is the user's own
 // Rolling altitudes count in steps of 20 ft, as on an altimeter; single feet would only blur.
 static int coarse(const char* unit, float span) { return unit[0] == 'F' && unit[1] == 'T' && span >= 400 ? 20 : 1; }
 float widest_number(float lo, float hi, const Digits& d, int dec, bool thousands, float th) {
@@ -686,7 +687,7 @@ void Tape::layout(const Style& s, Report& r) {
     common_checks(s, r);
     if (own_drum_) has_drum_ = own_drum_ = false;
     if (s.roll != Roll::Off && !has_drum_ && vert_) {
-        drum_ = Drum{unit_[0] == 'F' ? 5 : 3}.step(coarse(unit_, win_ > 0 ? win_ : 1000)).glass().outline(framed_);
+        drum_ = Drum{feet(unit_) ? 5 : 3}.step(coarse(unit_, win_ > 0 ? win_ : 1000)).glass().outline(framed_);
         has_drum_ = own_drum_ = true;
     }
     drum_.follow(s);
@@ -695,7 +696,7 @@ void Tape::layout(const Style& s, Report& r) {
     th_ = text_px(s);
     win_px_ = float(vert_ ? bounds.h : bounds.w);
     float w = win_;
-    if (w <= 0) w = wrap_ ? 90.0f : in_.s && unit_[0] == 'F' ? 1000.0f : 100.0f;
+    if (w <= 0) w = wrap_ ? 90.0f : in_.s && feet(unit_) ? 1000.0f : 100.0f;
     if (wrap_ && w < 89.9f) r.add(Rule::HeadingWindow, w, 90);
     win_ = w;
     float need = s.arc(86) * min(1.0f, s.opt->mark_scale), st = 10;
@@ -719,7 +720,7 @@ void Tape::layout(const Style& s, Report& r) {
         m.zones = 0;   // zones of a tape may lie anywhere
         m.check(win_px_ * st / w, s, r);
     }
-    bw_ = has_drum_ ? drum_.width(th_) : Canvas::text_width(unit_[0] == 'F' ? "88,888" : "888", th_) + th_ * 0.8f;
+    bw_ = has_drum_ ? drum_.width(th_) : Canvas::text_width(feet(unit_) ? "88,888" : "888", th_) + th_ * 0.8f;
     float need_w = vert_ ? bw_ + s.gap * 2 : th_ * 1.4f + th_ + s.gap * 2 + s.major_len;
     if (need_w > float(vert_ ? bounds.w : bounds.h)) r.add(Rule::DoesNotFit, need_w / s.ppa, float(vert_ ? bounds.w : bounds.h) / s.ppa);
 }
@@ -949,6 +950,11 @@ void Readout::draw(Canvas& c, const Style& s) const {
 
 // ---- Table, Checklist ------------------------------------------------------------------------
 
+Vec Table::natural() const {
+    float name = 0, unit = 0;
+    for (int i = 0; i < n_; ++i) { name = max(name, Canvas::text_width(row_[i].name, 1)); unit = max(unit, Canvas::text_width(row_[i].unit, 1)); }
+    return {max(16.0f, name + Canvas::text_width("00000", 1) + unit + 1.7f), float(n_) * 1.7f};
+}
 void Table::layout(const Style& s, Report& r) {
     common_checks(s, r);
     check_digit_rate(s, r, false);
