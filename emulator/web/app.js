@@ -27,6 +27,7 @@ const EX = {
   ecam_fire: ["ECAM, Triebwerksbrand", "Warnung mit Handlungsliste"], ecam_ldg: ["ECAM, Landung", "Memo LDG"], ecam_ewd: ["ECAM, breite Anordnung", "TOGA, N2 außen"], ecam_to: ["ECAM, Start", "Memo T.O"],
   elec: ["Elektrik (ELEC AC)", "Seite 2: Zapfluft"], bleed: ["Zapfluft (BLEED)", ""], ecam_keys: ["ECAM-Tastenfeld", "EL/AC und BLEED sind anklickbar"], pfd_air: ["PFD, Verkehrsflugzeug", "Mit Flugkommando, Gleitpfad, Variometer"],
   eicas_upper: ["EICAS oben", "N1, EGT, FF"], eicas_lower: ["EICAS unten", "N2, Öl"], fuel_air: ["Kraftstofftafel", ""], standby: ["Reserveinstrument", "Baro-Tasten sind anklickbar"], mvp: ["Triebwerksmonitor", "Mit Meldefeldern und Uhren"], b737: ["EICAS, Zeiger mit Zahlenfeld", "Triebwerke, Öl, Vibration, Hydraulik"],
+  piston: ["Kolbenmotor, rund", "Ladedruck, Drehzahl, sechs Zylinder, Kraftstoff"], twin: ["Zwei Propellertriebwerke, hochkant", "Runde Instrumente mit Zahlenfeld, Skalen für links und rechts"],
   ecam: ["Verbund ECAM", "Drei Displays, das Tastenfeld schaltet die Systemseite"], eicas: ["Verbund EICAS", "Fünf Displays"],
   negative: ["Negativbeispiel", "Absichtliche Verstöße"], cockpit: ["Cockpit mit drei Displays", "Synchron, Klick wählt ein Display"],
 };
@@ -101,7 +102,7 @@ const ROLES = ["Background", "Primary", "Secondary", "Command", "Normal", "Cauti
 const ROLES_DE = ["Hintergrund", "Weiß", "Grau", "Magenta", "Grün", "Gelb", "Rot", "Cyan", "Schwarz auf Meldung", "Himmel", "Boden", "Dunkelgrau"];
 const CHOICES = {   // German words, C++ names
   Numerals: [["keine", "wie entworfen", "passend zur Skala"], null], Side: [["ohne", "darunter", "links", "rechts"], "StripGauge::Value::", ["None", "Below", "Left", "Right"]],
-  LimitMark: [["Strich", "Block", "Punkt", "Winkel"], "EngineGauge::Mark::", ["Tick", "Block", "Dot", "Vee"]], Align: [["links", "mittig", "rechts"], "HAlign::", ["Left", "Center", "Right"]],
+  LimitMark: [["Strich", "Block", "Punkt", "Winkel", "Strich nach innen"], "EngineGauge::Mark::", ["Tick", "Block", "Dot", "Vee", "Inside"]], Align: [["links", "mittig", "rechts"], "HAlign::", ["Left", "Center", "Right"]],
   Direction: [["Oben", "Rechts", "Unten", "Links"], "ArrowSymbol::Dir::", ["Up", "Right", "Down", "Left"]],
   Edge: [["Links", "Rechts", "Oben", "Unten"], "SoftKeys::Edge::", ["Left", "Right", "Top", "Bottom"]], Level: [["Warnung", "Vorsicht", "Hinweis"], "Level::", ["Warning", "Caution", "Advisory"]],
   Look: [["nach Stufe", "Fläche", "Rahmen", "nur Text"], "Look::", ["Level", "Filled", "Framed", "Plain"]],
@@ -125,6 +126,7 @@ const KINDS = [
   ["Rechteck", "", 0, 0], ["Ellipse", "", 0, 0], ["Bogen, Kreisausschnitt", "", -120, 120], ["Linienzug, Fläche", "", 0, 0], ["Einzelne Meldung", "", 0, 0],
 ];
 const FREE = [48, 49, 50, 56, 57, 58, 59], GRAPHICS = [46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59];   // free proportions; may lie over other instruments
+const COLORED = ["twin"];   // examples with a coloured background: black has to cover it when they are taken apart
 const SOLO = e => e.kind === 25 || e.kind >= 46 && e.kind < SINGLES;   // single elements: every setting is a property
 // Single airliner instruments, clusters::parts in the core: id, name, how many numbers (engine, side or tank) the id takes.
 const PARTS = [
@@ -134,6 +136,8 @@ const PARTS = [
   ["EICAS", [["eicas_n1_", "N1 mit Fläche", 2], ["eicas_egt", "EGT mit Fläche", 2], ["eicas_n2_", "N2 mit Fläche", 2], ["eicas_oil_p", "Öldruck", 2], ["eicas_oil_t", "Öltemperatur", 2], ["eicas_ff", "Durchfluss", 2], ["eicas_oil_q", "Ölmenge", 2], ["eicas_fuel", "Kraftstoffmenge"], ["eicas_tat", "Außentemperatur TAT"], ["tank", "Tankanzeige", 6], ["fuel_box", "Kraftstoff: Summe, Verbrauch, Fluss", 3]]],
   ["Triebwerksmonitor", [["mvp_ng", "NG"], ["mvp_itt", "ITT"], ["mvp_np", "Propeller NP"], ["mvp_trq", "Drehmoment TRQ"], ["strip_fuel_p", "Kraftstoffdruck"], ["strip_oil_p", "Öldruck"], ["strip_oil_t", "Öltemperatur"], ["strip_fuel", "Kraftstoff", 2], ["strip_flow", "Kraftstofffluss"], ["mvp_tiles", "Meldefelder"], ["mvp_clocks", "Uhren"], ["mvp_power", "Volt, Ampere, OAT"], ["mvp_boom", "BOOM P, G-Meter"]]],
   ["Zeiger mit Zahl", [["b737_n1_", "N1 mit Sollwert", 2], ["b737_egt", "EGT", 2], ["b737_n2_", "N2", 2], ["b737_ff", "Durchfluss", 2], ["b737_oil_p", "Öldruck", 2], ["b737_oil_t", "Öltemperatur", 2], ["b737_vib", "Vibration", 2], ["b737_hyd", "Hydraulik", 2], ["b737_fuel", "Kraftstoffmenge"]]],
+  ["Kolbenmotor", [["piston_man", "Ladedruck MAN"], ["piston_rpm", "Drehzahl RPM"], ["piston_power", "Leistung in Prozent"], ["piston_cylinders", "Zylinder: CHT, EGT, TIT"], ["flat_oil_p", "Öldruck, liegend"], ["flat_oil_t", "Öltemperatur, liegend"], ["flat_fuel_p", "Kraftstoffdruck, liegend"], ["flat_fuel_f", "Kraftstofffluss, liegend"], ["piston_tanks", "Zwei Tanks"]]],
+  ["Doppeltriebwerk", [["twin_itt", "ITT", 2], ["twin_trq", "Drehmoment TRQ", 2], ["twin_prop", "Propellerdrehzahl", 2], ["twin_ng", "NG", 2], ["pair_flow", "Durchfluss, links und rechts"], ["pair_oil_p", "Öldruck, links und rechts"], ["pair_oil_t", "Öltemperatur, links und rechts"], ["twin_sync", "Propellergleichlauf"]]],
 ];
 const SINGLES = KINDS.length;   // from here on blocks of the core, known by their id in KINDS[..][5]
 for (const [, list] of PARTS) for (const [id, name, n] of list) KINDS.push([name, n ? "N" : "", 0, 0, null, id, n || 0]);
@@ -886,7 +890,9 @@ function propTab(e, list) {
     const hint = empty ? "hinzufügen" : zone ? `${fmt(s.list[0].v, s.list[0].v % 1 ? 1 : 0)}, ${ROLES_DE[color.v]}` : s.g === "Digits" ? (s.list.some(own) ? "geändert" : "Ort, Größe, Rahmen") : word ? word.t : sig ? sigLabel(sig.v) : "";
     const fields = s.list.map((q, k) => {
       const same = s.list.filter(x => x.name === q.name).length > 1, nth = seen[q.name] = (seen[q.name] || 0) + 1;
-      const title = e.kind === 23 && q.name === "Signal" ? ["Fahrt längs", "Fahrt quer", "Beschleunigung längs", "Beschleunigung quer", "Position längs", "Position quer"][nth - 1] : q.name === "Size" && SHAPES.includes(e.kind) ? "Strichstärke" : s.g === "List" ? { Label1: "Titel", Label2: "Wort links", Color1: "Farbe des Titels", Color2: "Farbe offener Schritte" }[q.name + nth] || PROP_DE[q.name] : s.g === "Number" && e.kind === 47 ? { Text1: "Name", Text2: "Einheit", Color1: "Farbe des Namens", Color2: "Farbe der Zahl", Color3: "Farbe der Einheit", Color4: "Farbe des Rahmens" }[q.name + nth] || PROP_DE[q.name] : (PROP_DE[q.name] || q.name) + (same ? " " + nth : "");
+      const own_word = s.g === "Gauge" ? { Arrow: "Dreieck statt Linie", Filled: "Schwarze Scheibe mit Rand", Weight: "Farbband, ‰ des Radius (− innen)" }[q.name]
+        : s.g === "Chart" && KINDS[e.kind][5] === "piston_cylinders" ? { Items: "Zylinder", Low1: "Zylinderkopf von", High1: "Zylinderkopf bis", Low2: "Abgas von", High2: "Abgas bis", LimitAt1: "Grenze Zylinderkopf", Text1: "Name Zylinderkopf", Text2: "Name Abgas", Text3: "Name Turbine" }[q.name + nth] || (q.name === "Items" ? "Zylinder" : undefined) : undefined;
+      const title = own_word ? own_word : e.kind === 23 && q.name === "Signal" ? ["Fahrt längs", "Fahrt quer", "Beschleunigung längs", "Beschleunigung quer", "Position längs", "Position quer"][nth - 1] : q.name === "Size" && SHAPES.includes(e.kind) ? "Strichstärke" : s.g === "List" ? { Label1: "Titel", Label2: "Wort links", Color1: "Farbe des Titels", Color2: "Farbe offener Schritte" }[q.name + nth] || PROP_DE[q.name] : s.g === "Number" && e.kind === 47 ? { Text1: "Name", Text2: "Einheit", Color1: "Farbe des Namens", Color2: "Farbe der Zahl", Color3: "Farbe der Einheit", Color4: "Farbe des Rahmens" }[q.name + nth] || PROP_DE[q.name] : (PROP_DE[q.name] || q.name) + (same ? " " + nth : "");
       return field(q, title);
     });
     const key = e.kind + s.g + s.no, lead = SOLO(e) ? !zone && !(SHAPES.includes(e.kind) && s.g === "Scale") : first && !["Caption", "Number", "Line", "Box", "Area", "Tile", "Arrow", "Valve", "Row"].includes(s.g);

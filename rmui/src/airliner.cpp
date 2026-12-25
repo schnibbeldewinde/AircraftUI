@@ -152,12 +152,23 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         float a = angle(in_.value());
         if (a > d0_ + 0.5f) c.ring(c_, -1, R_ - rw, d0_, a, Role::Shade);
     }
+    if (face_) {   // the rim takes the place of the scale line; the dial ends with the field of the value
+        int end = min(bounds.bottom(), box() ? max(b.bottom(), iround(c_.y)) : iround(c_.y + R_));
+        c.clip_more({bounds.x, bounds.y, bounds.w, end - bounds.y});
+        c.disc(c_, R_, Role::Background);
+        c.ring(c_, R_ - rw * 0.6f, R_, 0, 360, Role::Secondary);
+        float down = float(end) - c_.y, half = down < R_ ? root(R_ * R_ - down * down) : 0;
+        if (half > 0) c.line({c_.x - half, float(end) - rw * 0.3f}, {c_.x + half, float(end) - rw * 0.3f}, rw * 0.6f, Role::Secondary);
+        c.clip(bounds);
+    } else
     c.ring(c_, R_ - rw, R_, d0_, d1_, ring_);
+    float bw = absf(float(band_)) / 1000 * R_, outer = band_ < 0 ? R_ - rw : R_;   // of a coloured band
     for (int i = 0; i < zones_; ++i) {
         const Zone& z = zone_[i];
         float a0 = angle(z.from), a1 = angle(z.to);
         if (a1 <= a0) continue;
         if (s.shape && z.role != Role::Normal) { draw_zone_shape(c, c_, R_, max(3.0f, s.arc(9)), a0, a1, z.role); continue; }
+        if (band_) { c.ring(c_, outer - max(bw, 2.0f), outer, a0, a1, z.role); continue; }
         c.ring(c_, R_ - rw * (z.role == Role::Normal ? 1.0f : 1.4f), R_, a0, a1, z.role);
         if (z.role == Role::Warning) c.line(polar(c_, R_ - len, a1), polar(c_, R_, a1), rw, z.role);
     }
@@ -185,6 +196,7 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         float a = angle(m.in ? m.in.value() : m.at), q = max(3.0f, R_ * 0.09f);
         switch (m.m) {
             case Mark::Tick: c.line(polar(c_, R_ - q * 0.6f, a), polar(c_, R_ + q * 1.6f, a), max(2.0f, q * 0.55f), m.role); break;
+            case Mark::Inside: c.line(polar(c_, R_ - rw - max(bw, q) * 1.5f, a), polar(c_, R_, a), max(2.0f, q * 0.5f), m.role); break;
             case Mark::Block: c.line(polar(c_, R_ - q * 0.6f, a), polar(c_, R_ + q, a), q * 1.6f, m.role); break;
             case Mark::Dot: c.disc(polar(c_, R_ + q * 0.3f, a), q * 0.8f, m.role); break;
             case Mark::Vee:
@@ -195,6 +207,11 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
     }
     if (ok) {
         float a = angle(in_.value());
+        if (head_) {   // at least 14' long, so that it stays readable on small dials
+            float tip = min(outer - bw * 0.8f, R_ - rw) - 1, q = max(R_ * 0.26f, s.arc(14));
+            Vec back = polar(c_, tip - q, a), side = polar({0, 0}, q * 0.42f, a + 90), p[3] = {polar(c_, tip, a), {back.x + side.x, back.y + side.y}, {back.x - side.x, back.y - side.y}};
+            c.polygon(p, 3, state_role(prole_));
+        } else
         c.line(polar(c_, R_ * float(p0_) / 1000, a), polar(c_, R_ * float(p1_) / 1000, a), max(2.0f, rw * 1.2f), state_role(prole_));
     }
     if (box()) {
@@ -214,7 +231,10 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         draw_failure(c, s, bounds, in_.v.state, th);
     }
     c.clip(bounds);
-    if (label) {
+    if (label && head_) {   // in the middle, above the field of the value
+        float room = R_ * 1.15f, y = box() ? min(c_.y + th * 0.1f, float(b.y) - th * (lines_of(label) > 1 ? 1.35f : 0.75f)) : c_.y;
+        split_text(&c, {c_.x, y}, label, th, Role::Primary, room, R_ * 2);
+    } else if (label) {
         // Below the dial; if the number is there, beside it on the side with more room.
         Vec p{bounds.cx(), float(bounds.bottom()) - th * 0.6f};
         float half = Canvas::text_width(label, th) / 2, W = float(bounds.w), H = float(bounds.h);
@@ -235,6 +255,159 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         p = at;
         c.text(p, label, th, Role::Primary);
     }
+    c.no_clip();
+}
+
+// ---- FlatGauge ---------------------------------------------------------------------
+
+void FlatGauge::layout(const Style& s, Report& r) {
+    common_checks(s, r);
+    for (Input& i : in_) if (i) i.check(r);
+    if (shown_) check_digit_rate(s, r, true);
+    if (hi_ <= lo_) hi_ = lo_ + 1;
+    settle_zones(zone_, zones_, lo_, hi_);
+    if (step_ > 0) step_ = max(step_, (hi_ - lo_) / 20);
+    float need = text_px(s) * natural().y;
+    if (need > float(bounds.h) * 1.02f) r.add(Rule::DoesNotFit, need / float(max(1, bounds.h)) * 100, 100);
+}
+void FlatGauge::latch(uint32_t now, const Style& s) {
+    for (int i = 0; i < 2; ++i) { in_[i].latch(now); digits_[i].update(in_[i].v, now, s.hz(true)); }
+}
+Role FlatGauge::state_role(float v) const {
+    for (int i = 0; i < zones_; ++i)
+        if ((zone_[i].role == Role::Warning || zone_[i].role == Role::Caution) && v >= zone_[i].from && v <= zone_[i].to) return zone_[i].role;
+    return vrole_;
+}
+void FlatGauge::draw(Canvas& c, const Style& s) const {
+    if (!c.visible(float(bounds.y), float(bounds.bottom()))) return;
+    float th = min(text_px(s), float(bounds.h) / natural().y), w = max(2.0f, s.arc(5)), q = th * 0.8f;   // q: height of a marker
+    bool two = bool(in_[1]);
+    Number f;
+    f.dec = dec_; f.room = 0.62f;
+    auto value = [&](int i, Vec p, HAlign al, float size) {
+        if (in_[i].ok()) draw_number(c, s, p, digits_[i], size, state_role(in_[i].value()), al, f);
+        else c.text(p, kLost, size, Role::Caution, al);
+    };
+    c.clip(bounds);
+    float L = float(bounds.x) + th * 0.45f, R = float(bounds.right()) - th * 0.45f, y;
+    if (two) {
+        y = float(bounds.y) + th * 1.6f + q;
+        if (shown_) { value(0, {float(bounds.x) + th * 0.2f, float(bounds.y) + th * 0.75f}, HAlign::Left, th); value(1, {float(bounds.right()) - th * 0.2f, float(bounds.y) + th * 0.75f}, HAlign::Right, th); }
+        if (label) c.text({bounds.cx(), float(bounds.y) + th * 0.75f}, label, th, Role::Primary);
+    } else {
+        y = float(bounds.y) + q + th * 0.35f;
+        if (shown_) {   // the number is larger than the lettering
+            float big = th * 1.25f, room = max(max(widest_number(lo_, hi_, digits_[0], dec_, false, big), Canvas::text_width(kLost, big)), Canvas::text_width(unit_, th)) + th * 0.3f;
+            room = max(room, th * 3.7f);        // the scales of several gauges end at the same place
+            float k = min(1.0f, float(bounds.w) * 0.45f / room), x = float(bounds.right()) - room * k;
+            value(0, {x, float(bounds.y) + th * 0.95f}, HAlign::Left, big * k);
+            c.text({x, float(bounds.y) + th * 2.4f}, unit_, th * k, Role::Secondary, HAlign::Left);
+            R = x - th * 0.7f;
+        }
+        if (label) c.text({float(bounds.x) + th * 0.2f, float(bounds.y) + th * (step_ > 0 ? 3.4f : 2.4f)}, label, th, Role::Primary, HAlign::Left);
+    }
+    auto X = [&](float v) { return L + (clamp(v, lo_, hi_) - lo_) / (hi_ - lo_) * (R - L); };
+    c.line({L, y}, {R, y}, w * 0.7f, Role::Primary);
+    for (int i = 0; i < 2; ++i) { float x = i ? R : L; c.line({x, y - q * 0.35f}, {x, y + q * 0.35f}, w * 0.7f, Role::Primary); }
+    for (int i = 0; i < zones_; ++i) {   // without colour the width tells the sections apart
+        const Zone& z = zone_[i];
+        if (z.role != Role::Background) c.line({X(z.from), y}, {X(z.to), y}, w * (!s.shape ? 1.8f : z.role == Role::Warning ? 2.6f : z.role == Role::Caution ? 1.8f : 1.1f), z.role);
+    }
+    for (int i = 0; i < limits_; ++i) if (lim_[i].role != Role::Background) c.line({X(lim_[i].from), y - q * 0.45f}, {X(lim_[i].from), y + q * 0.45f}, w * 1.3f, lim_[i].role);
+    float widest = widest_number(lo_, hi_, digits_[0], 0, false, th * 0.8f) * 1.15f;
+    int every = step_ > 0 ? max(1, iceil(widest / max(1.0f, step_ / (hi_ - lo_) * (R - L)))) : 1;   // numerals that would touch are left out
+    if (step_ > 0) for (int i = 0, n = ifloor((hi_ - lo_) / step_ + 0.01f); i <= n; ++i) {
+        char t[20];
+        float v = lo_ + step_ * float(i), x = X(v), small = th * 0.8f;
+        c.line({x, y - q * 0.3f}, {x, y + q * 0.3f}, w * 0.5f, Role::Primary);
+        if (i % every) continue;
+        format(t, v, absf(step_ - float(iround(step_))) < 0.01f ? 0 : 1);
+        float half = Canvas::text_width(t, small) / 2;
+        c.text({clamp(x, float(bounds.x) + half, max(float(bounds.x) + half, float(bounds.right()) - half)), y + th * 0.85f + (two ? q : 0)}, t, small, Role::Primary);
+    }
+    for (int i = 0; i < (two ? 2 : 1); ++i) {
+        if (!in_[i].ok()) continue;
+        float x = X(in_[i].value()), up = i ? 1.0f : -1.0f, tip = y + up * w * 0.5f;
+        if (!two) {
+            Vec p[3] = {{x, tip}, {x - q * 0.5f, tip - q}, {x + q * 0.5f, tip - q}};
+            c.polygon(p, 3, prole_);
+        } else {        // a small house with the letter of the side
+            float a = q * 0.45f, foot = tip + up * q * 0.3f, end = tip + up * (q * 1.1f);
+            Vec p[5] = {{x, tip}, {x + a, foot}, {x + a, end}, {x - a, end}, {x - a, foot}};
+            c.polygon(p, 5, prole_);
+            c.text({x, (foot + end) / 2}, i ? "R" : "L", q * 0.7f, Role::OnAlert);
+        }
+    }
+    c.no_clip();
+}
+
+// ---- CylinderBars ------------------------------------------------------------------
+
+void CylinderBars::layout(const Style& s, Report& r) {
+    common_checks(s, r);
+    for (int i = 0; i < n_; ++i) for (Input& q : in_[i]) q.check(r);
+    if (one_) one_.check(r);
+    if (shown_) check_digit_rate(s, r, true);
+    for (int k = 0; k < 2; ++k) if (hi_[k] <= lo_[k]) hi_[k] = lo_[k] + 1;
+    float th = text_px(s), need = max(th * float(n_) * 1.2f / float(max(1, bounds.w)), th * (shown_ ? 8 : 5) / float(max(1, bounds.h)));
+    if (need > 1) r.add(Rule::DoesNotFit, need * 100, 100);
+}
+void CylinderBars::latch(uint32_t now, const Style& s) {
+    for (int k = 0; k < 2; ++k) {
+        hot_[k] = -1;
+        for (int i = 0; i < n_; ++i) {
+            in_[i][k].latch(now);
+            if (in_[i][k].ok() && (hot_[k] < 0 || in_[i][k].value() > in_[hot_[k]][k].value())) hot_[k] = i;
+        }
+        if (hot_[k] >= 0) digits_[k].update(in_[hot_[k]][k].v, now, s.hz(true));
+    }
+    one_.latch(now);
+    digits_[2].update(one_.v, now, s.hz(true));
+}
+void CylinderBars::draw(Canvas& c, const Style& s) const {
+    if (!c.visible(float(bounds.y), float(bounds.bottom())) || !n_) return;
+    float th = text_px(s), top = float(bounds.y) + (shown_ ? th * 3.6f : 2), bot = float(bounds.bottom()) - th * 2.5f, col = (float(bounds.w) - 2) / (float(n_) + (one_ ? 0.7f : 0));
+    static const Role kind[3] = {Role::Normal, Role::Advisory, Role::Primary};
+    c.clip(bounds);
+    bool over = limit_ > 0 && hot_[0] >= 0 && in_[hot_[0]][0].value() >= limit_;
+    if (shown_) {
+        int fields = one_ ? 3 : 2;
+        for (int k = 0; k < fields; ++k) {
+            float x = float(bounds.x) + float(bounds.w) * (float(k) + 0.5f) / float(fields), room = float(bounds.w) / float(fields) * 0.94f;
+            c.text({x, float(bounds.y) + th * 0.7f}, name_[k], fit_text(th, Canvas::text_width(name_[k], th), room * 0.93f), Role::Primary);
+            Number f;
+            f.room = 0.8f;
+            float big = th * 1.3f, lo = lo_[k ? 1 : 0], hi = hi_[k ? 1 : 0];
+            big = fit_text(big, widest_number(lo, hi, digits_[k], 0, false, big), room);
+            if (k < 2 ? hot_[k] >= 0 : one_.ok()) draw_number(c, s, {x, float(bounds.y) + th * 2.2f}, digits_[k], big, k == 0 && over ? Role::Warning : kind[k], HAlign::Center, f);
+            else c.text({x, float(bounds.y) + th * 2.2f}, kLost, big, Role::Caution);
+        }
+        c.line({float(bounds.x), float(bounds.y) + th * 3.25f}, {float(bounds.right()), float(bounds.y) + th * 3.25f}, s.hair, Role::Secondary);
+    }
+    auto Y = [&](int k, float v) { return iround(bot - (clamp(v, lo_[k], hi_[k]) - lo_[k]) / (hi_[k] - lo_[k]) * (bot - top)); };
+    int foot = iround(bot), w = max(2, iround(col * 0.34f));
+    auto bar = [&](int x, int k, const Input& q, Role r) {
+        if (!q.ok()) { c.text({float(x) + float(w) / 2, bot - th * 0.7f}, "X", min(th, float(w) * 1.4f), Role::Caution); return; }
+        int y = Y(k, q.value());
+        c.fill({x, y, w, max(1, foot - y)}, r);
+    };
+    auto X = [&](int i) { return iround(float(bounds.x) + 1 + col * (float(i) + 0.5f)); };   // middle of a cylinder
+    for (int i = 0; i < n_; ++i) {
+        bar(X(i) - w - 1, 0, in_[i][0], limit_ > 0 && in_[i][0].ok() && in_[i][0].value() >= limit_ ? Role::Warning : kind[0]);
+        bar(X(i) + 1, 1, in_[i][1], kind[1]);
+        char t[2] = {char('1' + i), 0};
+        c.text({float(X(i)), bot + th * 0.85f}, t, th, Role::Primary);
+        if (limit_ > 0) c.line({float(X(i) - w - 2), float(Y(0, limit_))}, {float(X(i)), float(Y(0, limit_))}, max(1.5f, s.arc(3)), Role::Warning);
+    }
+    if (one_) {
+        int x = iround(float(bounds.x) + 1 + col * (float(n_) + 0.35f));
+        bar(x - w / 2, 1, one_, kind[2]);
+        char t[2] = {name_[2][0], 0};
+        c.text({float(x), bot + th * 0.85f}, t, th, Role::Primary);
+    }
+    c.line({float(bounds.x), bot + 1}, {float(bounds.right()), bot + 1}, s.hair, Role::Secondary);
+    int mh = max(2, iround(th * 0.28f));
+    for (int k = 0; k < 2; ++k) if (hot_[k] >= 0) c.fill({X(hot_[k]) - w - 1, iround(bot + th * (k ? 1.6f : 2.05f)), 2 * w + 2, mh}, kind[k]);
     c.no_clip();
 }
 

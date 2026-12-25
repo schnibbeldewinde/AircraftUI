@@ -218,6 +218,10 @@ static void blocks() {
     one("bars", [&] { return BarChart{}.bar("A", v.rpm1).bar("B", v.rpm2).range(0, 100).warning(90); });
     one("trend", [&] { return TrendGraph{v.egt}.scale(0, 1000); });
     one("engine", [&] { return EngineDial{v.egt}.range(0, 1000).warning(850).named("EGT"); });
+    one("round gauge", [&] { return RoundGauge{v.egt}.range(0, 1000).warning(850).named("ITT\n^C"); });
+    one("flat gauge", [&] { return FlatGauge{v.oil_p1}.range(0, 200).warning(190).named("OIL P"); });
+    one("flat gauge, two engines", [&] { return FlatGauge{v.oil_p1}.second(v.oil_p2).range(0, 200, 50).named("OIL P"); });
+    one("cylinders", [&] { return clusters::build::gauge::cylinders(v); });
     one("strip", [&] { return StripGauge{v.oil_p1}.range(0, 200).warning_below(25).readout(StripGauge::Value::Below).named("PSI"); });
     one("flaps", [&] { return FlapIndicator{v.slats, v.flaps, v.flap_text}; });
     one("climb", [&] { return VerticalSpeed{v.vs}; });
@@ -399,6 +403,8 @@ static void failure_flags() {   // a dead signal must visibly change the instrum
     probe("tape drum", [&] { return Tape{v.ias}.at(r).drum(Drum{3}.smooth().glass()); }, v.ias);
     probe("engine", [&] { return EngineGauge{v.egt}.at(r).scale(0, 1000).readout(0, 500, 600, 400, 200); }, v.egt);
     probe("engine, no value", [&] { return EngineGauge{v.egt}.at(r).scale(0, 1000); }, v.egt);
+    probe("round gauge", [&] { return RoundGauge{v.egt}.at(r).scale(0, 1000); }, v.egt);
+    probe("flat gauge", [&] { return FlatGauge{v.oil_p1}.at(r).scale(0, 200); }, v.oil_p1);
     probe("strip", [&] { return StripGauge{v.oil_p1}.at(r).scale(0, 200); }, v.oil_p1);
     probe("sketch", [&] { return Sketch{}.at(r).value(500, 500, v.fob); }, v.fob);
     probe("flaps", [&] { return FlapIndicator{v.slats, v.flaps, v.flap_text}.at(r); }, v.flaps);

@@ -204,7 +204,8 @@ void EngineGauge::edit(Editor& e) {
     if (mode != old) { auto_ = mode == 2; if (mode == 0) nums_ = 0; }
     e(Prop::Unit, div_);
     if (!(absf(div_) > 1e-6f)) div_ = 1;
-    e(Prop::Wedge, wedge_); e(Prop::PointerColor, prole_); e(Prop::RingColor, ring_);
+    e(Prop::Wedge, wedge_); e(Prop::Arrow, head_); e(Prop::Filled, face_); e(Prop::PointerColor, prole_); e(Prop::RingColor, ring_); e(Prop::Weight, band_);
+    band_ = int16_t(clamp(int(band_), -900, 900));
     e.group(Group::Digits);
     bool shown = !hidden_, frame = boxed_;
     e(Prop::Readout, shown); hidden_ = !shown;
@@ -226,6 +227,35 @@ void EngineGauge::edit(Editor& e) {
     e.group(Group::Frame);
     e(Prop::AngleFrom, d0_); e(Prop::AngleTo, d1_); e(Prop::CenterX, cx_); e(Prop::CenterY, cy_); e(Prop::Radius, cr_);
     e(Prop::PointerFrom, p0_); e(Prop::PointerTo, p1_); e(Prop::X, bx_); e(Prop::Y, by_); e(Prop::W, bw_); e(Prop::H, bh_);
+}
+void FlatGauge::edit(Editor& e) {
+    e.group(Group::Strip);
+    e(Prop::Signal, in_[0]); e(Prop::Signal, in_[1]); e(Prop::Label, label); e(Prop::Text, unit_);
+    if (!unit_) unit_ = "";
+    float lo = lo_, hi = hi_;
+    e(Prop::Low, lo_); e(Prop::High, hi_); e(Prop::Step, step_);
+    if (lo != lo_ || hi != hi_) stretch(zone_, zones_, lo, hi, lo_, hi_);
+    e(Prop::Readout, shown_); edit_decimals(e, dec_); e(Prop::ValueColor, vrole_); e(Prop::PointerColor, prole_);
+    for (int i = 0; i < 4; ++i) {
+        Zone& m = lim_[i];
+        Zone old = m;
+        e.group(Group::Limit);
+        e(Prop::LimitAt, m.from); e(Prop::LimitColor, m.role);
+        if (m.from == old.from && m.role == old.role) continue;
+        limits_ = max(limits_, i + 1);
+        if (m.role == Role::Background && old.role == Role::Background) m.role = Role::Caution;
+    }
+    e.zones(zone_, zones_, 6, lo_, hi_);
+}
+void CylinderBars::edit(Editor& e) {     // ranges and signals: first the head, then the gas
+    e.group(Group::Chart);
+    edit_items(e, n_, kCylinders, [&](int i) { in_[i][0] = {}; in_[i][1] = {}; });
+    for (int k = 0; k < 2; ++k) { e(Prop::Low, lo_[k]); e(Prop::High, hi_[k]); }
+    e(Prop::LimitAt, limit_); e(Prop::Readout, shown_);
+    for (const char*& t : name_) { e(Prop::Text, t); if (!t) t = ""; }
+    for (int i = 0; i < n_; ++i) { e.group(Group::Row); e(Prop::Signal, in_[i][0]); e(Prop::Signal, in_[i][1]); }
+    e.group(Group::Row);
+    e(Prop::Signal, one_);
 }
 void StripGauge::edit(Editor& e) {
     e.group(Group::Strip);

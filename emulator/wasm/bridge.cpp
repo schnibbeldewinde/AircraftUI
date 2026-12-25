@@ -55,7 +55,12 @@ constexpr int kThemeCount = int(sizeof kThemes / sizeof kThemes[0]);
     X(tat, "Gesamttemperatur TAT", -80, 60) X(sat, "Aussentemperatur SAT", -80, 60) X(gw, "Fluggewicht", 0, 400000) X(cg, "Schwerpunkt", 0, 50) \
     X(tank2, "Tank 2", 0, 1000) X(tank3, "Tank 3", 0, 1000) X(tank_c, "Rumpftank", 0, 1000) X(tank_t, "Trimmtank", 0, 1000) X(fuel_used, "Kraftstoff verbraucht", 0, 20000) \
     X(flow, "Kraftstofffluss", 0, 100) X(fuel_p, "Kraftstoffdruck", 0, 60) X(oil_q1, "Oelmenge 1", 0, 25) X(oil_q2, "Oelmenge 2", 0, 25) X(hyd_q1, "Hydraulikmenge 1", 0, 110) X(hyd_q2, "Hydraulikmenge 2", 0, 110) \
-    X(boom, "Boom-Druck", 0, 50) X(amps, "Strom", 0, 100) X(baro, "Luftdruck, IN", 28, 31)
+    X(boom, "Boom-Druck", 0, 50) X(amps, "Strom", 0, 100) X(baro, "Luftdruck, IN", 28, 31) \
+    X(man, "Ladedruck, IN", 0, 60) X(power1, "Leistung 1", 0, 100) X(power2, "Leistung 2", 0, 100) X(tit, "Turbineneintritt TIT", 0, 1600) \
+    X(cht1, "Zylinderkopf 1", 0, 600) X(cht2, "Zylinderkopf 2", 0, 600) X(cht3, "Zylinderkopf 3", 0, 600) X(cht4, "Zylinderkopf 4", 0, 600) X(cht5, "Zylinderkopf 5", 0, 600) X(cht6, "Zylinderkopf 6", 0, 600) \
+    X(gas1, "Abgas Zylinder 1", 0, 1600) X(gas2, "Abgas Zylinder 2", 0, 1600) X(gas3, "Abgas Zylinder 3", 0, 1600) X(gas4, "Abgas Zylinder 4", 0, 1600) X(gas5, "Abgas Zylinder 5", 0, 1600) X(gas6, "Abgas Zylinder 6", 0, 1600) \
+    X(prop2, "Propeller 2", 0, 2600) X(torque2, "Drehmoment 2", 0, 125) X(shp1, "Wellenleistung 1", 0, 800) X(shp2, "Wellenleistung 2", 0, 800) X(amps2, "Strom 2", 0, 100) \
+    X(range_nm, "Reichweite, NM", 0, 2000) X(sync, "Propellerwinkel", -180, 180)
 #define FLAGS(X) \
     X(valve_l, "Ventil links") X(valve_r, "Ventil rechts") X(valve_x, "Querventil") X(pump_l, "Pumpe links") X(pump_r, "Pumpe rechts") X(gear, "Fahrwerk") X(armed, "Bewaffnung") \
     X(flaps_full, "Klappen voll") X(step[0], "Handlung 1 erledigt") X(step[1], "Handlung 2 erledigt") X(step[2], "Handlung 3 erledigt") X(step[3], "Handlung 4 erledigt") X(step[4], "Handlung 5 erledigt") \

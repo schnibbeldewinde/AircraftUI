@@ -352,7 +352,7 @@ function editExample() {   // the example shown becomes the layout of the kit, t
   slot(state.sel);
   const panel = panelNow(), options = Array.from({ length: 11 }, (_, i) => W.options_get(i));
   $("#mode [data-mode=kit]").click();
-  state.kit = { panel, options, items: [{ kind, block: id, x: 0, y: 0, w: panel[0], h: panel[1], s: "rpm1", aux: "", lo: 0, hi: 0, step: 0, caution: null, warning: null, text: 1, opts: 0, label: "" }] };
+  state.kit = { panel, options, ...(COLORED.includes(id) ? { opaque: true } : {}), items: [{ kind, block: id, x: 0, y: 0, w: panel[0], h: panel[1], s: "rpm1", aux: "", lo: 0, hi: 0, step: 0, caution: null, warning: null, text: 1, opts: 0, label: "" }] };
   pickOnly(-1); state.layout = ""; showKit();
   explode([0]);
   setSel([]);

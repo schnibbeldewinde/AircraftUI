@@ -88,5 +88,11 @@ inline void demo_flight(rmui::clusters::Data& d, float t) {
     d.vib1.set(0.8f + 0.5f * sin_deg(t * 33)); d.vib2.set(0.7f + 0.5f * sin_deg(t * 29)); d.hyd_a.set(3000 + 60 * sin_deg(t * 40)); d.hyd_b.set(2990 + 60 * sin_deg(t * 35));
     d.prop.set(2100 + 60 * sin_deg(t * 16)); d.glide.set(1.1f * sin_deg(t * 18)); d.fd_pitch.set(pitch + 3 * sin_deg(t * 27)); d.fd_roll.set(roll + 12 * sin_deg(t * 19));
     d.utc.set(64680 + t); d.local.set(39480 + t);
+    d.man.set(27.4f + 2 * sin_deg(t * 17)); d.power1.set(75 + 8 * spool); d.power2.set(74 + 8 * sin_deg(t * 21 + 20)); d.tit.set(1438 + 40 * sin_deg(t * 9));
+    rmui::Signal<rmui::Scalar>*cht[] = {&d.cht1, &d.cht2, &d.cht3, &d.cht4, &d.cht5, &d.cht6}, *gas[] = {&d.gas1, &d.gas2, &d.gas3, &d.gas4, &d.gas5, &d.gas6};
+    static const float base[2][6] = {{352, 362, 366, 354, 385, 364}, {1352, 1290, 1385, 1345, 1288, 1330}};
+    for (int i = 0; i < 6; ++i) { cht[i]->set(base[0][i] + 9 * sin_deg(t * 12 + float(i) * 40)); gas[i]->set(base[1][i] + 25 * sin_deg(t * 15 + float(i) * 55)); }
+    d.prop2.set(2090 + 60 * sin_deg(t * 16 + 10)); d.torque2.set(73 + 16 * sin_deg(t * 19 + 12)); d.shp1.set(447 + 60 * spool); d.shp2.set(452 + 60 * sin_deg(t * 21 + 20));
+    d.amps2.set(24 + 2 * sin_deg(t * 23)); d.range_nm.set(241 - t * 0.05f); d.sync.set(20 * sin_deg(t * 10));
     d.px.set(-6 + 8 * sin_deg(t * 10)); d.py.set(8 * sin_deg(t * 13));
 }

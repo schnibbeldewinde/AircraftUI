@@ -16,7 +16,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` epr1 · `Label` „“ · `Low` 1 · `High` 1.7 · `Step` 0.1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` epr1 · `Label` „“ · `Low` 1 · `High` 1.7 · `Step` 0.1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 3 · `Framed` 1 · `ValueColor` Normal |
 | Limit | `LimitAt` 1.6 · `LimitColor` Caution · `LimitMark` 0 |
 
@@ -24,7 +24,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` epr2 · `Label` „“ · `Low` 1 · `High` 1.7 · `Step` 0.1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` epr2 · `Label` „“ · `Low` 1 · `High` 1.7 · `Step` 0.1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 3 · `Framed` 1 · `ValueColor` Normal |
 | Limit | `LimitAt` 1.6 · `LimitColor` Caution · `LimitMark` 0 |
 
@@ -32,7 +32,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` egt · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 200 · `Numerals` 1 · `Unit` 100 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` egt · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 200 · `Numerals` 1 · `Unit` 100 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal |
 | Limit | `LimitAt` 850 · `LimitColor` Caution · `LimitMark` 0 |
 | Zone | `ZoneFrom` 850 · `ZoneTo` 1000 · `ZoneColor` Warning |
@@ -41,7 +41,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` egt2 · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 200 · `Numerals` 1 · `Unit` 100 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` egt2 · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 200 · `Numerals` 1 · `Unit` 100 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal |
 | Limit | `LimitAt` 850 · `LimitColor` Caution · `LimitMark` 0 |
 | Zone | `ZoneFrom` 850 · `ZoneTo` 1000 · `ZoneColor` Warning |
@@ -50,7 +50,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` rpm1 · `Label` „“ · `Low` 20 · `High` 110 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` rpm1 · `Label` „“ · `Low` 20 · `High` 110 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 0 · `ValueColor` Normal |
 | Zone | `ZoneFrom` 102 · `ZoneTo` 110 · `ZoneColor` Warning |
 
@@ -58,7 +58,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` rpm2 · `Label` „“ · `Low` 20 · `High` 110 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` rpm2 · `Label` „“ · `Low` 20 · `High` 110 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 0 · `ValueColor` Normal |
 | Zone | `ZoneFrom` 102 · `ZoneTo` 110 · `ZoneColor` Warning |
 
@@ -66,7 +66,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` epr1 · `Label` „“ · `Low` 1 · `High` 1.7 · `Step` 0.1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` epr1 · `Label` „“ · `Low` 1 · `High` 1.7 · `Step` 0.1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 3 · `Framed` 1 · `ValueColor` Normal |
 | Limit | `LimitAt` 1.45 · `LimitColor` Caution · `LimitMark` 1 |
 | Limit | `LimitAt, 1` 0 · `LimitSignal, 1` epr_cmd · `LimitColor, 1` Advisory · `LimitMark, 1` 2 |
@@ -75,7 +75,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` epr2 · `Label` „“ · `Low` 1 · `High` 1.7 · `Step` 0.1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` epr2 · `Label` „“ · `Low` 1 · `High` 1.7 · `Step` 0.1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 3 · `Framed` 1 · `ValueColor` Normal |
 | Limit | `LimitAt` 1.45 · `LimitColor` Caution · `LimitMark` 1 |
 | Limit | `LimitAt, 1` 0 · `LimitSignal, 1` epr_cmd · `LimitColor, 1` Advisory · `LimitMark, 1` 2 |
@@ -84,7 +84,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` egt · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` egt · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal |
 | Limit | `LimitAt` 850 · `LimitColor` Caution · `LimitMark` 1 |
 | Zone | `ZoneFrom` 850 · `ZoneTo` 1000 · `ZoneColor` Warning |
@@ -93,7 +93,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` egt2 · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` egt2 · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal |
 | Limit | `LimitAt` 850 · `LimitColor` Caution · `LimitMark` 1 |
 | Zone | `ZoneFrom` 850 · `ZoneTo` 1000 · `ZoneColor` Warning |
@@ -102,7 +102,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` rpm1 · `Label` „“ · `Low` 20 · `High` 110 · `Step` 20 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` rpm1 · `Label` „“ · `Low` 20 · `High` 110 · `Step` 20 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 0 · `ValueColor` Normal |
 | Zone | `ZoneFrom` 102 · `ZoneTo` 110 · `ZoneColor` Warning |
 
@@ -110,7 +110,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` rpm2 · `Label` „“ · `Low` 20 · `High` 110 · `Step` 20 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` rpm2 · `Label` „“ · `Low` 20 · `High` 110 · `Step` 20 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 0 · `ValueColor` Normal |
 | Zone | `ZoneFrom` 102 · `ZoneTo` 110 · `ZoneColor` Warning |
 
@@ -250,9 +250,9 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 | Caption | `Text, 3` „H“ · `Color, 9` Primary · `Align, 5` 1 · `Size, 5` 1 · `ShownBelow, 7` 0 |
 | Caption | `Text, 4` „LO“ · `Color, 10` Primary · `Align, 6` 1 · `Size, 6` 1 · `ShownBelow, 8` 0 |
 | Caption | `Text, 5` „HI“ · `Color, 11` Primary · `Align, 7` 1 · `Size, 7` 1 · `ShownBelow, 9` 0 |
-| Gauge | `Signal, 2` pack_mix1 · `Label` „“ · `Low` 0 · `High` 100 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal, 2` pack_mix1 · `Label` „“ · `Low` 0 · `High` 100 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight, 4` 0 |
 | Digits | `Readout` 1 · `Decimals, 2` 0 · `Framed` 0 · `ValueColor` Normal |
-| Gauge | `Signal, 3` pack_flow1 · `Label, 1` „“ · `Low, 1` 0 · `High, 1` 100 · `Step, 1` 0 · `Numerals, 1` 0 · `Unit, 1` 1 · `Wedge, 1` 0 · `PointerColor, 1` Normal · `RingColor, 1` Primary |
+| Gauge | `Signal, 3` pack_flow1 · `Label, 1` „“ · `Low, 1` 0 · `High, 1` 100 · `Step, 1` 0 · `Numerals, 1` 0 · `Unit, 1` 1 · `Wedge, 1` 0 · `Arrow, 1` 0 · `Filled, 1` 0 · `PointerColor, 1` Normal · `RingColor, 1` Primary · `Weight, 5` 0 |
 | Digits | `Readout, 1` 1 · `Decimals, 3` 0 · `Framed, 1` 0 · `ValueColor, 1` Normal |
 
 ## pack2
@@ -271,23 +271,23 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 | Caption | `Text, 3` „H“ · `Color, 9` Primary · `Align, 5` 1 · `Size, 5` 1 · `ShownBelow, 7` 0 |
 | Caption | `Text, 4` „LO“ · `Color, 10` Primary · `Align, 6` 1 · `Size, 6` 1 · `ShownBelow, 8` 0 |
 | Caption | `Text, 5` „HI“ · `Color, 11` Primary · `Align, 7` 1 · `Size, 7` 1 · `ShownBelow, 9` 0 |
-| Gauge | `Signal, 2` pack_mix2 · `Label` „“ · `Low` 0 · `High` 100 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal, 2` pack_mix2 · `Label` „“ · `Low` 0 · `High` 100 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight, 4` 0 |
 | Digits | `Readout` 1 · `Decimals, 2` 0 · `Framed` 0 · `ValueColor` Normal |
-| Gauge | `Signal, 3` pack_flow2 · `Label, 1` „“ · `Low, 1` 0 · `High, 1` 100 · `Step, 1` 0 · `Numerals, 1` 0 · `Unit, 1` 1 · `Wedge, 1` 0 · `PointerColor, 1` Normal · `RingColor, 1` Primary |
+| Gauge | `Signal, 3` pack_flow2 · `Label, 1` „“ · `Low, 1` 0 · `High, 1` 100 · `Step, 1` 0 · `Numerals, 1` 0 · `Unit, 1` 1 · `Wedge, 1` 0 · `Arrow, 1` 0 · `Filled, 1` 0 · `PointerColor, 1` Normal · `RingColor, 1` Primary · `Weight, 5` 0 |
 | Digits | `Readout, 1` 1 · `Decimals, 3` 0 · `Framed, 1` 0 · `ValueColor, 1` Normal |
 
 ## pack_arc1
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` pack_mix1 · `Label` „“ · `Low` 0 · `High` 100 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` pack_mix1 · `Label` „“ · `Low` 0 · `High` 100 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 
 ## pack_arc2
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` pack_mix2 · `Label` „“ · `Low` 0 · `High` 100 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Normal · `RingColor` Primary |
+| Gauge | `Signal` pack_mix2 · `Label` „“ · `Low` 0 · `High` 100 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Normal · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 
 ## supply1
@@ -428,7 +428,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` rpm1 · `Label` „“ · `Low` 0 · `High` 105 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` rpm1 · `Label` „“ · `Low` 0 · `High` 105 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 103 · `LimitColor` Warning · `LimitMark` 0 |
 
@@ -436,7 +436,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` rpm2 · `Label` „“ · `Low` 0 · `High` 105 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` rpm2 · `Label` „“ · `Low` 0 · `High` 105 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 103 · `LimitColor` Warning · `LimitMark` 0 |
 
@@ -444,7 +444,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` egt · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` egt · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 1000 · `LimitColor` Warning · `LimitMark` 0 |
 
@@ -452,7 +452,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` egt2 · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` egt2 · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 1000 · `LimitColor` Warning · `LimitMark` 0 |
 
@@ -460,7 +460,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` n2_1 · `Label` „“ · `Low` 0 · `High` 110 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` n2_1 · `Label` „“ · `Low` 0 · `High` 110 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 110 · `LimitColor` Warning · `LimitMark` 0 |
 
@@ -468,7 +468,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` n2_2 · `Label` „“ · `Low` 0 · `High` 110 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` n2_2 · `Label` „“ · `Low` 0 · `High` 110 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 110 · `LimitColor` Warning · `LimitMark` 0 |
 
@@ -552,42 +552,42 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` fuel_l · `Label` „TANK 1“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` fuel_l · `Label` „TANK 1“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 
 ## tank2
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` tank2 · `Label` „TANK 2“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` tank2 · `Label` „TANK 2“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 
 ## tank3
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` tank_c · `Label` „CTR“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` tank_c · `Label` „CTR“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 
 ## tank4
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` tank3 · `Label` „TANK 3“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` tank3 · `Label` „TANK 3“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 
 ## tank5
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` fuel_r · `Label` „TANK 4“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` fuel_r · `Label` „TANK 4“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 
 ## tank6
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` tank_t · `Label` „TRIM“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` tank_t · `Label` „TRIM“ · `Low` 0 · `High` 1000 · `Step` 500 · `Numerals` 0 · `Unit` 1 · `Wedge` 1 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 
 ## fuel_box1
@@ -618,7 +618,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` rpm1 · `Label` „“ · `Low` 0 · `High` 110 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Advisory · `RingColor` Normal |
+| Gauge | `Signal` rpm1 · `Label` „“ · `Low` 0 · `High` 110 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Advisory · `RingColor` Normal · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 0 · `ValueColor` Normal |
 | Zone | `ZoneFrom` 102 · `ZoneTo` 110 · `ZoneColor` Warning |
 | Caption | `Text` „NG %“ · `Color` Primary · `Align` 1 · `Size` 1 · `ShownBelow` 0 |
@@ -627,7 +627,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` egt · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Advisory · `RingColor` Normal |
+| Gauge | `Signal` egt · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Advisory · `RingColor` Normal · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 | Zone | `ZoneFrom` 850 · `ZoneTo` 1000 · `ZoneColor` Warning |
 | Caption | `Text` „ITT ^C“ · `Color` Primary · `Align` 1 · `Size` 1 · `ShownBelow` 0 |
@@ -636,7 +636,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` prop · `Label` „“ · `Low` 0 · `High` 2600 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Advisory · `RingColor` Normal |
+| Gauge | `Signal` prop · `Label` „“ · `Low` 0 · `High` 2600 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Advisory · `RingColor` Normal · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 | Zone | `ZoneFrom` 100 · `ZoneTo` 700 · `ZoneColor` Caution |
 | Zone | `ZoneFrom, 1` 2300 · `ZoneTo, 1` 2600 · `ZoneColor, 1` Warning |
@@ -646,7 +646,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` torque · `Label` „“ · `Low` 0 · `High` 120 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Advisory · `RingColor` Normal |
+| Gauge | `Signal` torque · `Label` „“ · `Low` 0 · `High` 120 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Advisory · `RingColor` Normal · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 | Zone | `ZoneFrom` 95 · `ZoneTo` 105 · `ZoneColor` Caution |
 | Zone | `ZoneFrom, 1` 105 · `ZoneTo, 1` 120 · `ZoneColor, 1` Warning |
@@ -759,7 +759,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` rpm1 · `Label` „“ · `Low` 0 · `High` 105 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` rpm1 · `Label` „“ · `Low` 0 · `High` 105 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 101 · `LimitColor` Caution · `LimitMark` 0 |
 | Limit | `LimitAt, 1` 105 · `LimitColor, 1` Warning · `LimitMark, 1` 0 |
@@ -770,7 +770,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` rpm2 · `Label` „“ · `Low` 0 · `High` 105 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` rpm2 · `Label` „“ · `Low` 0 · `High` 105 · `Step` 10 · `Numerals` 1 · `Unit` 10 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 101 · `LimitColor` Caution · `LimitMark` 0 |
 | Limit | `LimitAt, 1` 105 · `LimitColor, 1` Warning · `LimitMark, 1` 0 |
@@ -781,7 +781,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` egt · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` egt · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 930 · `LimitColor` Caution · `LimitMark` 0 |
 | Limit | `LimitAt, 1` 970 · `LimitColor, 1` Warning · `LimitMark, 1` 0 |
@@ -790,7 +790,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` egt2 · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` egt2 · `Label` „“ · `Low` 0 · `High` 1000 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 930 · `LimitColor` Caution · `LimitMark` 0 |
 | Limit | `LimitAt, 1` 970 · `LimitColor, 1` Warning · `LimitMark, 1` 0 |
@@ -799,7 +799,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` n2_1 · `Label` „“ · `Low` 0 · `High` 110 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` n2_1 · `Label` „“ · `Low` 0 · `High` 110 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 105 · `LimitColor` Warning · `LimitMark` 0 |
 
@@ -807,7 +807,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` n2_2 · `Label` „“ · `Low` 0 · `High` 110 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` n2_2 · `Label` „“ · `Low` 0 · `High` 110 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Primary |
 | Limit | `LimitAt` 105 · `LimitColor` Warning · `LimitMark` 0 |
 
@@ -815,21 +815,21 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` ff1 · `Label` „“ · `Low` 0 · `High` 6000 · `Step` 1000 · `Numerals` 1 · `Unit` 1000 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` ff1 · `Label` „“ · `Low` 0 · `High` 6000 · `Step` 1000 · `Numerals` 1 · `Unit` 1000 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 
 ## b737_ff2
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` ff2 · `Label` „“ · `Low` 0 · `High` 6000 · `Step` 1000 · `Numerals` 1 · `Unit` 1000 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` ff2 · `Label` „“ · `Low` 0 · `High` 6000 · `Step` 1000 · `Numerals` 1 · `Unit` 1000 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Primary |
 
 ## b737_oil_p1
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` oil_p1 · `Label` „“ · `Low` 0 · `High` 200 · `Step` 0 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` oil_p1 · `Label` „“ · `Low` 0 · `High` 200 · `Step` 0 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 | Zone | `ZoneFrom` 0 · `ZoneTo` 25 · `ZoneColor` Warning |
 
@@ -837,7 +837,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` oil_p2 · `Label` „“ · `Low` 0 · `High` 200 · `Step` 0 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` oil_p2 · `Label` „“ · `Low` 0 · `High` 200 · `Step` 0 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 | Zone | `ZoneFrom` 0 · `ZoneTo` 25 · `ZoneColor` Warning |
 
@@ -845,7 +845,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` oil_t1 · `Label` „“ · `Low` 0 · `High` 200 · `Step` 0 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` oil_t1 · `Label` „“ · `Low` 0 · `High` 200 · `Step` 0 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 | Limit | `LimitAt` 145 · `LimitColor` Caution · `LimitMark` 0 |
 | Zone | `ZoneFrom` 160 · `ZoneTo` 200 · `ZoneColor` Warning |
@@ -854,7 +854,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` oil_t2 · `Label` „“ · `Low` 0 · `High` 200 · `Step` 0 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` oil_t2 · `Label` „“ · `Low` 0 · `High` 200 · `Step` 0 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 | Limit | `LimitAt` 145 · `LimitColor` Caution · `LimitMark` 0 |
 | Zone | `ZoneFrom` 160 · `ZoneTo` 200 · `ZoneColor` Warning |
@@ -863,21 +863,21 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` vib1 · `Label` „“ · `Low` 0 · `High` 5 · `Step` 1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` vib1 · `Label` „“ · `Low` 0 · `High` 5 · `Step` 1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 
 ## b737_vib2
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` vib2 · `Label` „“ · `Low` 0 · `High` 5 · `Step` 1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` vib2 · `Label` „“ · `Low` 0 · `High` 5 · `Step` 1 · `Numerals` 1 · `Unit` 1 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 
 ## b737_hyd1
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` hyd_a · `Label` „“ · `Low` 0 · `High` 4000 · `Step` 1000 · `Numerals` 1 · `Unit` 1000 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` hyd_a · `Label` „“ · `Low` 0 · `High` 4000 · `Step` 1000 · `Numerals` 1 · `Unit` 1000 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 | Limit | `LimitAt` 3500 · `LimitColor` Caution · `LimitMark` 0 |
 | Zone | `ZoneFrom` 0 · `ZoneTo` 1500 · `ZoneColor` Warning |
@@ -887,7 +887,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Gauge | `Signal` hyd_b · `Label` „“ · `Low` 0 · `High` 4000 · `Step` 1000 · `Numerals` 1 · `Unit` 1000 · `Wedge` 0 · `PointerColor` Primary · `RingColor` Primary |
+| Gauge | `Signal` hyd_b · `Label` „“ · `Low` 0 · `High` 4000 · `Step` 1000 · `Numerals` 1 · `Unit` 1000 · `Wedge` 0 · `Arrow` 0 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 0 |
 | Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `ValueColor` Normal |
 | Limit | `LimitAt` 3500 · `LimitColor` Caution · `LimitMark` 0 |
 | Zone | `ZoneFrom` 0 · `ZoneTo` 1500 · `ZoneColor` Warning |
@@ -903,4 +903,208 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 | Number | `Signal, 1` tank_c · `Decimals, 1` 0 · `Plus, 1` 0 · `Below, 1` 0 · `Color, 3` Primary · `Align, 2` 2 · `Size, 2` 1 |
 | Number | `Signal, 2` fuel_r · `Decimals, 2` 0 · `Plus, 2` 0 · `Below, 2` 700 · `Color, 4` Primary · `Align, 3` 2 · `Size, 3` 1 |
 | Caption | `Text, 2` „LOW“ · `Color, 5` Caution · `Align, 4` 1 · `Size, 4` 1 · `ShownBy, 2` fuel_r · `ShownBelow, 2` 700 |
+
+## piston_man
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` man · `Label` „MAN“ · `Low` 0 · `High` 36 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 130 |
+| Digits | `Readout` 1 · `Decimals` 1 · `Framed` 0 · `NumberSize` 60 · `ValueColor` Primary |
+| Limit | `LimitAt` 34 · `LimitColor` Warning · `LimitMark` 4 |
+| Zone | `ZoneFrom` 8 · `ZoneTo` 28 · `ZoneColor` Normal |
+| Zone | `ZoneFrom, 1` 32 · `ZoneTo, 1` 33 · `ZoneColor, 1` Caution |
+| Caption | `Text` „IN“ · `Color` Primary · `Align` 1 · `Size` 1 · `ShownBelow` 0 |
+
+## piston_rpm
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` prop · `Label` „RPM“ · `Low` 0 · `High` 3000 · `Step` 0 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 0 · `PointerColor` Primary · `RingColor` Primary · `Weight` 130 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 0 · `NumberSize` 60 · `ValueColor` Primary |
+| Limit | `LimitAt` 2550 · `LimitColor` Warning · `LimitMark` 4 |
+| Zone | `ZoneFrom` 1900 · `ZoneTo` 2300 · `ZoneColor` Normal |
+| Zone | `ZoneFrom, 1` 2400 · `ZoneTo, 1` 2500 · `ZoneColor, 1` Caution |
+
+## piston_power
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Caption | `Text` „POWER“ · `Color` Primary · `Align` 1 · `Size` 1 · `ShownBelow` 0 |
+| Number | `Signal` power1 · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 1` Primary · `Align, 1` 2 · `Size, 1` 1.5 |
+| Caption | `Text, 1` „%“ · `Color, 2` Primary · `Align, 2` 0 · `Size, 2` 1 · `ShownBelow, 1` 0 |
+
+## piston_cylinders
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Chart | `Items` 6 · `Low` 0 · `High` 600 · `Low, 1` 0 · `High, 1` 1600 · `LimitAt` 450 · `Readout` 1 · `Text` „CHT^F“ · `Text, 1` „EGT^F“ · `Text, 2` „TIT^F“ |
+| Row | `Signal` cht1 · `Signal, 1` gas1 |
+| Row | `Signal, 2` cht2 · `Signal, 3` gas2 |
+| Row | `Signal, 4` cht3 · `Signal, 5` gas3 |
+| Row | `Signal, 6` cht4 · `Signal, 7` gas4 |
+| Row | `Signal, 8` cht5 · `Signal, 9` gas5 |
+| Row | `Signal, 10` cht6 · `Signal, 11` gas6 |
+| Row | `Signal, 12` tit |
+
+## flat_oil_p
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Strip | `Signal` oil_p1 · `Label` „OIL P“ · `Text` „PSI“ · `Low` 0 · `High` 200 · `Step` 0 · `Readout` 1 · `Decimals` 0 · `ValueColor` Primary · `PointerColor` Primary |
+| Limit | `LimitAt` 25 · `LimitColor` Warning |
+| Limit | `LimitAt, 1` 195 · `LimitColor, 1` Warning |
+| Zone | `ZoneFrom` 90 · `ZoneTo` 170 · `ZoneColor` Normal |
+
+## flat_oil_t
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Strip | `Signal` oil_t1 · `Label` „OIL T“ · `Text` „^C“ · `Low` 0 · `High` 125 · `Step` 0 · `Readout` 1 · `Decimals` 0 · `ValueColor` Primary · `PointerColor` Primary |
+| Limit | `LimitAt` 120 · `LimitColor` Warning |
+| Zone | `ZoneFrom` 0 · `ZoneTo` 118 · `ZoneColor` Normal |
+
+## flat_fuel_p
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Strip | `Signal` fuel_p · `Label` „FUEL P“ · `Text` „PSI“ · `Low` 0 · `High` 60 · `Step` 0 · `Readout` 1 · `Decimals` 1 · `ValueColor` Primary · `PointerColor` Primary |
+| Limit | `LimitAt` 5 · `LimitColor` Warning |
+| Limit | `LimitAt, 1` 55 · `LimitColor, 1` Warning |
+
+## flat_fuel_f
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Strip | `Signal` flow · `Label` „FUEL F“ · `Text` „GPH“ · `Low` 0 · `High` 80 · `Step` 0 · `Readout` 1 · `Decimals` 1 · `ValueColor` Primary · `PointerColor` Primary |
+| Zone | `ZoneFrom` 20 · `ZoneTo` 60 · `ZoneColor` Normal |
+
+## piston_tanks
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Shape | `Filled` 1 · `FillColor` Advisory · `Lined` 1 · `Color` Primary · `Size` 1 · `Dashed` 0 · `Corner` 500 · `Angle` 0 |
+| Scale | `Signal` fuel_l · `Motion` 1 · `Low` 0 · `High` 1000 |
+| Zone | `ZoneFrom` 0 · `ZoneTo` 150 · `ZoneColor` Warning |
+| Shape | `Filled, 1` 1 · `FillColor, 1` Advisory · `Lined, 1` 1 · `Color, 1` Primary · `Size, 1` 1 · `Dashed, 1` 0 · `Corner, 1` 500 · `Angle, 1` 0 |
+| Scale | `Signal, 1` fuel_r · `Motion, 1` 1 · `Low, 1` 0 · `High, 1` 1000 |
+| Zone | `ZoneFrom, 3` 0 · `ZoneTo, 3` 150 · `ZoneColor, 3` Warning |
+| Number | `Signal, 2` fuel_l · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 2` Primary · `Align` 2 · `Size, 2` 1 |
+| Number | `Signal, 3` fuel_r · `Decimals, 1` 0 · `Plus, 1` 0 · `Below, 1` 0 · `Color, 3` Primary · `Align, 1` 2 · `Size, 3` 1 |
+| Caption | `Text` „FUEL“ · `Color, 4` Primary · `Align, 2` 1 · `Size, 4` 1 · `ShownBelow` 0 |
+| Caption | `Text, 1` „KG“ · `Color, 5` Primary · `Align, 3` 1 · `Size, 5` 1 · `ShownBelow, 1` 0 |
+
+## twin_itt1
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` egt · `Label` „ITT⏎^C“ · `Low` 0 · `High` 1000 · `Step` 1000 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal |
+| Limit | `LimitAt` 810 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 900 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 350 · `ZoneTo` 800 · `ZoneColor` Normal |
+
+## twin_itt2
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` egt2 · `Label` „ITT⏎^C“ · `Low` 0 · `High` 1000 · `Step` 1000 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal |
+| Limit | `LimitAt` 810 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 900 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 350 · `ZoneTo` 800 · `ZoneColor` Normal |
+
+## twin_trq1
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` torque · `Label` „TRQ⏎%“ · `Low` 0 · `High` 120 · `Step` 120 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal |
+| Limit | `LimitAt` 100 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 112 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 5 · `ZoneTo` 98 · `ZoneColor` Normal |
+
+## twin_trq2
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` torque2 · `Label` „TRQ⏎%“ · `Low` 0 · `High` 120 · `Step` 120 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal |
+| Limit | `LimitAt` 100 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 112 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 5 · `ZoneTo` 98 · `ZoneColor` Normal |
+
+## twin_prop1
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` prop · `Label` „PROP⏎RPM“ · `Low` 0 · `High` 2600 · `Step` 2600 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal |
+| Limit | `LimitAt` 2300 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 2500 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 1300 · `ZoneTo` 2250 · `ZoneColor` Normal |
+
+## twin_prop2
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` prop2 · `Label` „PROP⏎RPM“ · `Low` 0 · `High` 2600 · `Step` 2600 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal |
+| Limit | `LimitAt` 2300 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 2500 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 1300 · `ZoneTo` 2250 · `ZoneColor` Normal |
+
+## twin_ng1
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` rpm1 · `Label` „NG⏎%“ · `Low` 0 · `High` 110 · `Step` 110 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Normal |
+| Limit | `LimitAt` 103 · `LimitColor` Warning · `LimitMark` 4 |
+| Zone | `ZoneFrom` 60 · `ZoneTo` 101 · `ZoneColor` Normal |
+
+## twin_ng2
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` rpm2 · `Label` „NG⏎%“ · `Low` 0 · `High` 110 · `Step` 110 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Normal |
+| Limit | `LimitAt` 103 · `LimitColor` Warning · `LimitMark` 4 |
+| Zone | `ZoneFrom` 60 · `ZoneTo` 101 · `ZoneColor` Normal |
+
+## pair_flow
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Strip | `Signal` ff1 · `Signal, 1` ff2 · `Label` „FF KG/H“ · `Text` „“ · `Low` 0 · `High` 6000 · `Step` 1000 · `Readout` 1 · `Decimals` 0 · `ValueColor` Primary · `PointerColor` Primary |
+
+## pair_oil_p
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Strip | `Signal` oil_p1 · `Signal, 1` oil_p2 · `Label` „OIL PSI“ · `Text` „“ · `Low` 0 · `High` 200 · `Step` 0 · `Readout` 1 · `Decimals` 0 · `ValueColor` Normal · `PointerColor` Primary |
+| Limit | `LimitAt` 40 · `LimitColor` Warning |
+| Limit | `LimitAt, 1` 180 · `LimitColor, 1` Warning |
+| Zone | `ZoneFrom` 40 · `ZoneTo` 80 · `ZoneColor` Caution |
+| Zone | `ZoneFrom, 1` 80 · `ZoneTo, 1` 175 · `ZoneColor, 1` Normal |
+
+## pair_oil_t
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Strip | `Signal` oil_t1 · `Signal, 1` oil_t2 · `Label` „OIL ^C“ · `Text` „C“ · `Low` 0 · `High` 125 · `Step` 0 · `Readout` 1 · `Decimals` 0 · `ValueColor` Normal · `PointerColor` Primary |
+| Limit | `LimitAt` 110 · `LimitColor` Warning |
+| Zone | `ZoneFrom` 30 · `ZoneTo` 108 · `ZoneColor` Normal |
+
+## twin_sync
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Shape | `Filled` 1 · `FillColor` Background · `Lined` 1 · `Color` Secondary · `Size` 1 · `Angle` 0 |
+| Scale | `Motion` 0 · `Low` 0 · `High` 100 |
+| Shape | `Filled, 1` 1 · `FillColor, 1` Primary · `Lined, 1` 0 · `Color, 1` Primary · `Size, 1` 1 · `Dashed` 0 · `Closed` 1 · `Smooth` 0 · `Head` 0 · `Angle, 1` 0 |
+| Scale | `Signal, 1` sync · `Motion, 1` 3 · `Low, 1` -360 · `High, 1` 360 |
+| Shape | `Filled, 2` 1 · `FillColor, 2` Primary · `Lined, 2` 0 · `Color, 2` Primary · `Size, 2` 1 · `Dashed, 1` 0 · `Closed, 1` 1 · `Smooth, 1` 0 · `Head, 1` 0 · `Angle, 2` 120 |
+| Scale | `Signal, 2` sync · `Motion, 2` 3 · `Low, 2` -360 · `High, 2` 360 |
+| Shape | `Filled, 3` 1 · `FillColor, 3` Primary · `Lined, 3` 0 · `Color, 3` Primary · `Size, 3` 1 · `Dashed, 2` 0 · `Closed, 2` 1 · `Smooth, 2` 0 · `Head, 2` 0 · `Angle, 3` 240 |
+| Scale | `Signal, 3` sync · `Motion, 3` 3 · `Low, 3` -360 · `High, 3` 360 |
 

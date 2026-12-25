@@ -8,7 +8,7 @@ namespace rmui {
 // Round gauge with free ends, coloured arc sections, limit marks and a boxed value.
 class EngineGauge : public Base<EngineGauge> {
 public:
-    enum class Mark : uint8_t { Tick, Block, Dot, Vee };
+    enum class Mark : uint8_t { Tick, Block, Dot, Vee, Inside };   // Inside: a tick that ends at the scale
     static constexpr int kNumerals = 8, kMarks = 4;
     template <class U> explicit EngineGauge(Signal<U>& v) { in_.s = &v; }
     EngineGauge& scale(float lo, float hi, float step = 0) { lo_ = lo; hi_ = hi; step_ = step; return *this; }  // step = distance of the marks, 0 = none
@@ -19,6 +19,9 @@ public:
     EngineGauge& ring(Role r) { ring_ = r; return *this; }
     EngineGauge& pointer(int from, int to, Role r = Role::Normal) { p0_ = int16_t(from); p1_ = int16_t(to); prole_ = r; return *this; }  // per mille of the radius
     EngineGauge& wedge() { wedge_ = true; return pointer(0, 1000, Role::Primary); }                             // area from the scale start to the value
+    EngineGauge& arrow(Role r = Role::Primary) { head_ = true; prole_ = r; return *this; }                      // solid triangle that points at the scale from inside; the name stands in the middle
+    EngineGauge& band(int width) { band_ = int16_t(width); return *this; }                                      // width of the coloured sections, per mille of the radius; negative: inside the scale line; 0 = as the line
+    EngineGauge& face(bool on = true) { face_ = on; return *this; }                                             // filled black dial with a rim, closed by a straight edge below the value; for a coloured background
     EngineGauge& zone(float a, float b, Role r) { return zone(Zone{a, b, r}); }
     EngineGauge& zone(Zone z) { if (zones_ < 6) zone_[zones_++] = z; return *this; }
     EngineGauge& automatic() { auto_ = true; return *this; }     // marks and numerals follow the range
@@ -60,13 +63,79 @@ private:
     int nums_ = 0, zones_ = 0, marks_ = 0, dec_ = 0, ndec_ = 0;
     int16_t cx_ = 500, cy_ = 500, cr_ = 420, bx_ = 0, by_ = 0, bw_ = 0, bh_ = 0, p0_ = 0, p1_ = 1080;
     Role ring_ = Role::Primary, prole_ = Role::Normal, vrole_ = Role::Normal;
-    bool wedge_ = false, boxed_ = false, has_drum_ = false, auto_ = false, fixed_ = false, hidden_ = false;
+    int16_t band_ = 0;
+    bool wedge_ = false, boxed_ = false, has_drum_ = false, auto_ = false, fixed_ = false, hidden_ = false, head_ = false, face_ = false;
     Vec c_{0, 0};
 };
 
 // The usual engine gauge, ready to use: EngineDial{egt}.range(0, 1000).warning(850)
 struct EngineDial : EngineGauge {
     template <class U> explicit EngineDial(Signal<U>& v, int decimals = 0) : EngineGauge(v) { dial(460, 450, 400).arc(240, 480).automatic().readout(decimals, 480, 720, 500, 160); }
+};
+
+// Round gauge with a triangle at the inner edge, a coloured band and the value in a field that closes the dial at the bottom.
+// named("ITT\n^C") stands in the middle, '\n' starts a second line: RoundGauge{itt}.range(0, 1000).zone(400, 780, Role::Normal).limit(800, Role::Warning)
+struct RoundGauge : EngineGauge {
+    template <class U> explicit RoundGauge(Signal<U>& v, int decimals = 0) : EngineGauge(v) {
+        dial(500, 610, 480).arc(255, 465).band(-80).arrow().face().readout(decimals, 220, 750, 560, 240);
+    }
+    Vec natural() const override { return {11, 9}; }
+};
+
+// Flat horizontal scale: coloured line, limits, triangle above it; name below, value and unit at the right.
+// With second() it serves two engines: the values at both sides of the name, marker L above and R below the line.
+class FlatGauge : public Base<FlatGauge> {
+public:
+    template <class U> explicit FlatGauge(Signal<U>& v) : unit_(U::name) { in_[0].s = &v; }
+    template <class U> FlatGauge& second(Signal<U>& v) { in_[1].s = &v; return *this; }
+    FlatGauge& scale(float lo, float hi, float step = 0) { lo_ = lo; hi_ = hi; step_ = step; return *this; }   // step = distance of the numerals, 0 = none
+    FlatGauge& zone(float a, float b, Role r) { return zone(Zone{a, b, r}); }
+    FlatGauge& zone(Zone z) { if (zones_ < 6) zone_[zones_++] = z; return *this; }
+    FlatGauge& limit(float v, Role r) { if (limits_ < 4) lim_[limits_++] = {v, v, r}; return *this; }
+    FlatGauge& unit(const char* t) { unit_ = t; return *this; }
+    FlatGauge& readout(bool on = true, int decimals = 0, Role r = Role::Primary) { shown_ = on; dec_ = decimals; vrole_ = r; return *this; }
+    FlatGauge& pointer(Role r) { prole_ = r; return *this; }
+    Vec natural() const override { return {16, in_[1] ? step_ > 0 ? 5.7f : 4.7f : step_ > 0 && label ? 4.1f : 3.1f}; }
+    void layout(const Style&, Report&) override;
+    void latch(uint32_t, const Style&) override;
+    void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
+private:
+    Role state_role(float v) const;
+    Input in_[2];
+    Digits digits_[2];
+    const char* unit_;
+    float lo_ = 0, hi_ = 100, step_ = 0;
+    Zone zone_[6], lim_[4];
+    int zones_ = 0, limits_ = 0, dec_ = 0;
+    Role prole_ = Role::Primary, vrole_ = Role::Primary;
+    bool shown_ = true;
+};
+
+// Two temperatures of every cylinder side by side, each with its own range: cylinder head and exhaust gas.
+// Above them the highest value of each kind. A bar below the numbers marks the hottest cylinder, a line the limit of the first kind.
+class CylinderBars : public Base<CylinderBars> {
+public:
+    static constexpr int kCylinders = 8;
+    template <class U, class V> CylinderBars& cylinder(Signal<U>& head, Signal<V>& gas) { if (n_ < kCylinders) { in_[n_][0].s = &head; in_[n_++][1].s = &gas; } return *this; }
+    CylinderBars& head(float lo, float hi, float limit = 0) { lo_[0] = lo; hi_[0] = hi; limit_ = limit; return *this; }
+    CylinderBars& gas(float lo, float hi) { lo_[1] = lo; hi_[1] = hi; return *this; }
+    template <class U> CylinderBars& single(Signal<U>& v) { one_.s = &v; return *this; }                                   // one more bar in the range of gas(), for instance the turbine inlet
+    CylinderBars& names(const char* head, const char* gas, const char* single = "TIT") { name_[0] = head; name_[1] = gas; name_[2] = single; return *this; }
+    CylinderBars& readout(bool on = true) { shown_ = on; return *this; }
+    Vec natural() const override { return {float(n_) * 2.4f + (one_ ? 1.6f : 0) + 0.4f, 11}; }
+    void layout(const Style&, Report&) override;
+    void latch(uint32_t, const Style&) override;
+    void draw(Canvas&, const Style&) const override;
+    void edit(Editor&) override;
+private:
+    Input in_[kCylinders][2], one_;
+    Digits digits_[3];
+    int hot_[2] = {-1, -1};         // hottest cylinder of each kind
+    const char* name_[3] = {"CHT", "EGT", "TIT"};
+    bool shown_ = true;
+    float lo_[2] = {0, 0}, hi_[2] = {500, 1700}, limit_ = 0;
+    int n_ = 0;
 };
 
 // Short straight scale without numerals: coloured line, limits, triangle or arrow, value.

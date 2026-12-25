@@ -74,6 +74,37 @@ inline StripGauge strip_oil_p(Signal<Scalar>& s) { return strip(s, "OIL P", 0).s
 inline StripGauge strip_oil_t(Signal<Celsius>& s) { return strip(s, "OIL T", 0).scale(0, 160).zone(0, 20, Role::Caution).zone(20, 145, Role::Normal).zone(145, 160, Role::Warning); }
 inline StripGauge strip_fuel(Signal<Scalar>& s, const char* name) { return strip(s, name, 0).scale(0, 1000).zone(0, 80, Role::Warning).zone(80, 200, Role::Caution).zone(200, 1000, Role::Normal); }
 inline StripGauge strip_flow(Signal<Scalar>& s) { return strip(s, "F.FLOW", 1).scale(0, 100).zone(0, 100, Role::Normal); }
+// Piston engine on a round display: open arcs with a triangle inside, a large number, flat scales.
+template <class U> EngineGauge piston(Signal<U>& s, int dec, const char* name) {
+    return EngineGauge{s}.dial(494, 790, 455).arc(306, 455).band(130).arrow().values(Role::Primary).readout(dec, 70, 650, 560, 350, false).digits(0, 0, 60).named(name);
+}
+inline EngineGauge piston_man(Signal<Scalar>& s) { return piston(s, 1, "MAN").scale(0, 36).zone(8, 28, Role::Normal).zone(32, 33, Role::Caution).limit(34, Role::Warning, M::Inside); }
+inline EngineGauge piston_rpm(Signal<Scalar>& s) { return piston(s, 0, "RPM").scale(0, 3000).zone(1900, 2300, Role::Normal).zone(2400, 2500, Role::Caution).limit(2550, Role::Warning, M::Inside); }
+template <class U> FlatGauge flat(Signal<U>& s, const char* name, const char* unit, int dec = 0) { return FlatGauge{s}.readout(true, dec).unit(unit).named(name); }
+inline FlatGauge flat_oil_p(Signal<Scalar>& s) { return flat(s, "OIL P", "PSI").scale(0, 200).zone(90, 170, Role::Normal).limit(25, Role::Warning).limit(195, Role::Warning); }
+inline FlatGauge flat_oil_t(Signal<Celsius>& s) { return flat(s, "OIL T", "^C").scale(0, 125).zone(0, 118, Role::Normal).limit(120, Role::Warning); }
+inline FlatGauge flat_fuel_p(Signal<Scalar>& s) { return flat(s, "FUEL P", "PSI", 1).scale(0, 60).limit(5, Role::Warning).limit(55, Role::Warning); }
+inline FlatGauge flat_fuel_f(Signal<Scalar>& s) { return flat(s, "FUEL F", "GPH", 1).scale(0, 80).zone(20, 60, Role::Normal); }
+inline CylinderBars cylinders(Data& v) {
+    return CylinderBars{}.cylinder(v.cht1, v.gas1).cylinder(v.cht2, v.gas2).cylinder(v.cht3, v.gas3).cylinder(v.cht4, v.gas4).cylinder(v.cht5, v.gas5).cylinder(v.cht6, v.gas6)
+        .single(v.tit).head(0, 600, 450).gas(0, 1600).names("CHT^F", "EGT^F", "TIT^F");
+}
+inline Shape tank_column(Signal<Scalar>& s) { return Shape::rect(500).fill(Role::Advisory).line(Role::Primary, 1).follow(s, 0, 1000, Motion::Up).zone(0, 150, Role::Warning); }
+// Two propeller engines on a portrait display: round black dials, the value closes them at the bottom; flat scales with a marker for each engine.
+template <class U> RoundGauge twin(Signal<U>& s, const char* name, int dec = 0) { RoundGauge g{s, dec}; g.arc(255, 450).named(name); return g; }
+inline EngineGauge twin_itt(Signal<Celsius>& s) { return twin(s, "ITT\n^C").scale(0, 1000, 1000).zone(350, 800, Role::Normal).limit(810, Role::Warning, M::Inside).limit(900, Role::Warning, M::Inside); }
+inline EngineGauge twin_trq(Signal<Percent>& s) { return twin(s, "TRQ\n%").scale(0, 120, 120).zone(5, 98, Role::Normal).limit(100, Role::Warning, M::Inside).limit(112, Role::Warning, M::Inside); }
+inline EngineGauge twin_prop(Signal<Scalar>& s) { return twin(s, "PROP\nRPM").scale(0, 2600, 2600).zone(1300, 2250, Role::Normal).limit(2300, Role::Warning, M::Inside).limit(2500, Role::Warning, M::Inside); }
+inline EngineGauge twin_ng(Signal<Percent>& s) { return twin(s, "NG\n%", 1).scale(0, 110, 110).zone(60, 101, Role::Normal).limit(103, Role::Warning, M::Inside); }
+inline FlatGauge pair_flow(Data& v) { return FlatGauge{v.ff1}.second(v.ff2).scale(0, 6000, 1000).named("FF KG/H"); }
+inline FlatGauge pair_oil_p(Data& v) { return FlatGauge{v.oil_p1}.second(v.oil_p2).scale(0, 200).readout(true, 0, Role::Normal).zone(40, 80, Role::Caution).zone(80, 175, Role::Normal).limit(40, Role::Warning).limit(180, Role::Warning).named("OIL PSI"); }
+inline FlatGauge pair_oil_t(Data& v) { return FlatGauge{v.oil_t1}.second(v.oil_t2).scale(0, 125).readout(true, 0, Role::Normal).zone(30, 108, Role::Normal).limit(110, Role::Warning).named("OIL ^C"); }
+// Disc that stands still while both propellers run at the same speed and turns towards the faster one.
+inline void prop_sync(Frame& d, Rect r, Signal<Degrees>& angle) {
+    d.add(Shape::oval().fill(Role::Background).line(Role::Secondary, 1).at(r));
+    for (int i = 0; i < 3; ++i)
+        d.add(PathOf<6>{500, 500, 260, 84, 376, 36, 500, 20, 624, 36, 740, 84}.closed().fill(Role::Primary).no_line().turned(float(i) * 120).follow(angle, -360, 360, Motion::Turn, -360, 360).at(r));
+}
 template <class U> EngineGauge b737(Signal<U>& s, int dec) { return EngineGauge{s}.dial(400, 490, 285).arc(90, 300).values(Role::Primary).pointer(0, 1000, Role::Primary).readout(dec, 420, 60, 540, 260); }
 inline EngineGauge b737_n1(Signal<Percent>& s, Signal<Percent>& reference) { return b737(s, 1).scale(0, 105, 10).numerals(10, 0, 20, 40, 60, 80, 100).limit(101, Role::Caution).limit(105, Role::Warning).bug(reference, Role::Normal, M::Vee).drum(Drum{3, 1}.bare()); }
 inline EngineGauge b737_egt(Signal<Celsius>& s) { return b737(s, 0).scale(0, 1000).limit(930, Role::Caution).limit(970, Role::Warning); }
@@ -412,6 +443,80 @@ inline void b737(Frame& d, Data& v) {   // engine displays with rolling digits i
 }
 //[/b737]
 
+//[piston]
+inline void piston(Frame& d, Data& v) {   // piston engine with six cylinders on a round display
+    airliner_reasons(d);
+    Rect a = d.area();
+    auto p = d.page(0);
+    p.add(gauge::piston_man(v.man).at(pm(a, 200, 60, 310, 190)));
+    p.add(gauge::piston_rpm(v.prop).at(pm(a, 517, 60, 310, 190)));
+    p.add(gauge::cylinders(v).at(pm(a, 75, 278, 412, 462)));
+    p.add(gauge::flat_oil_p(v.oil_p1).at(pm(a, 520, 275, 405, 112)));
+    p.add(gauge::flat_oil_t(v.oil_t1).at(pm(a, 520, 393, 405, 112)));
+    p.add(gauge::flat_fuel_p(v.fuel_p).at(pm(a, 520, 511, 405, 112)));
+    p.add(gauge::flat_fuel_f(v.flow).at(pm(a, 520, 629, 405, 112)));
+    p.add(gauge::tank_column(v.fuel_l).at(pm(a, 343, 766, 40, 128)));
+    p.add(gauge::tank_column(v.fuel_r).at(pm(a, 614, 766, 40, 128)));
+    Sketch k;
+    k.at(a).text(500, 38, "POWER").value(526, 80, v.power1, 0, Role::Primary, HAlign::Right).text(532, 80, "%", Role::Primary, HAlign::Left).text(440, 228, "IN")
+        .line(62, 264, 938, 264, Role::Primary, 1).line(70, 752, 930, 752, Role::Primary, 1).line(502, 264, 502, 752, Role::Primary, 1);
+    for (int i = 1; i < 4; ++i) k.line(520, 273 + 118 * i, 955, 273 + 118 * i, Role::Secondary, 1);
+    k.line(325, 752, 325, 895, Role::Secondary, 1).line(672, 752, 672, 895, Role::Secondary, 1)
+        .value(265, 795, v.amps, 0, Role::Primary, HAlign::Right, 1.5f).text(275, 800, "A", Role::Primary, HAlign::Left).text(240, 850, "ALT")
+        .value(822, 795, v.volts, 1, Role::Primary, HAlign::Right, 1.5f).text(832, 800, "V", Role::Primary, HAlign::Left).text(772, 850, "BATT")
+        .value(490, 790, v.fuel_l, 0, Role::Primary).value(600, 790, v.fuel_r, 0, Role::Primary).text(500, 838, "FUEL").text(500, 880, "KG");
+    p.add(k);
+}
+//[/piston]
+
+//[twin]
+inline void twin(Frame& d, Data& v) {   // two propeller engines on a portrait display
+    airliner_reasons(d);
+    Rect a = d.area();
+    auto p = d.page(0);
+    Sketch k;
+    k.at(a).fill(0, 0, 1000, 1000);
+    // Dark fields beside the dials: a message lights up on its tile, the others hold a name and a value.
+    auto message = [&](int side, int y, const char* t, int flag) {
+        int x = side ? 862 : 8;
+        k.fill(x, y, 130, 34, Role::Background).text(x + 65, y + 17, t, Role::Secondary).tile(x, y, 130, 34, t, Role::Advisory).when(v.tile[flag + side]);
+    };
+    for (int i = 0; i < 2; ++i) { message(i, 4, "IGN", 0); message(i, 280, "BETA", 2); message(i, 417, "START", 4); }
+    k.fill(396, 425, 208, 34, Role::Background).clock(592, 442, v.local);
+    auto card = [&](int x, int y, int h) { k.fill(x, y, 236, h, Role::Background).box(x, y, 236, h, Role::Secondary); };
+    card(6, 572, 142); card(6, 752, 116); card(758, 582, 116); card(758, 752, 116);
+    k.fill(254, 556, 492, 316, Role::Background).box(254, 556, 492, 316, Role::Secondary)
+        .text(124, 594, "1 ALT 2").value(82, 624, v.amps, 0, Role::Primary).text(88, 624, "A", Role::Primary, HAlign::Left).value(204, 624, v.amps2, 0, Role::Primary).text(210, 624, "A", Role::Primary, HAlign::Left)
+        .text(124, 662, "BUS").value(150, 692, v.volts, 1, Role::Primary).text(158, 692, "V", Role::Primary, HAlign::Left)
+        .text(124, 778, "RANGE").value(140, 830, v.range_nm, 0, Role::Primary, HAlign::Right, 1.5f).text(152, 830, "NM", Role::Primary, HAlign::Left)
+        .text(876, 608, "FUEL USED").value(890, 660, v.fuel_used, 0, Role::Primary, HAlign::Right, 1.5f).text(902, 660, "KG", Role::Primary, HAlign::Left)
+        .text(876, 778, "FUEL REM").value(928, 830, v.fob, 0, Role::Primary, HAlign::Right, 1.5f).text(936, 830, "KG", Role::Primary, HAlign::Left);
+    p.add(k);
+    for (int i = 0; i < 2; ++i) {
+        int x = i ? 616 : 116;
+        p.add(gauge::twin_itt(i ? v.egt2 : v.egt).at(pm(a, x, 3, 268, 134)));
+        p.add(gauge::twin_trq(i ? v.torque2 : v.torque).at(pm(a, x, 140, 268, 134)));
+        p.add(gauge::twin_prop(i ? v.prop2 : v.prop).at(pm(a, x, 277, 268, 134)));
+        p.add(gauge::twin_ng(i ? v.rpm2 : v.rpm1).at(pm(a, x, 414, 268, 134)));
+    }
+    SketchOf<24> f;   // in front of the dials
+    f.at(a);
+    auto field = [&](int x, int y, const char* t) { f.fill(x, y, 166, 31, Role::Background).text(x + 6, y + 16, t, Role::Primary, HAlign::Left); return x + 160; };
+    f.value(field(2, 108, "SAT"), 124, v.sat, 0, Role::Primary).value(field(2, 519, "OAT"), 535, v.tat, 0, Role::Primary);
+    for (int i = 0; i < 2; ++i) {
+        int x = i ? 832 : 2;
+        f.value(field(x, 245, "SHP"), 261, i ? v.shp2 : v.shp1, 0, Role::Primary);
+        f.value(field(x, 382, "PWR"), 398, i ? v.power2 : v.power1, 0, Role::Primary);
+    }
+    p.add(f);
+    gauge::prop_sync(d, pm(a, 442, 308, 116, 70), v.sync);
+    p.add(gauge::pair_flow(v).at(pm(a, 264, 562, 472, 116)));
+    p.add(gauge::pair_oil_p(v).at(pm(a, 264, 682, 472, 92)));
+    p.add(gauge::pair_oil_t(v).at(pm(a, 264, 776, 472, 92)));
+    p.add(SoftKeys{SoftKeys::Edge::Bottom}.key("MENU").active(v.softkey).at(pm(a, 330, 900, 340, 90)));
+}
+//[/twin]
+
 }  // namespace build
 
 // Effect of the baro keys. Call it after DisplayBase::touch().
@@ -440,6 +545,8 @@ constexpr PanelDesc keys{480, 176, 159, 58.3f, PixelFormat::RGB565, false, false
 constexpr PanelDesc strip{480, 240, 159, 79.5f, PixelFormat::RGB565, false, false, kSpi, true};
 constexpr PanelDesc small{240, 240, 61, 61, PixelFormat::RGB565, false, false, kSpi, true};
 constexpr PanelDesc vga{640, 480, 116, 87, PixelFormat::RGB565, false, false, kPar16, true};
+constexpr PanelDesc dial{480, 480, 69, 69, PixelFormat::RGB565, true, false, kPar16, true};           // round, for a 3 1/8" cut-out
+constexpr PanelDesc portrait{480, 800, 90, 150, PixelFormat::RGB565, false, false, kPar16, true};    // 7" upright
 constexpr PanelDesc tall{720, 600, 180, 150, PixelFormat::RGB565, false, false, kPar16, true};
 constexpr Options opt(Context c, const Theme& t, float mm) { Options o; o.context = c; o.theme = &t; o.viewing_mm = mm; return o; }
 constexpr Options air(float mm) { Options o; o.theme = &themes::Airliner; o.viewing_mm = mm; o.mark_scale = 0.45f; return o; }
@@ -478,6 +585,8 @@ inline constexpr Block<Data> fuel_air{"fuel_air", build::fuel_air, design::strip
 inline constexpr Block<Data> standby{"standby", build::standby, design::small, design::air(450)};
 inline constexpr Block<Data> mvp{"mvp", build::mvp, design::vga, design::air(400)};
 inline constexpr Block<Data> b737{"b737", build::b737, design::tall, design::air(500)};
+inline constexpr Block<Data> piston{"piston", build::piston, design::dial, design::air(340)};
+inline constexpr Block<Data> twin{"twin", build::twin, design::portrait, design::air(330)};
 inline constexpr Block<Data> negative{"negative", build::negative, design::st7789, design::opt(Context::Cockpit, themes::ColorMfd, 600)};
 
 namespace build {
@@ -509,7 +618,7 @@ inline constexpr Block<Data> single{"single", build::single, design::gc9a01, des
 
 using Example = Block<Data>;
 inline const Example* list(int& n) {   // for tools; a program names the blocks it needs, the rest is not linked
-    static const Example e[] = {engine, dials, horizon, hud, hud90, warnings, mono, gray, pfd, nav, hover, mfd, fuel, map, radar, numbers, charts, charts2, drums, ecam_fire, ecam_ldg, ecam_ewd, ecam_to, elec, bleed, ecam_keys, pfd_air, eicas_upper, eicas_lower, fuel_air, standby, mvp, b737,
+    static const Example e[] = {engine, dials, horizon, hud, hud90, warnings, mono, gray, pfd, nav, hover, mfd, fuel, map, radar, numbers, charts, charts2, drums, ecam_fire, ecam_ldg, ecam_ewd, ecam_to, elec, bleed, ecam_keys, pfd_air, eicas_upper, eicas_lower, fuel_air, standby, mvp, b737, piston, twin,
                                 collage, single, negative};
     n = int(sizeof e / sizeof e[0]);
     return e;

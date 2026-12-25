@@ -67,7 +67,7 @@ eval(code + `
     const id = str(W.example_id(i)); if (id === "collage" || id === "charts" || id === "charts2" || id === "negative") continue;
     W.example_load(i, 0); const panel = panelNow(), options = Array.from({ length: 11 }, (_, k) => W.options_get(k));
     setup(panel, options);
-    state.kit = { items: [{ ...newItem(KINDS.findIndex(k => k[5] === id && k[1] === "B")), block: id, x: 0, y: 0, w: panel[0], h: panel[1], text: 1, opts: 0 }] };
+    state.kit = { ...(COLORED.includes(id) ? { opaque: true } : {}), items: [{ ...newItem(KINDS.findIndex(k => k[5] === id && k[1] === "B")), block: id, x: 0, y: 0, w: panel[0], h: panel[1], text: 1, opts: 0 }] };
     applyKit(); W.demo(7); W.render(7000);
     const before = pixels(), parts = W.kit_parts(0);
     if (parts > 1) { explode([0]); const a = shot(true); taken.push([id, "instruments", differ(before, a), lit(before), state.kit.items.length]); }

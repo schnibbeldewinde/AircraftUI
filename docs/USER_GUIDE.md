@@ -537,7 +537,7 @@ void bereiche() {
 | Wort | Bedeutung | Gilt für |
 | --- | --- | --- |
 | `range(von, bis)` | Messbereich, optional mit Teilung als drittem Wert | alle mit Skala außer `Tape`, `CounterPointer` |
-| `caution(ab)`, `warning(ab)` | Gelb oder rot bis zum Skalenende | `Dial`, `LinearScale`, `Tape`, `BarChart`, `EngineGauge`, `EngineDial`, `StripGauge` |
+| `caution(ab)`, `warning(ab)` | Gelb oder rot bis zum Skalenende | `Dial`, `LinearScale`, `Tape`, `BarChart`, `EngineGauge`, `EngineDial`, `RoundGauge`, `StripGauge`, `FlatGauge` |
 | `caution_below(bis)`, `warning_below(bis)` | dasselbe vom Skalenanfang | wie oben |
 | `zone(von, bis, Role::Normal)` | Beliebiger farbiger Abschnitt, höchstens 6 je Instrument | wie oben |
 | `named("RPM")` | Beschriftung | alle |
@@ -573,6 +573,8 @@ Alle Signalnamen in den Beispielen stehen für deine eigenen Signale.
 | `CounterPointer{v}` | Zehn Punkte, Zeiger, Zahl in der Mitte | `revolution(100)`, `command(soll)` |
 | `EngineDial{v, stellen}` | Triebwerksinstrument, fertig eingestellt | `range`, `caution`, `warning` |
 | `EngineGauge{v}` | Dasselbe, frei einstellbar | `arc`, `numerals`, `limit`, `bug`, `wedge()`, `readout(…)` |
+| `RoundGauge{v, stellen}` | Schwarze Scheibe mit Dreieck am Innenrand, Farbband und Zahlenfeld unten | `named("ITT\n^C")` steht in der Mitte, `limit(wert, rolle, EngineGauge::Mark::Inside)` |
+| `FlatGauge{v}` | Flache liegende Skala, Wert und Einheit rechts | `second(v2)` für zwei Triebwerke mit den Marken L und R, `limit`, `unit(text)` |
 | `StripGauge{v}` | Kurze Skala ohne Zahlen | `readout(StripGauge::Value::Below)`, `limit`, `arrow(rolle)` |
 | `VerticalSpeed{v}` | Variometer neben dem Höhenband | |
 
@@ -595,6 +597,8 @@ void rund() {
     display.add(Hsi{hdg}.set(Prop::NumberSize, 30)).at({0, 240, 240, 240});       // dasselbe als Eigenschaft
 }
 ```
+
+Das Aussehen von `RoundGauge` lässt sich auch bei `EngineGauge` einzeln einschalten: `arrow()` zeichnet das Dreieck statt der Linie, `band(-80)` das Farbband innen an der Skala (Breite in Promille des Radius, positiv: von außen gemessen), `face()` die schwarze Scheibe für farbige Hintergründe.
 
 `digits(rechts, unten, größer)`, jeweils −100 bis +100, ohne Aufruf bleibt alles am vorgesehenen Platz:
 
@@ -637,6 +641,7 @@ void text() {
 
 | Instrument | Zeigt | Wichtige Zusätze |
 | --- | --- | --- |
+| `CylinderBars{}` | Zylinderkopf- und Abgastemperatur, höchstens 8 Zylinder | `.cylinder(cht1, egt1)`, `head(von, bis, grenze)`, `gas(von, bis)`, `single(tit)` |
 | `BarChart{}` | Balken, höchstens 6 | `.bar("L", v)`, `stacked()`, `histogram()`, `deviation(normal)` |
 | `TrendGraph{v}` | Verlauf über die Zeit | `seconds(60)`, `limit(w)`, `filled()` |
 | `ScatterPlot{x, y}` | Zwei Größen gegeneinander | `scale_x`, `scale_y`, `every(sekunden)` |
@@ -781,13 +786,14 @@ void werte() {
 | `mfd` | Drei Seiten mit Softkeys | | `mvp` | Triebwerksmonitor |
 | `fuel` | Systembild Kraftstoff | | `mono`, `gray` | Kleine einfarbige Displays |
 | `map`, `radar` | Lage und Sensoren | | `warnings` | Warntafel |
+| `piston` | Kolbenmotor auf rundem Display | | `twin` | Zwei Propellertriebwerke, hochkant |
 | | | | `negative` | Absichtliche Normverstöße |
 
 Alle Bilder: [`docs/images`](images/README.md). Nur die benutzten Gruppen landen im Programm, den Rest entfernt der Linker.
 
 ### Einzelne Instrumente der Verkehrsflugzeuge
 
-Jedes Instrument der Verkehrsflugzeug-Gruppen gibt es auch allein, 97 Stück im Namensraum `clusters::parts`:
+Jedes Instrument der Verkehrsflugzeug-Gruppen gibt es auch allein, 118 Stück im Namensraum `clusters::parts`:
 
 ```cpp
 void triebwerk_1() {
@@ -837,7 +843,7 @@ void teil() { display.add(only(clusters::mvp, 0), daten).place(10, 10); }
 
 `n` sagt, welche von mehreren gemeint ist. Gezählt wird ab 0 in der Reihenfolge, in der gezeichnet wird, je Eigenschaft für sich. Ohne Angabe gilt 0.
 
-**Welche Eigenschaften gibt es?** Alle Nummern und Werte der 97 Einzelinstrumente stehen in der [Referenz](PARTS.md). Einfacher ist der Baukasten: dort einstellen und den Code übernehmen.
+**Welche Eigenschaften gibt es?** Alle Nummern und Werte der 118 Einzelinstrumente stehen in der [Referenz](PARTS.md). Einfacher ist der Baukasten: dort einstellen und den Code übernehmen.
 
 - Texte, Signale und Schalter müssen erhalten bleiben, wie überall in rmui. Bei `Prop::Flag` übergibst du eine Variable vom Typ `bool`, deren Zustand angezeigt wird.
 - Gibt es die Eigenschaft nicht, bleibt alles unverändert und der Normbericht nennt `SET-01`.

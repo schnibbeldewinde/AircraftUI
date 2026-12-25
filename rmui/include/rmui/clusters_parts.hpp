@@ -92,6 +92,14 @@ inline void b737_fuel(Frame& d, Data& v) {
     d.add(SketchOf<8>{}.at(d.area()).box(13, 167, 975, 792, Role::Advisory, "FUEL QTY-KG").value(316, 500, v.fuel_l, 0, Role::Primary).caution_below(700).text(190, 792, "LOW", Role::Caution).when_below(v.fuel_l, 700)
               .value(582, 500, v.tank_c, 0, Role::Primary).value(937, 500, v.fuel_r, 0, Role::Primary).caution_below(700).text(810, 792, "LOW", Role::Caution).when_below(v.fuel_r, 700));
 }
+inline void piston_man(Frame& d, Data& v) { one<gauge::piston_man, &Data::man>(d, v); d.add(Symbol{}.at(d.area()).text(774, 884, "IN")); }
+inline void piston_power(Frame& d, Data& v) { d.add(Symbol{}.at(d.area()).text(500, 210, "POWER").value(560, 690, v.power1, 0, Role::Primary, HAlign::Right, 1.5f).text(600, 650, "%", Role::Primary, HAlign::Left)); }
+inline void piston_tanks(Frame& d, Data& v) {   // two columns, numbers between them
+    d.add(gauge::tank_column(v.fuel_l).at(pm(d.area(), 10, 20, 120, 960)));
+    d.add(gauge::tank_column(v.fuel_r).at(pm(d.area(), 870, 20, 120, 960)));
+    d.add(Symbol{}.at(d.area()).value(470, 200, v.fuel_l, 0, Role::Primary).value(830, 200, v.fuel_r, 0, Role::Primary).text(500, 540, "FUEL").text(500, 850, "KG"));
+}
+inline void twin_sync(Frame& d, Data& v) { gauge::prop_sync(d, d.area(), v.sync); }
 // A part of `w` x `h` per mille of the display it comes from.
 constexpr Block<Data> part(const char* id, void (*build)(Frame&, Data&), PanelDesc of, int w, int h, float viewing_mm) {
     of.mm_w = of.mm_w * float(w) / 1000; of.mm_h = of.mm_h * float(h) / 1000;
@@ -206,6 +214,29 @@ RMUI_PART(b737_vib2, tall, 185, 165, 500, make::one<gauge::b737_vib, &D::vib2>)
 RMUI_PART(b737_hyd1, tall, 185, 165, 500, make::one<gauge::b737_hyd, &D::hyd_a>)
 RMUI_PART(b737_hyd2, tall, 185, 165, 500, make::one<gauge::b737_hyd, &D::hyd_b>)
 RMUI_PART(b737_fuel, tall, 395, 120, 500, make::b737_fuel)
+// Piston engine, round display
+RMUI_PART(piston_man, dial, 310, 190, 340, make::piston_man)
+RMUI_PART(piston_rpm, dial, 310, 190, 340, make::one<gauge::piston_rpm, &D::prop>)
+RMUI_PART(piston_power, dial, 180, 110, 340, make::piston_power)
+RMUI_PART(piston_cylinders, dial, 412, 462, 340, make::all<gauge::cylinders>)
+RMUI_PART(flat_oil_p, dial, 405, 112, 340, make::one<gauge::flat_oil_p, &D::oil_p1>)
+RMUI_PART(flat_oil_t, dial, 405, 112, 340, make::one<gauge::flat_oil_t, &D::oil_t1>)
+RMUI_PART(flat_fuel_p, dial, 405, 112, 340, make::one<gauge::flat_fuel_p, &D::fuel_p>)
+RMUI_PART(flat_fuel_f, dial, 405, 112, 340, make::one<gauge::flat_fuel_f, &D::flow>)
+RMUI_PART(piston_tanks, dial, 320, 134, 340, make::piston_tanks)
+// Two propeller engines, portrait display
+RMUI_PART(twin_itt1, portrait, 268, 134, 330, make::one<gauge::twin_itt, &D::egt>)
+RMUI_PART(twin_itt2, portrait, 268, 134, 330, make::one<gauge::twin_itt, &D::egt2>)
+RMUI_PART(twin_trq1, portrait, 268, 134, 330, make::one<gauge::twin_trq, &D::torque>)
+RMUI_PART(twin_trq2, portrait, 268, 134, 330, make::one<gauge::twin_trq, &D::torque2>)
+RMUI_PART(twin_prop1, portrait, 268, 134, 330, make::one<gauge::twin_prop, &D::prop>)
+RMUI_PART(twin_prop2, portrait, 268, 134, 330, make::one<gauge::twin_prop, &D::prop2>)
+RMUI_PART(twin_ng1, portrait, 268, 134, 330, make::one<gauge::twin_ng, &D::rpm1>)
+RMUI_PART(twin_ng2, portrait, 268, 134, 330, make::one<gauge::twin_ng, &D::rpm2>)
+RMUI_PART(pair_flow, portrait, 472, 116, 330, make::all<gauge::pair_flow>)
+RMUI_PART(pair_oil_p, portrait, 472, 92, 330, make::all<gauge::pair_oil_p>)
+RMUI_PART(pair_oil_t, portrait, 472, 92, 330, make::all<gauge::pair_oil_t>)
+RMUI_PART(twin_sync, portrait, 116, 70, 330, make::twin_sync)
 #undef RMUI_PART
 
 inline const Block<Data>* list(int& n) {   // for tools, see clusters::list()
@@ -216,7 +247,9 @@ inline const Block<Data>* list(int& n) {   // for tools, see clusters::list()
         eicas_n1_1, eicas_n1_2, eicas_egt1, eicas_egt2, eicas_n2_1, eicas_n2_2, eicas_oil_p1, eicas_oil_p2, eicas_oil_t1, eicas_oil_t2, eicas_ff1, eicas_ff2, eicas_oil_q1, eicas_oil_q2, eicas_fuel, eicas_tat,
         tank1, tank2, tank3, tank4, tank5, tank6, fuel_box1, fuel_box2, fuel_box3,
         mvp_ng, mvp_itt, mvp_np, mvp_trq, strip_fuel_p, strip_oil_p, strip_oil_t, strip_fuel1, strip_fuel2, strip_flow, mvp_tiles, mvp_clocks, mvp_power, mvp_boom,
-        b737_n1_1, b737_n1_2, b737_egt1, b737_egt2, b737_n2_1, b737_n2_2, b737_ff1, b737_ff2, b737_oil_p1, b737_oil_p2, b737_oil_t1, b737_oil_t2, b737_vib1, b737_vib2, b737_hyd1, b737_hyd2, b737_fuel};
+        b737_n1_1, b737_n1_2, b737_egt1, b737_egt2, b737_n2_1, b737_n2_2, b737_ff1, b737_ff2, b737_oil_p1, b737_oil_p2, b737_oil_t1, b737_oil_t2, b737_vib1, b737_vib2, b737_hyd1, b737_hyd2, b737_fuel,
+        piston_man, piston_rpm, piston_power, piston_cylinders, flat_oil_p, flat_oil_t, flat_fuel_p, flat_fuel_f, piston_tanks,
+        twin_itt1, twin_itt2, twin_trq1, twin_trq2, twin_prop1, twin_prop2, twin_ng1, twin_ng2, pair_flow, pair_oil_p, pair_oil_t, twin_sync};
     n = int(sizeof e / sizeof e[0]);
     return e;
 }
