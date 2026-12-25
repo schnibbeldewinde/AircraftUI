@@ -70,7 +70,7 @@ void DrawCore::draw(Canvas& c, const Style& s) const {
         case Form::Rect: {
             float r = min(w, h) / 2 * clamp(float(corner_) / 1000, 0.0f, 1.0f);
             if (!turned) {
-                if (filled_) { level(); c.round_rect(b, r, 0, fill); c.clip_state(all); }
+                if (filled_) { level(); c.surface(b, r, finish_, fill); c.clip_state(all); }
                 if (lined_ && dashed_) {
                     float x0 = float(b.x) + lw / 2, y0 = float(b.y) + lw / 2, x1 = float(b.right()) - lw / 2, y1 = float(b.bottom()) - lw / 2;
                     Vec q[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};

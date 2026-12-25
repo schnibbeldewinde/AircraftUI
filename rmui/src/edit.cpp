@@ -310,6 +310,7 @@ void SketchCore::edit(Editor& e) {
         }
         e(Prop::X, q.x); e(Prop::Y, q.y);
         if (area) { e(Prop::W, q.w); e(Prop::H, q.h); int k = q.dec * 10; e(Prop::Corner, k); q.dec = int8_t(clamp(k, 0, 1000) / 10); }
+        if (q.k == Kind::Fill) { int f = int(q.al); e(Prop::Finish, f); q.al = HAlign(clamp(f, 0, 2)); }
         if (line) { e(Prop::X2, q.w); e(Prop::Y2, q.h); }
     }
 }
@@ -339,7 +340,7 @@ void KeyPanel::edit(Editor& e) {
         k_[i] = k;
     });
     const int* t = target_;
-    e(Prop::Lamps, lamps_); e(Prop::Target, t);
+    e(Prop::Lamps, lamps_); e(Prop::Target, t); e(Prop::Corner, corner_); corner_ = int16_t(clamp(int(corner_), 0, 1000)); e(Prop::Finish, finish_);
     target_ = const_cast<int*>(t);
     for (int i = 0; i < n_; ++i) {
         K& k = k_[i];
@@ -478,7 +479,7 @@ void DrawCore::edit(Editor& e) {
     e.group(Group::Shape);
     e(Prop::Filled, filled_); e(Prop::FillColor, fill_); e(Prop::Lined, lined_); e(Prop::Color, line_); e(Prop::Size, weight_); weight_ = clamp(weight_, 0.1f, 200.0f);
     if (form_ == Form::Rect || form_ == Form::Path) e(Prop::Dashed, dashed_);
-    if (form_ == Form::Rect) { e(Prop::Corner, corner_); corner_ = int16_t(clamp(int(corner_), 0, 1000)); }
+    if (form_ == Form::Rect) { e(Prop::Corner, corner_); corner_ = int16_t(clamp(int(corner_), 0, 1000)); e(Prop::Finish, finish_); }
     if (form_ == Form::Path) { e(Prop::Closed, closed_); e(Prop::Smooth, smooth_); e(Prop::Head, arrow_); }
     e(Prop::Angle, turn_); e(Prop::Flag, on_);
     e.group(Group::Scale);

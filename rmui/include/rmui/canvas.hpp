@@ -5,7 +5,7 @@
 namespace rmui {
 
 // Instruments draw with roles, never with colours. Themes and monochrome depend on it.
-enum class Role : uint8_t { Background, Primary, Secondary, Command, Normal, Caution, Warning, Advisory, OnAlert, Sky, Ground, Shade, Count };
+enum class Role : uint8_t { Background, Primary, Secondary, Command, Normal, Caution, Warning, Advisory, OnAlert, Sky, Ground, Shade, Label, Key, Count };   // Label: names of instruments; Key: rim and upper edge of a key. Both are ordinary white and grey except in GeneralAviation
 
 struct Theme {
     const char* name;
@@ -13,7 +13,7 @@ struct Theme {
     bool single_hue;  // colour carries no meaning -> code by shape and text
 };
 namespace themes {
-extern const Theme Airliner, HudGreen, ColorMfd, Classic, NvisA, NvisB, MonoGreen, MonoYellow, MonoOrange, MonoRed, MonoWhite, MonoBlue;
+extern const Theme Airliner, GeneralAviation, HudGreen, ColorMfd, Classic, NvisA, NvisB, MonoGreen, MonoYellow, MonoOrange, MonoRed, MonoWhite, MonoBlue;
 }
 
 enum class PixelFormat : uint8_t { RGB565, RGB666, RGB332, Gray4, Gray2, Mono1 };
@@ -25,8 +25,12 @@ constexpr int bits_per_pixel(PixelFormat f) {
 
 enum class HAlign : uint8_t { Left, Center, Right };
 
-// Dark area behind a pointer. Edge: a border all around it; Drop: a shadow towards the lower right.
-enum class Shadow : uint8_t { None, Edge, Drop };
+// What lies behind a pointer. Edge: a dark border all around it; Drop: a dark shadow towards the lower right;
+// Trail: the dark border, and in the colour of the pointer the way from the start of the scale, fading towards the start.
+enum class Shadow : uint8_t { None, Edge, Drop, Trail };
+
+// Surface of a filled area. Metal: brushed horizontally, in shades of its colour; Key: black, its colour shines at the upper edge.
+enum class Finish : uint8_t { Plain, Metal, Key };
 
 class Canvas {
 public:
@@ -63,6 +67,11 @@ public:
     void disc(Vec c, float r, Role role) { ring(c, -1, r, 0, 360, role); }
     // Free shapes. width 0 = filled, otherwise an outline of this width inside the edge.
     void round_rect(Rect r, float radius, float width, Role role);
+    void surface(Rect r, float radius, Finish f, Role role);                    // filled; without colours Metal and Key are plain areas
+    // The way behind a pointer: strongest at the pointer and at the scale. Part of a ring from `start` to `now` (degrees), strongest at r_out;
+    // or a strip along the straight line from `start` to `now`, `side` pixels wide (negative: to the left or above).
+    void trail(Vec c, float r_in, float r_out, float start, float now, Role role);
+    void trail(Vec start, Vec now, float side, Role role);
     void oval(Vec c, float a, float b, float rot, float width, Role role);      // half axes, turned clockwise by `rot`
     // Any area: `cross(y, x)` writes the ascending places where a horizontal line enters and leaves it (at most kCross) and returns their number.
     static constexpr int kCross = 24;
@@ -76,7 +85,8 @@ public:
     }
 
     // Text in the letter forms of MS33558, stroke 1/8 of the height. pos.y is the vertical centre.
-    // Rotation turns around pos. "^" prints the degree sign.
+    // Rotation turns around pos. "^" prints the degree sign. Lettering is in capitals as the standards ask for;
+    // after a "~" it appears as written: "~Fuel Used".
     void text(Vec pos, const char* s, float height, Role role, HAlign a = HAlign::Center, float rot = 0);
     void segments(Vec pos, const char* s, float height, Role role, HAlign a = HAlign::Right);  // 7-segment
     void segments14(Vec pos, const char* s, float height, Role role, HAlign a = HAlign::Center);  // letters and digits
@@ -93,6 +103,8 @@ private:
     bool row_span(int y, int& x0, int& x1) const;
     void span(int y, int x0, int x1, Role role);
     void blend(int x, int y, float cov, Role role);
+    void tone(int y, int x0, int x1, Role base, Role over, int part);   // clipped run in a mixed colour, part = 0 ... 32 of `over`
+    void haze(int x, int y, float cov, Role role);
     static void capsule_row(float* mask, int mx0, int mx1, float yc, Vec a, Vec b, float hw);
 
     void* buf_;

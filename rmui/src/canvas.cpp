@@ -9,16 +9,18 @@
 namespace rmui {
 
 namespace themes {
-//                            Background Primary   Secondary Command   Normal    Caution   Warning   Advisory  OnAlert   Sky       Ground    Shade
-const Theme HudGreen = {"HUD green", {0x000000, 0x30FF60, 0x188030, 0x30FF60, 0x30FF60, 0x30FF60, 0x30FF60, 0x30FF60, 0x000000, 0x000000, 0x0A3014, 0x0A3014}, true};
-const Theme ColorMfd = {"Colour MFD", {0x000000, 0xF0F0F0, 0x808080, 0xFF40FF, 0x00C040, 0xFFC800, 0xFF2020, 0x40E0FF, 0x000000, 0x1060C0, 0x704018, 0x484850}, false};
+//                            Background Primary   Secondary Command   Normal    Caution   Warning   Advisory  OnAlert   Sky       Ground    Shade     Label     Key
+const Theme HudGreen = {"HUD green", {0x000000, 0x30FF60, 0x188030, 0x30FF60, 0x30FF60, 0x30FF60, 0x30FF60, 0x30FF60, 0x000000, 0x000000, 0x0A3014, 0x0A3014, 0x30FF60, 0x188030}, true};
+const Theme ColorMfd = {"Colour MFD", {0x000000, 0xF0F0F0, 0x808080, 0xFF40FF, 0x00C040, 0xFFC800, 0xFF2020, 0x40E0FF, 0x000000, 0x1060C0, 0x704018, 0x484850, 0xF0F0F0, 0x808080}, false};
 // Colours in the manner of airliner displays: cyan units, green values, grey tapes (AC 25-11B table 11).
-const Theme Airliner = {"Airliner", {0x000000, 0xF0F0F0, 0x808080, 0xFF40FF, 0x20E050, 0xFFB000, 0xFF2020, 0x40D0FF, 0x000000, 0x1878C8, 0x8C4E18, 0x505060}, false};
-const Theme Classic = {"Classic", {0x101010, 0xF4EFE0, 0x7C7868, 0xFF9020, 0x209848, 0xF0C000, 0xE02818, 0xF4EFE0, 0x000000, 0x3878A8, 0x5C3C20, 0x3C3A34}, false};
+const Theme Airliner = {"Airliner", {0x000000, 0xF0F0F0, 0x808080, 0xFF40FF, 0x20E050, 0xFFB000, 0xFF2020, 0x40D0FF, 0x000000, 0x1878C8, 0x8C4E18, 0x505060, 0xF0F0F0, 0x808080}, false};
+// Engine monitors of small aircraft: pale blue names, white numbers, keys with a blue sheen, grey panel.
+const Theme GeneralAviation = {"General aviation", {0x000000, 0xF4F4F4, 0x8A8A90, 0xFF40FF, 0x30E020, 0xF0D820, 0xF01010, 0x48B8E0, 0x000000, 0x1878C8, 0x8C4E18, 0x40444A, 0xC4D2E6, 0x5C7088}, false};
+const Theme Classic = {"Classic", {0x101010, 0xF4EFE0, 0x7C7868, 0xFF9020, 0x209848, 0xF0C000, 0xE02818, 0xF4EFE0, 0x000000, 0x3878A8, 0x5C3C20, 0x3C3A34, 0xF4EFE0, 0x7C7868}, false};
 // NVIS green lies outside sRGB; these give the look, not the chromaticity (PLAN.md 2.2).
-const Theme NvisA = {"NVIS A look", {0x000000, 0x40D090, 0x206848, 0x40D090, 0x40D090, 0xFFB800, 0xFFB800, 0x40D090, 0x000000, 0x08281C, 0x14402C, 0x14402C}, false};
-const Theme NvisB = {"NVIS B look", {0x000000, 0x74E62E, 0x3A7317, 0x74E62E, 0x74E62E, 0xFFB800, 0xFF2A2A, 0x74E62E, 0x000000, 0x10280A, 0x264A10, 0x264A10}, false};
-#define RMUI_MONO(name, full, half) {name, {0x000000, full, half, full, full, full, full, full, 0x000000, 0x000000, half, half}, true}
+const Theme NvisA = {"NVIS A look", {0x000000, 0x40D090, 0x206848, 0x40D090, 0x40D090, 0xFFB800, 0xFFB800, 0x40D090, 0x000000, 0x08281C, 0x14402C, 0x14402C, 0x40D090, 0x206848}, false};
+const Theme NvisB = {"NVIS B look", {0x000000, 0x74E62E, 0x3A7317, 0x74E62E, 0x74E62E, 0xFFB800, 0xFF2A2A, 0x74E62E, 0x000000, 0x10280A, 0x264A10, 0x264A10, 0x74E62E, 0x3A7317}, false};
+#define RMUI_MONO(name, full, half) {name, {0x000000, full, half, full, full, full, full, full, 0x000000, 0x000000, half, half, full, half}, true}
 const Theme MonoGreen = RMUI_MONO("Mono green", 0x40FF40, 0x1C701C);
 const Theme MonoYellow = RMUI_MONO("Mono yellow", 0xFFE020, 0x70620E);
 const Theme MonoOrange = RMUI_MONO("Mono orange", 0xFF9010, 0x703F07);
@@ -37,7 +39,7 @@ Canvas::Canvas(void* buffer, int width, PixelFormat f, const Theme& t)
         // Panels without colour know two brightness levels only: full and secondary (1472H 5.17.26.2).
         Role ro = Role(i);
         lum_[i] = (ro == Role::Background || ro == Role::OnAlert || ro == Role::Sky) ? 0
-                  : (ro == Role::Secondary || ro == Role::Ground || ro == Role::Shade)                   ? 85
+                  : (ro == Role::Secondary || ro == Role::Ground || ro == Role::Shade || ro == Role::Key) ? 85
                                                                                      : 255;
         black_[i] = ro == Role::Background || (ro != Role::OnAlert && (color_ ? t.rgb[i] == t.rgb[0] : lum_[i] == 0));
     }
@@ -207,7 +209,7 @@ void Canvas::polygon(const Vec* p, int n, Role role) {
 // Black is written as OnAlert: the background may be another colour, and with transparent black it would not cover anything.
 void Canvas::polygon(const Vec* p, int n, Role role, Shadow shadow, float size) {
     if (n < 3 || n > 8) return;
-    if (shadow == Shadow::Edge) {
+    if (shadow == Shadow::Edge || shadow == Shadow::Trail) {
         for (int i = 0; i < n; ++i) { line(p[i], p[(i + 1) % n], size * 2, Role::OnAlert); disc(p[i], size, Role::OnAlert); }
     } else if (shadow == Shadow::Drop) {
         Vec q[8];
@@ -334,6 +336,90 @@ void Canvas::round_rect(Rect r, float radius, float width, Role role) {
         return 4;
     });
 }
+// A whole run gets one colour, so it costs no more than a plain area.
+void Canvas::tone(int y, int x0, int x1, Role base, Role over, int part) {
+    if (!row_span(y, x0, x1) || part <= 0 || mono()) return;
+    if (behind_ && black_[int(base)]) { for (int x = x0; x < x1; ++x) blend(x, y, float(part) / 32, over); return; }
+    if (color_) {
+        uint32_t s = c565_[int(over)], d = c565_[int(base)], a = uint32_t(min(part, 32));
+        s = (s | s << 16) & 0x07E0F81F; d = (d | d << 16) & 0x07E0F81F;
+        uint32_t o = ((s * a + d * (32 - a) + 0x02008010) >> 5) & 0x07E0F81F;     // rounded, otherwise every shade would turn darker
+        uint16_t v = uint16_t(o | o >> 16), *p = static_cast<uint16_t*>(buf_) + (y - y0_) * w_;
+        for (int x = x0; x < x1; ++x) p[x] = v;
+        return;
+    }
+    int v = (lum_[int(over)] * part + lum_[int(base)] * (32 - part)) / 32;
+    memset(static_cast<uint8_t*>(buf_) + (y - y0_) * w_ + x0, v, size_t(x1 - x0));
+}
+void Canvas::surface(Rect r, float radius, Finish f, Role role) {
+    Role base = f == Finish::Key ? Role::Background : role;
+    round_rect(r, radius, 0, mono() && f != Finish::Plain ? Role::Background : base);
+    if (f == Finish::Plain || shape_coded()) return;
+    radius = clamp(radius, 0.0f, float(min(r.w, r.h)) / 2);
+    float deep = max(1.0f, float(r.h) * 0.45f);                                   // of the sheen on a key
+    for (int y = max(r.y, cy0_); y < min(r.bottom(), cy1_); ++y) {
+        float at = float(y - r.y) + 0.5f, d = max(radius - at, radius - (float(r.h) - at));
+        int in = d > 0 ? iceil(radius - root(max(0.0f, radius * radius - d * d))) : 0, x0 = r.x + in, x1 = r.right() - in;
+        if (f == Finish::Key) { if (at < deep) tone(y, x0, x1, base, role, iround(22 * (1 - at / deep))); continue; }
+        // Brushed: every row has its own shade, broken into streaks. The pattern belongs to the area, not to the strip being drawn.
+        uint32_t h = uint32_t(y - r.y) * 2654435761u;
+        auto next = [&h] { h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return h; };
+        int row = int(next() & 1);
+        for (int x = r.x; x < r.right();) {
+            int len = 24 + int(next() >> 8 & 127), part = (row + int(next() >> 8 & 1)) * 7 / 2;   // 0, 3, 7: on RGB565 red, green and blue step together, so grey stays grey
+            tone(y, max(x, x0), min(x + len, x1), base, Role::Secondary, part);
+            x += len;
+        }
+    }
+}
+
+// Clockwise from the top in degrees, 0 ... 360; at most 0.1 degrees off.
+static float direction(float dx, float dy) {
+    float a = absf(dx), b = absf(dy), q = max(a, b) > 0 ? min(a, b) / max(a, b) : 0;
+    float d = q * (45 - (q - 1) * (14.02f + 3.8f * q));
+    if (a > b) d = 90 - d;
+    if (dy > 0) d = 180 - d;
+    return dx < 0 ? 360 - d : d;
+}
+// One pixel of a trail. One bit knows no shades: a sparse pattern where it is strongest.
+void Canvas::haze(int x, int y, float cov, Role role) {
+    if (!mono()) blend(x, y, cov, role);
+    else if (cov > 0.12f && ((x + 2 * y) & 3) == 0) span(y, x, x + 1, role);
+}
+static constexpr float kTrail = 0.6f;    // strength at the pointer
+void Canvas::trail(Vec c, float r0, float r1, float start, float now, Role role) {
+    float sweep = min(absf(now - start), 360.0f), from = min(start, now);
+    r0 = max(r0, 0.0f);
+    if (!(r1 > r0 + 1) || !(sweep > 0.5f) || !visible(c.y - r1 - 1, c.y + r1 + 1)) return;
+    for (int y = max(cy0_, ifloor(c.y - r1)); y < min(cy1_, iceil(c.y + r1)); ++y) {
+        float dy = float(y) + 0.5f - c.y, s = r1 * r1 - dy * dy, hole = r0 * r0 - dy * dy;
+        if (s <= 0) continue;
+        s = root(s); hole = root(hole);
+        int x0 = ifloor(c.x - s), x1 = iceil(c.x + s), h0 = iceil(c.x - hole), h1 = ifloor(c.x + hole);
+        if (!row_span(y, x0, x1)) continue;
+        for (int x = x0; x < x1; ++x) {
+            if (x == h0 && h1 > h0) { x = h1; if (x >= x1) break; }
+            float dx = float(x) + 0.5f - c.x, a = wrap360(direction(dx, dy) - from);
+            if (a > sweep) continue;
+            float r = root(dx * dx + dy * dy), f = now > start ? a / sweep : 1 - a / sweep;
+            haze(x, y, kTrail * (0.1f + 0.9f * f * f) * clamp((r - r0) / (r1 - r0), 0.0f, 1.0f) * clamp(r1 - r + 0.5f, 0.0f, 1.0f), role);
+        }
+    }
+}
+void Canvas::trail(Vec a, Vec b, float side, Role role) {
+    bool up = absf(b.y - a.y) > absf(b.x - a.x);
+    float from = up ? a.y : a.x, to = up ? b.y : b.x, edge = up ? a.x : a.y, wide = absf(side), len = absf(to - from);
+    if (len < 1 || wide < 1) return;
+    int u0 = iround(min(from, to)), u1 = iround(max(from, to)), v0 = iround(min(edge, edge + side)), v1 = iround(max(edge, edge + side));
+    for (int y = max(cy0_, up ? u0 : v0); y < min(cy1_, up ? u1 : v1); ++y) {
+        int x0 = up ? v0 : u0, x1 = up ? v1 : u1;
+        if (!row_span(y, x0, x1)) continue;
+        for (int x = x0; x < x1; ++x) {
+            float u = float(up ? y : x) + 0.5f, v = float(up ? x : y) + 0.5f, f = clamp(absf(u - from) / len, 0.0f, 1.0f);
+            haze(x, y, kTrail * (0.1f + 0.9f * f * f) * clamp(1 - absf(v - edge) / wide, 0.0f, 1.0f), role);
+        }
+    }
+}
 void Canvas::oval(Vec c, float a, float b, float rot, float width, Role role) {
     if (a < 0.5f || b < 0.5f || !finite(c.x) || !finite(c.y)) return;
     if (absf(a - b) < 0.01f) { ring(c, width > 0 ? max(0.0f, a - width) : -1, a, 0, 360, role); return; }
@@ -406,6 +492,32 @@ static const char* glyph(char ch) {
         case '\'': return "0003";
         case '^': return "102031322313020110";   // degree sign
         case ' ': return "";
+        case 'a': return "646c;665414060a1c5c6a";   // small letters, only after "~"; those with a tail reach below the line
+        case 'b': return "000c;061454666a5c1c0a";
+        case 'c': return "665414060a1c5c6a";
+        case 'd': return "606c;665414060a1c5c6a";
+        case 'e': return "0868665414060a1c5c6a";
+        case 'f': return "5030212c;0454";
+        case 'g': return "665414060a1c5c6a;646e5f1f0e";
+        case 'h': return "000c;061454666c";
+        case 'i': return "040c;0101";
+        case 'j': return "242e1f0f;2121";
+        case 'k': return "000c;6409;276c";
+        case 'l': return "000c";
+        case 'm': return "040c;061434464c;465474868c";
+        case 'n': return "040c;061454666c";
+        case 'o': return "1454666a5c1c0a0614";
+        case 'p': return "040f;061454666a5c1c0a";
+        case 'q': return "646f;665414060a1c5c6a";
+        case 'r': return "040c;072454";
+        case 's': return "65541405071858696b5c1c0b";
+        case 't': return "212b3c5c;0454";
+        case 'u': return "040a1c5c6a;646c";
+        case 'v': return "043c64";
+        case 'w': return "042c466c84";
+        case 'x': return "046c;640c";
+        case 'y': return "043c;643c2e1f0f";
+        case 'z': return "04640c6c";
         default: return "00808c0c00";
     }
 }
@@ -425,7 +537,10 @@ static constexpr float kAdvance = 2.2f;   // stroke itself + gap; minimum gap is
 
 float Canvas::text_width(const char* s, float h) {
     float sw = h * kStroke, u = (h - sw) / 12, w = 0;
-    for (; *s; ++s) w += float(glyph_width(upper(*s))) * u + kAdvance * sw;
+    for (bool written = false; *s; ++s) {
+        if (*s == '~') { written = true; continue; }
+        w += float(glyph_width(written ? *s : upper(*s))) * u + kAdvance * sw;
+    }
     return max(0.0f, w - (kAdvance - 1) * sw);
 }
 
@@ -461,8 +576,9 @@ void Canvas::text(Vec pos, const char* s, float h, Role role, HAlign al, float r
     float cs = cos_deg(rot), sn = sin_deg(rot);
     constexpr int N = 96, P = 32;
     float mask[N];
-    for (; *s; ++s) {
-        char ch = upper(*s);
+    for (bool written = false; *s; ++s) {
+        if (*s == '~') { written = true; continue; }
+        char ch = written ? *s : upper(*s);
         float gx = x + sw0 / 2;
         x += float(glyph_width(ch)) * (h - sw0) / 12 + kAdvance * sw0;
         Vec v[P];

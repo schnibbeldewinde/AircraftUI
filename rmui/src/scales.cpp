@@ -488,6 +488,10 @@ void Dial::draw(Canvas& c, const Style& s) const {
     bool card_dead = kind_ == Kind::Card && !ok;
     if (!card_dead) {
         float zw = max(3.0f, s.arc(9)), zr = inside_ ? R_ - zw : rm_;
+        if (shadow_ == Shadow::Trail && ok && kind_ != Kind::Card) {   // from the start of the scale, on a scale to both sides from zero
+            float a = angle(kind_ == Kind::Azimuth || kind_ == Kind::Turns ? 0.0f : clamp(0.0f, sc_.a, sc_.b)), b = angle(in_.value());
+            c.trail(c_, base * 0.45f, base, a, cyclic() ? a + wrap360(b - a) : b, Role::Primary);
+        }
         for (int i = 0; i < sc_.zones; ++i) {
             const Zone& z = sc_.zone[i];
             float a0 = angle(clamp(z.from, sc_.a, sc_.b)), a1 = angle(clamp(z.to, sc_.a, sc_.b));
@@ -532,9 +536,9 @@ void Dial::draw(Canvas& c, const Style& s) const {
     }
     if (label) {
         float half = Canvas::text_width(label, th) / 2;
-        if (own) c.text(dodge(window, at.pair ? Vec{c_.x - th * 0.5f - half, at.label.y} : at.label, half, th / 2, s.gap, bounds), label, th, Role::Primary);
-        else if (at.pair) c.text({c_.x - th * 0.5f, at.label.y}, label, th, Role::Primary, HAlign::Right);
-        else c.text(at.label, label, th, Role::Primary);
+        if (own) c.text(dodge(window, at.pair ? Vec{c_.x - th * 0.5f - half, at.label.y} : at.label, half, th / 2, s.gap, bounds), label, th, Role::Label);
+        else if (at.pair) c.text({c_.x - th * 0.5f, at.label.y}, label, th, Role::Label, HAlign::Right);
+        else c.text(at.label, label, th, Role::Label);
     }
     float hub = max(2.0f, s.arc(7)), body = max(3.0f, s.arc(9)), tip = base - max(1.0f, s.arc(2)), tw = max(1.0f, s.minor_w);
     float from = kind_ == Kind::Arc ? rm_ * 0.55f : hub * 0.8f;
@@ -630,6 +634,10 @@ void LinearScale::draw(Canvas& c, const Style& s) const {
         if (vert_) straight_zone(c, s, {line_.x - zw, iround(q), zw, iround(p) - iround(q)}, true, sc_.zone[i].role);
         else straight_zone(c, s, {iround(p), line_.y - zw, iround(q) - iround(p), zw}, false, sc_.zone[i].role);
     }
+    if (shadow_ == Shadow::Trail && !bar_ && in_.ok()) {
+        float a = pos(clamp(0.0f, sc_.a, sc_.b)), b = pos(in_.value());
+        c.trail(vert_ ? Vec{ax, a} : Vec{a, ay}, vert_ ? Vec{ax, b} : Vec{b, ay}, pw, Role::Primary);
+    }
     int n = sc_.majors();
     for (int i = 0; i <= n; ++i) {
         for (int k = 0; k < (i < n ? sc_.sub : 1); ++k) {
@@ -646,8 +654,8 @@ void LinearScale::draw(Canvas& c, const Style& s) const {
         else c.text({pos(v), ay - s.major_len - s.gap - th / 2}, t, th, Role::Primary);
     }
     if (label) {
-        if (vert_) c.text({bounds.cx(), float(bounds.y) + th * 0.6f}, label, th, Role::Primary);
-        else c.text({ax, ay - s.major_len - s.gap - th * 2}, label, th, Role::Primary, HAlign::Left);
+        if (vert_) c.text({bounds.cx(), float(bounds.y) + th * 0.6f}, label, th, Role::Label);
+        else c.text({ax, ay - s.major_len - s.gap - th * 2}, label, th, Role::Label, HAlign::Left);
     }
     if (!in_.ok()) {
         Rect f = vert_ ? Rect{bounds.x, line_.y, bounds.w, line_.h} : Rect{bounds.x, line_.y - iround(th * 2), bounds.w, iround(th * 3)};
@@ -883,7 +891,7 @@ void CounterPointer::draw(Canvas& c, const Style& s) const {
             c.text({bounds.cx(), float(bounds.y) + th * 0.55f}, t, th, Role::Command);
         }
     }
-    if (label) c.text(dodge(window, {o.x, o.y + th * 1.25f}, Canvas::text_width(label, th) / 2, th / 2, s.gap, bounds), label, th, Role::Primary);
+    if (label) c.text(dodge(window, {o.x, o.y + th * 1.25f}, Canvas::text_width(label, th) / 2, th / 2, s.gap, bounds), label, th, Role::Label);
 }
 
 // ---- Readout ------------------------------------------------------------------------------
@@ -926,10 +934,10 @@ void Readout::draw(Canvas& c, const Style& s) const {
     }
     if (label && style_ == Digit::Drum) {
         float h = drum_.height(th);
-        c.text({bounds.cx(), bounds.cy() - h / 2 - th * 0.2f}, label, th, Role::Primary);
+        c.text({bounds.cx(), bounds.cy() - h / 2 - th * 0.2f}, label, th, Role::Label);
         yv = bounds.cy() + th * 0.7f;
     } else if (label) {
-        c.text({bounds.cx(), bounds.cy() - th * 0.72f}, label, th, Role::Primary);
+        c.text({bounds.cx(), bounds.cy() - th * 0.72f}, label, th, Role::Label);
         yv = bounds.cy() + th * 0.72f;
     }
     if (!in_.ok()) { draw_failure(c, s, {bounds.x, iround(yv - th), bounds.w, iround(th * 2)}, in_.v.state, th); return; }
@@ -990,7 +998,7 @@ void Checklist::layout(const Style& s, Report& r) {
 }
 void Checklist::draw(Canvas& c, const Style& s) const {
     float th = text_px(s), step = min(th * 1.9f, float(bounds.h) / float(max(1, n_ + (label ? 1 : 0)))), y = float(bounds.y) + step / 2;
-    if (label) { c.text({bounds.cx(), y}, label, th, Role::Primary); y += step; }
+    if (label) { c.text({bounds.cx(), y}, label, th, Role::Label); y += step; }
     for (int i = 0; i < n_; ++i, y += step) {
         int q = iround(th * 0.9f);
         Rect b{bounds.x + 1, iround(y - float(q) / 2), q, q};

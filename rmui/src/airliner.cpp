@@ -10,8 +10,10 @@ static const char kLost[] = "XX";   // value without a valid source
 static float split_text(Canvas* c, Vec p, const char* t, float th, Role role, float room = 0, float high = 0) {
     char buf[2][24];
     int n = 0, k = 0;
+    bool written = false;      // "~" counts for both lines
     for (; *t; ++t) {
-        if (*t == '\n' && n == 0) { buf[0][k] = 0; n = 1; k = 0; continue; }
+        written = written || *t == '~';
+        if (*t == '\n' && n == 0) { buf[0][k] = 0; n = 1; k = 0; if (written) buf[1][k++] = '~'; continue; }
         if (k < 23) buf[n][k++] = *t;
     }
     buf[n][k] = 0;
@@ -168,6 +170,8 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
     } else
     c.ring(c_, R_ - rw, R_, d0_, d1_, ring_);
     float bw = absf(float(band_)) / 1000 * R_, outer = band_ < 0 ? R_ - rw : R_;   // of a coloured band
+    float head = max(R_ * 0.26f, s.arc(14));           // length of the triangle; at least 14', so that it stays readable on small dials
+    if (ok && shadow_ == Shadow::Trail && !wedge_) c.trail(c_, max(head_ ? outer - bw - head * 1.1f : outer - bw - R_ * 0.45f, R_ * float(p0_) / 1000), outer - bw, d0_, angle(in_.value()), state_role(prole_));
     for (int i = 0; i < zones_; ++i) {
         const Zone& z = zone_[i];
         float a0 = angle(z.from), a1 = angle(z.to);
@@ -212,14 +216,14 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
     }
     if (ok) {
         float a = angle(in_.value());
-        if (head_) {   // at least 14' long, so that it stays readable on small dials
-            float tip = tip_ > 0 ? min(R_ * float(tip_) / 1000, R_ - 1) : min(outer - bw * 0.8f, R_ - rw) - 1, q = max(R_ * 0.26f, s.arc(14));
+        if (head_) {
+            float tip = tip_ > 0 ? min(R_ * float(tip_) / 1000, R_ - 1) : min(outer - bw * 0.8f, R_ - rw) - 1, q = head;
             Vec back = polar(c_, tip - q, a), side = polar({0, 0}, q * 0.42f, a + 90), p[3] = {polar(c_, tip, a), {back.x + side.x, back.y + side.y}, {back.x - side.x, back.y - side.y}};
             c.polygon(p, 3, state_role(prole_), shadow_, shadow_px(s));
         } else {
             float r0 = R_ * float(p0_) / 1000, r1 = R_ * float(p1_) / 1000, lw = max(2.0f, rw * 1.2f), e = shadow_px(s);
             Vec p = polar(c_, r0, a), q = polar(c_, r1, a);
-            if (shadow_ == Shadow::Edge) c.line(polar(c_, r0 - e, a), polar(c_, r1 + e, a), lw + 2 * e, Role::OnAlert);
+            if (shadow_ == Shadow::Edge || shadow_ == Shadow::Trail) c.line(polar(c_, r0 - e, a), polar(c_, r1 + e, a), lw + 2 * e, Role::OnAlert);
             if (shadow_ == Shadow::Drop) c.line({p.x + e, p.y + e * 1.5f}, {q.x + e, q.y + e * 1.5f}, lw, Role::OnAlert);
             c.line(p, q, lw, state_role(prole_));
         }
@@ -244,7 +248,7 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
     c.clip(bounds);
     if (label && head_) {   // in the middle, above the field of the value
         float room = R_ * 1.15f, y = box() ? min(c_.y + th * 0.1f, float(b.y) - th * (lines_of(label) > 1 ? 1.35f : 0.75f)) : c_.y;
-        split_text(&c, {c_.x, y}, label, th, Role::Primary, room, R_ * 2);
+        split_text(&c, {c_.x, y}, label, th, Role::Label, room, R_ * 2);
     } else if (label) {
         // Below the dial; if the number is there, beside it on the side with more room.
         Vec p{bounds.cx(), float(bounds.bottom()) - th * 0.6f};
@@ -264,7 +268,7 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
             at = covers(b, old, half, th / 2) ? dodge(b, at, half, th / 2, s.gap, bounds) : old;
         }
         p = at;
-        c.text(p, label, th, Role::Primary);
+        c.text(p, label, th, Role::Label);
     }
     c.no_clip();
 }
@@ -304,7 +308,7 @@ void FlatGauge::draw(Canvas& c, const Style& s) const {
     if (two) {
         y = float(bounds.y) + th * 1.6f + q;
         if (shown_) { value(0, {float(bounds.x) + th * 0.2f, float(bounds.y) + th * 0.75f}, HAlign::Left, th); value(1, {float(bounds.right()) - th * 0.2f, float(bounds.y) + th * 0.75f}, HAlign::Right, th); }
-        if (label) c.text({bounds.cx(), float(bounds.y) + th * 0.75f}, label, th, Role::Primary);
+        if (label) c.text({bounds.cx(), float(bounds.y) + th * 0.75f}, label, th, Role::Label);
     } else {
         y = float(bounds.y) + q + th * 0.35f;
         if (shown_) {   // the number is larger than the lettering
@@ -315,10 +319,12 @@ void FlatGauge::draw(Canvas& c, const Style& s) const {
             c.text({x, float(bounds.y) + th * 2.4f}, unit_, th * k, Role::Secondary, HAlign::Left);
             R = x - th * 0.7f;
         }
-        if (label) c.text({float(bounds.x) + th * 0.2f, float(bounds.y) + th * (step_ > 0 ? 3.4f : 2.4f)}, label, th, Role::Primary, HAlign::Left);
+        if (label) c.text({float(bounds.x) + th * 0.2f, float(bounds.y) + th * (step_ > 0 ? 3.4f : 2.4f)}, label, th, Role::Label, HAlign::Left);
     }
     auto X = [&](float v) { return L + (clamp(v, lo_, hi_) - lo_) / (hi_ - lo_) * (R - L); };
     float fat = max(0.1f, float(thick_) / 100);
+    if (shadow_ == Shadow::Trail) for (int i = 0; i < (two ? 2 : 1); ++i)
+        if (in_[i].ok()) c.trail({L, y}, {X(in_[i].value()), y}, i ? q * 1.1f : -q * 1.1f, prole_);
     c.line({L, y}, {R, y}, w * 0.7f * fat, Role::Primary);
     for (int i = 0; i < 2; ++i) { float x = i ? R : L; c.line({x, y - q * 0.35f}, {x, y + q * 0.35f}, w * 0.7f, Role::Primary); }
     for (int i = 0; i < zones_; ++i) {   // without colour the width tells the sections apart
@@ -440,7 +446,8 @@ void StripGauge::draw(Canvas& c, const Style& s) const {
     float x = where_ == Value::Left ? float(bounds.right()) - q * 1.2f : where_ == Value::Right ? float(bounds.x) + q * 1.2f : bounds.cx() - q * 0.6f;
     float side = where_ == Value::Left ? -1.0f : 1.0f;   // the pointer stands on the side of the value
     auto Y = [&](float v) { return bot - (clamp(v, lo_, hi_) - lo_) / (hi_ - lo_) * (bot - top); };
-    if (label) c.text({bounds.cx(), float(bounds.y) + th * 0.6f}, label, th, Role::Primary);
+    if (label) c.text({bounds.cx(), float(bounds.y) + th * 0.6f}, label, th, Role::Label);
+    if (shadow_ == Shadow::Trail && in_.ok()) c.trail({x, bot}, {x, Y(in_.value())}, side * (w + q), prole_);
     c.line({x, top}, {x, bot}, zones_ ? 1.0f : w * 0.6f, Role::Primary);
     Role ro = vrole_;
     for (int i = 0; i < zones_; ++i) {
@@ -461,7 +468,7 @@ void StripGauge::draw(Canvas& c, const Style& s) const {
                 for (Vec v : to) c.line({x0 + by, y + by * 1.5f}, {v.x + by, v.y + by * 1.5f}, width, r);
             };
             float e = shadow_px(s);
-            if (shadow_ == Shadow::Edge) arrow(0, lw + 2 * e, Role::OnAlert);
+            if (shadow_ == Shadow::Edge || shadow_ == Shadow::Trail) arrow(0, lw + 2 * e, Role::OnAlert);
             if (shadow_ == Shadow::Drop) arrow(e, lw, Role::OnAlert);
             arrow(0, lw, prole_);
         } else {
@@ -593,7 +600,7 @@ void SketchCore::draw(Canvas& c, const Style& s) const {
                     c.text({b.cx(), float(b.y)}, e.t, base, e.role);
                 }
                 break;
-            case Kind::Fill: c.round_rect(b, corner_radius(b, e.dec * 10), 0, e.role); break;
+            case Kind::Fill: c.surface(b, corner_radius(b, e.dec * 10), Finish(int(e.al)), e.role); break;
             case Kind::Tile:
                 c.round_rect(b, corner_radius(b, e.dec * 10), 0, e.role);
                 split_text(&c, {b.cx(), b.cy()}, e.t, base, Role::OnAlert, float(b.w) - 2, float(b.h));
@@ -843,13 +850,15 @@ void KeyPanel::draw(Canvas& c, const Style& s) const {
     for (int i = 0; i < n_; ++i) {
         const K& k = k_[i];
         Rect b = cap(k);
-        if (k.role != Role::Background) c.fill(b, k.role);
-        c.frame(b, hair, Role::Secondary);
+        float round = corner_radius(b, corner_);
+        if (finish_ != Finish::Plain) c.surface(b, round, finish_, k.role == Role::Background ? Role::Key : k.role);
+        else if (k.role != Role::Background) c.round_rect(b, round, 0, k.role);
+        c.round_rect(b, round, float(hair), Role::Secondary);
         if (lamps_) {
             Rect l{b.x + b.w * 3 / 10, b.y + hair * 2, b.w * 4 / 10, max(2, b.h / 12)};
             if (k.v >= 0 && k.v == cur_) c.fill(l, Role::Primary); else c.frame(l, 1, Role::Secondary);
         }
-        split_text(&c, {b.cx(), b.cy() + (lamps_ ? float(b.h) * 0.06f : 0)}, k.t, th, k.role == Role::Background ? Role::Primary : Role::OnAlert, float(b.w - 2 * hair), float(b.h) * (lamps_ ? 0.88f : 1.0f) - 2 * float(hair));
+        split_text(&c, {b.cx(), b.cy() + (lamps_ ? float(b.h) * 0.06f : 0)}, k.t, th, k.role == Role::Background || finish_ == Finish::Key ? Role::Primary : Role::OnAlert, float(b.w - 2 * hair), float(b.h) * (lamps_ ? 0.88f : 1.0f) - 2 * float(hair));
     }
 }
 bool KeyPanel::touch(Vec p) {

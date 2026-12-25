@@ -100,11 +100,36 @@ inline void piston_tanks(Frame& d, Data& v) {   // two columns, numbers between 
     d.add(Symbol{}.at(d.area()).value(470, 200, v.fuel_l, 0, Role::Primary).value(830, 200, v.fuel_r, 0, Role::Primary).text(500, 540, "FUEL").text(500, 850, "KG"));
 }
 inline void twin_sync(Frame& d, Data& v) { gauge::prop_sync(d, d.area(), v.sync); }
+// Small private aircraft
+template <auto G, auto S> void ga(Frame& d, Data& v) { gauge::private_reasons(d); d.add(G(v.*S).at(d.area())); }
+template <auto G> void ga_flat(Frame& d, Data& v) {   // with its own black field
+    gauge::private_reasons(d);
+    Rect a = d.area();
+    d.add(Symbol{}.at(a).fill(0, 0, 1000, 1000, Role::Background).rounded(12));
+    d.add(G(v).at(pm(a, 16, 0, 968, 1000)));
+}
+template <auto G> void ga_area(Frame& d, Data& v) { gauge::private_reasons(d); G(d, d.area(), v); }
+template <auto S, int Name> void ga_field(Frame& d, Data& v) {
+    static constexpr const char* name[] = {"SAT", "OAT", "SHP", "%PWR"};
+    gauge::private_reasons(d);
+    gauge::ga_field(d, d.area(), name[Name], v.*S, Name < 2 ? "^C" : nullptr);
+}
+template <int I> void ga_message(Frame& d, Data& v) {
+    static constexpr const char* name[] = {"IGN", "BETA", "START"};
+    gauge::ga_message(d, d.area(), name[I], v.tile[I == 0 ? 0 : I == 1 ? 3 : 9]);
+}
+template <auto S, int I> void ga_key(Frame& d, Data& v) {
+    static constexpr const char* text[][3] = {{"~Fuel Used", nullptr, "GAL"}, {"~EST Fuel", "~Remaining", "GAL"}, {"~Range", nullptr, "NM"}};
+    gauge::private_reasons(d);
+    gauge::ga_key(d, d.area(), text[I][0], text[I][1], v.*S, text[I][2]);
+}
+inline void ga_timer(Frame& d, Data&) { gauge::ga_timer(d, d.area()); }
+inline void ga_metal(Frame& d, Data&) { gauge::ga_metal(d, d.area()); }
 // A part of `w` x `h` per mille of the display it comes from.
-constexpr Block<Data> part(const char* id, void (*build)(Frame&, Data&), PanelDesc of, int w, int h, float viewing_mm) {
+constexpr Block<Data> part(const char* id, void (*build)(Frame&, Data&), PanelDesc of, int w, int h, float viewing_mm, Options (*look)(float) = design::air) {
     of.mm_w = of.mm_w * float(w) / 1000; of.mm_h = of.mm_h * float(h) / 1000;
     of.w = int16_t(of.w * w / 1000); of.h = int16_t(of.h * h / 1000);
-    return {id, build, of, design::air(viewing_mm)};
+    return {id, build, of, look(viewing_mm)};
 }
 }  // namespace make
 
@@ -238,6 +263,37 @@ RMUI_PART(pair_oil_p, portrait, 472, 92, 330, make::all<gauge::pair_oil_p>)
 RMUI_PART(pair_oil_t, portrait, 472, 92, 330, make::all<gauge::pair_oil_t>)
 RMUI_PART(twin_sync, portrait, 116, 70, 330, make::twin_sync)
 #undef RMUI_PART
+// Small private aircraft: every element of clusters::ga_twin, for themes::GeneralAviation
+#define RMUI_PART(id, w, h, ...) inline constexpr Block<Data> id = make::part(#id, __VA_ARGS__, design::portrait, w, h, 330, design::small_aircraft);
+RMUI_PART(ga_itt1, 268, 134, make::ga<gauge::ga_itt, &D::egt>)
+RMUI_PART(ga_itt2, 268, 134, make::ga<gauge::ga_itt, &D::egt2>)
+RMUI_PART(ga_trq1, 268, 134, make::ga<gauge::ga_trq, &D::trq1>)
+RMUI_PART(ga_trq2, 268, 134, make::ga<gauge::ga_trq, &D::trq2>)
+RMUI_PART(ga_prop1, 268, 134, make::ga<gauge::ga_prop, &D::prop>)
+RMUI_PART(ga_prop2, 268, 134, make::ga<gauge::ga_prop, &D::prop2>)
+RMUI_PART(ga_ng1, 268, 134, make::ga<gauge::ga_ng, &D::rpm1>)
+RMUI_PART(ga_ng2, 268, 134, make::ga<gauge::ga_ng, &D::rpm2>)
+RMUI_PART(ga_flow, 488, 94, make::ga_flat<gauge::ga_flow>)
+RMUI_PART(ga_oil_p, 488, 78, make::ga_flat<gauge::ga_oil_p>)
+RMUI_PART(ga_oil_t, 488, 78, make::ga_flat<gauge::ga_oil_t>)
+RMUI_PART(ga_sync, 96, 58, make::twin_sync)
+RMUI_PART(ga_sat, 166, 31, make::ga_field<&D::sat, 0>)
+RMUI_PART(ga_oat, 166, 31, make::ga_field<&D::tat, 1>)
+RMUI_PART(ga_shp1, 166, 31, make::ga_field<&D::shp1, 2>)
+RMUI_PART(ga_shp2, 166, 31, make::ga_field<&D::shp2, 2>)
+RMUI_PART(ga_pwr1, 166, 31, make::ga_field<&D::power1, 3>)
+RMUI_PART(ga_pwr2, 166, 31, make::ga_field<&D::power2, 3>)
+RMUI_PART(ga_ign, 130, 32, make::ga_message<0>)
+RMUI_PART(ga_beta, 130, 32, make::ga_message<1>)
+RMUI_PART(ga_start, 130, 32, make::ga_message<2>)
+RMUI_PART(ga_timer, 120, 32, make::ga_timer)
+RMUI_PART(ga_power, 236, 144, make::ga_area<gauge::ga_power>)
+RMUI_PART(ga_used, 236, 112, make::ga_key<&D::gal_used, 0>)
+RMUI_PART(ga_left, 236, 112, make::ga_key<&D::gal_left, 1>)
+RMUI_PART(ga_range, 236, 112, make::ga_key<&D::range_nm, 2>)
+RMUI_PART(ga_menu, 146, 86, make::ga_area<gauge::ga_menu>)
+RMUI_PART(ga_metal, 1000, 1000, make::ga_metal)
+#undef RMUI_PART
 
 inline const Block<Data>* list(int& n) {   // for tools, see clusters::list()
     static const Block<Data> e[] = {
@@ -249,7 +305,9 @@ inline const Block<Data>* list(int& n) {   // for tools, see clusters::list()
         mvp_ng, mvp_itt, mvp_np, mvp_trq, strip_fuel_p, strip_oil_p, strip_oil_t, strip_fuel1, strip_fuel2, strip_flow, mvp_tiles, mvp_clocks, mvp_power, mvp_boom,
         b737_n1_1, b737_n1_2, b737_egt1, b737_egt2, b737_n2_1, b737_n2_2, b737_ff1, b737_ff2, b737_oil_p1, b737_oil_p2, b737_oil_t1, b737_oil_t2, b737_vib1, b737_vib2, b737_hyd1, b737_hyd2, b737_fuel,
         piston_man, piston_rpm, piston_power, piston_cylinders, flat_oil_p, flat_oil_t, flat_fuel_p, flat_fuel_f, piston_tanks,
-        twin_itt1, twin_itt2, twin_trq1, twin_trq2, twin_prop1, twin_prop2, twin_ng1, twin_ng2, pair_flow, pair_oil_p, pair_oil_t, twin_sync};
+        twin_itt1, twin_itt2, twin_trq1, twin_trq2, twin_prop1, twin_prop2, twin_ng1, twin_ng2, pair_flow, pair_oil_p, pair_oil_t, twin_sync,
+        ga_itt1, ga_itt2, ga_trq1, ga_trq2, ga_prop1, ga_prop2, ga_ng1, ga_ng2, ga_flow, ga_oil_p, ga_oil_t, ga_sync, ga_sat, ga_oat, ga_shp1, ga_shp2, ga_pwr1, ga_pwr2,
+        ga_ign, ga_beta, ga_start, ga_timer, ga_power, ga_used, ga_left, ga_range, ga_menu, ga_metal};
     n = int(sizeof e / sizeof e[0]);
     return e;
 }

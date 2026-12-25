@@ -27,7 +27,7 @@ const EX = {
   ecam_fire: ["ECAM, Triebwerksbrand", "Warnung mit Handlungsliste"], ecam_ldg: ["ECAM, Landung", "Memo LDG"], ecam_ewd: ["ECAM, breite Anordnung", "TOGA, N2 außen"], ecam_to: ["ECAM, Start", "Memo T.O"],
   elec: ["Elektrik (ELEC AC)", "Seite 2: Zapfluft"], bleed: ["Zapfluft (BLEED)", ""], ecam_keys: ["ECAM-Tastenfeld", "EL/AC und BLEED sind anklickbar"], pfd_air: ["PFD, Verkehrsflugzeug", "Mit Flugkommando, Gleitpfad, Variometer"],
   eicas_upper: ["EICAS oben", "N1, EGT, FF"], eicas_lower: ["EICAS unten", "N2, Öl"], fuel_air: ["Kraftstofftafel", ""], standby: ["Reserveinstrument", "Baro-Tasten sind anklickbar"], mvp: ["Triebwerksmonitor", "Mit Meldefeldern und Uhren"], b737: ["EICAS, Zeiger mit Zahlenfeld", "Triebwerke, Öl, Vibration, Hydraulik"],
-  piston: ["Kolbenmotor, rund", "Ladedruck, Drehzahl, sechs Zylinder, Kraftstoff"], twin: ["Zwei Propellertriebwerke, hochkant", "Runde Instrumente mit Zahlenfeld, Skalen für links und rechts"],
+  piston: ["Kolbenmotor, rund", "Ladedruck, Drehzahl, sechs Zylinder, Kraftstoff"], twin: ["Zwei Propellertriebwerke, hochkant", "Runde Instrumente mit Zahlenfeld, Skalen für links und rechts"], ga_twin: ["Triebwerksmonitor mit Schattenspur", "Zwei Propellertriebwerke: Metall, Tasten mit Glanz, Spur hinter den Zeigern"],
   ecam: ["Verbund ECAM", "Drei Displays, das Tastenfeld schaltet die Systemseite"], eicas: ["Verbund EICAS", "Fünf Displays"],
   negative: ["Negativbeispiel", "Absichtliche Verstöße"], cockpit: ["Cockpit mit drei Displays", "Synchron, Klick wählt ein Display"],
 };
@@ -80,8 +80,8 @@ const PANELS = [   // name, w, h, mm, mm, format, round, pages, bus, Hz, TE
 const FORMATS = ["RGB565", "RGB666", "RGB332", "16 Graustufen", "4 Graustufen", "1 bit"], BUSES = ["SPI", "QSPI", "Parallel 8 bit", "Parallel 16 bit", "I²C"];
 const FORMAT_CPP = ["RGB565", "RGB666", "RGB332", "Gray4", "Gray2", "Mono1"], BUS_CPP = ["Spi", "Qspi", "Parallel8", "Parallel16", "I2c"];
 const CONTEXTS = ["Cockpit (24′)", "HUD (28′)", "Hubschrauber (24′)", "Boden (15′)"], CONTEXT_CPP = ["Cockpit", "Hud", "Helicopter", "Ground"];
-const THEMES = ["Farb-MFD", "HUD-Grün", "Klassisch", "NVIS-Look A", "NVIS-Look B", "Mono Grün", "Mono Gelb", "Mono Orange", "Mono Rot", "Mono Weiß", "Mono Blau", "Verkehrsflugzeug"];
-const THEME_CPP = ["ColorMfd", "HudGreen", "Classic", "NvisA", "NvisB", "MonoGreen", "MonoYellow", "MonoOrange", "MonoRed", "MonoWhite", "MonoBlue", "Airliner"];
+const THEMES = ["Farb-MFD", "HUD-Grün", "Klassisch", "NVIS-Look A", "NVIS-Look B", "Mono Grün", "Mono Gelb", "Mono Orange", "Mono Rot", "Mono Weiß", "Mono Blau", "Verkehrsflugzeug", "Privatflugzeug"];
+const THEME_CPP = ["ColorMfd", "HudGreen", "Classic", "NvisA", "NvisB", "MonoGreen", "MonoYellow", "MonoOrange", "MonoRed", "MonoWhite", "MonoBlue", "Airliner", "GeneralAviation"];
 const STATES = ["", "keine Daten", "ungültig", "außer Bereich", "veraltet"];
 const FLAG_CPP = [], FLAGS = [];   // switches of the core, filled at the start
 
@@ -94,19 +94,20 @@ const PROP_DE = {
   Degrees: "Sichtbare Grad", Lamps: "Lampen", Value: "Wert beim Drücken", Text: "Text", Action: "Handlung", Result: "Text, wenn erledigt", Color: "Farbe", Flag: "Schalter", Size: "Schriftgröße, Faktor", Align: "Ausrichtung", Weight: "Strichstärke", Direction: "Richtung", Upright: "Senkrechte Leitung",
   AngleFrom: "Winkel von", AngleTo: "Winkel bis", CenterX: "Mitte X, ‰", CenterY: "Mitte Y, ‰", Radius: "Radius, ‰", X: "X, ‰", Y: "Y, ‰", W: "Breite, ‰", H: "Höhe, ‰", X2: "Ende X, ‰", Y2: "Ende Y, ‰",
   Items: "Anzahl", Sweep: "Strahl", Places: "Stellen", Target: "Taste schreibt in", Range: "Reichweite", Seconds: "Sekunden", Normal: "Normalwert", Grid: "Gitter", Stacked: "Gestapelt", Histogram: "Histogramm", Segments: "Segmentschrift", Columns: "Spalten", Edge: "Displayrand",
-  Alert: "Alarm", Level: "Stufe", Look: "Aussehen", Unlit: "Dunkle Felder zeigen", Filled: "Gefüllt", FillColor: "Füllfarbe", Lined: "Umriss", Dashed: "Gestrichelt", Corner: "Ecken rund, ‰", Closed: "Geschlossen", Smooth: "Geglättet", Head: "Pfeilspitze", Motion: "Wirkung", Shadow: "Schatten hinter dem Zeiger", Angle: "Gedreht, °",
+  Alert: "Alarm", Level: "Stufe", Look: "Aussehen", Unlit: "Dunkle Felder zeigen", Filled: "Gefüllt", FillColor: "Füllfarbe", Lined: "Umriss", Dashed: "Gestrichelt", Corner: "Ecken rund, ‰", Closed: "Geschlossen", Smooth: "Geglättet", Head: "Pfeilspitze", Motion: "Wirkung", Shadow: "Schatten hinter dem Zeiger", Finish: "Oberfläche", Angle: "Gedreht, °",
   ShownBy: "Sichtbar nach Signal", ShownBelow: "sichtbar unter",
 };
 const GROUP_DE = { Gauge: "Anzeige", Strip: "Kurzskala", Tape: "Band", Horizon: "Horizont", Compass: "Kompass", Scale: "Skala", Zone: "Bereich", Limit: "Marke", Frame: "Geometrie", Caption: "Text", Digits: "Ziffernblock", Number: "Zahl", Clock: "Uhr", Line: "Linie", Box: "Rahmen", Area: "Fläche", Tile: "Meldefeld", Arrow: "Pfeil", Valve: "Ventil", List: "Liste", Row: "Zeile", Keys: "Tasten", Key: "Taste", Alerts: "Meldungen", Alert: "Meldung", Shape: "Form", Point: "Punkt", Lamp: "Lampe", Chart: "Diagramm", Map: "Karte", Part: "Teil" };
-const ROLES = ["Background", "Primary", "Secondary", "Command", "Normal", "Caution", "Warning", "Advisory", "OnAlert", "Sky", "Ground", "Shade"];
-const ROLES_DE = ["Hintergrund", "Weiß", "Grau", "Magenta", "Grün", "Gelb", "Rot", "Cyan", "Schwarz auf Meldung", "Himmel", "Boden", "Dunkelgrau"];
+const ROLES = ["Background", "Primary", "Secondary", "Command", "Normal", "Caution", "Warning", "Advisory", "OnAlert", "Sky", "Ground", "Shade", "Label", "Key"];
+const ROLES_DE = ["Hintergrund", "Weiß", "Grau", "Magenta", "Grün", "Gelb", "Rot", "Cyan", "Schwarz auf Meldung", "Himmel", "Boden", "Dunkelgrau", "Beschriftung", "Tastenrand"];
 const CHOICES = {   // German words, C++ names
   Numerals: [["keine", "wie entworfen", "passend zur Skala"], null], Side: [["ohne", "darunter", "links", "rechts"], "StripGauge::Value::", ["None", "Below", "Left", "Right"]],
   LimitMark: [["Strich", "Block", "Punkt", "Winkel", "Strich nach innen"], "EngineGauge::Mark::", ["Tick", "Block", "Dot", "Vee", "Inside"]], Align: [["links", "mittig", "rechts"], "HAlign::", ["Left", "Center", "Right"]],
   Direction: [["Oben", "Rechts", "Unten", "Links"], "ArrowSymbol::Dir::", ["Up", "Right", "Down", "Left"]],
   Edge: [["Links", "Rechts", "Oben", "Unten"], "SoftKeys::Edge::", ["Left", "Right", "Top", "Bottom"]], Level: [["Warnung", "Vorsicht", "Hinweis"], "Level::", ["Warning", "Caution", "Advisory"]],
   Look: [["nach Stufe", "Fläche", "Rahmen", "nur Text"], "Look::", ["Level", "Filled", "Framed", "Plain"]],
-  Shadow: [["ohne", "dunkler Rand", "Schlagschatten"], "Shadow::", ["None", "Edge", "Drop"]],
+  Shadow: [["ohne", "dunkler Rand", "Schlagschatten", "Spur: Weg hinter dem Zeiger"], "Shadow::", ["None", "Edge", "Drop", "Trail"]],
+  Finish: [["glatt", "gebürstetes Metall", "Taste mit Glanz"], "Finish::", ["Plain", "Metal", "Key"]],
   Motion: [["nur Farbe", "Füllstand nach oben", "Füllstand nach rechts", "dreht sich", "Bogen wächst", "wandert senkrecht", "wandert waagerecht"], "Motion::", ["None", "Up", "Right", "Turn", "Sweep", "MoveY", "MoveX"]],
 };
 const T = { Signal: 0, Text: 1, Number: 2, Whole: 3, Switch: 4, Color: 5, Flag: 6, Choice: 7, Variable: 8 };
@@ -127,7 +128,7 @@ const KINDS = [
   ["Rechteck", "", 0, 0], ["Ellipse", "", 0, 0], ["Bogen, Kreisausschnitt", "", -120, 120], ["Linienzug, Fläche", "", 0, 0], ["Einzelne Meldung", "", 0, 0],
 ];
 const FREE = [48, 49, 50, 56, 57, 58, 59], GRAPHICS = [46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59];   // free proportions; may lie over other instruments
-const COLORED = ["twin"];   // examples with a coloured background: black has to cover it when they are taken apart
+const COLORED = ["twin", "ga_twin"];   // examples with a coloured background: black has to cover it when they are taken apart
 const SOLO = e => e.kind === 25 || e.kind >= 46 && e.kind < SINGLES;   // single elements: every setting is a property
 // Single airliner instruments, clusters::parts in the core: id, name, how many numbers (engine, side or tank) the id takes.
 const PARTS = [
@@ -140,13 +141,21 @@ const PARTS = [
   ["Kolbenmotor", [["piston_man", "Ladedruck MAN"], ["piston_rpm", "Drehzahl RPM"], ["piston_power", "Leistung in Prozent"], ["piston_cylinders", "Zylinder: CHT, EGT, TIT"], ["flat_oil_p", "Öldruck, liegend"], ["flat_oil_t", "Öltemperatur, liegend"], ["flat_fuel_p", "Kraftstoffdruck, liegend"], ["flat_fuel_f", "Kraftstofffluss, liegend"], ["piston_tanks", "Zwei Tanks"]]],
   ["Doppeltriebwerk", [["twin_itt", "ITT", 2], ["twin_trq", "Drehmoment TRQ", 2], ["twin_prop", "Propellerdrehzahl", 2], ["twin_ng", "NG", 2], ["pair_flow", "Durchfluss, links und rechts"], ["pair_oil_p", "Öldruck, links und rechts"], ["pair_oil_t", "Öltemperatur, links und rechts"], ["twin_sync", "Propellergleichlauf"]]],
 ];
+const PRIVATE = [   // the same for the section "Privatflugzeuge", all elements of the example ga_twin
+  ["Rundinstrumente", [["ga_itt", "ITT", 2], ["ga_trq", "Drehmoment TRQ", 2], ["ga_prop", "Propellerdrehzahl", 2], ["ga_ng", "NG", 2], ["ga_sync", "Propellergleichlauf"]]],
+  ["Liegende Skalen", [["ga_flow", "Durchfluss, links und rechts"], ["ga_oil_p", "Öldruck, links und rechts"], ["ga_oil_t", "Öltemperatur, links und rechts"]]],
+  ["Felder, Tasten", [["ga_sat", "SAT"], ["ga_oat", "OAT"], ["ga_shp", "Wellenleistung SHP", 2], ["ga_pwr", "Leistung in Prozent", 2], ["ga_power", "Generatoren und Bus"], ["ga_used", "Kraftstoff verbraucht"], ["ga_left", "Kraftstoff übrig"], ["ga_range", "Reichweite"], ["ga_ign", "Meldung IGN"], ["ga_beta", "Meldung BETA"], ["ga_start", "Meldung START"], ["ga_timer", "Startzeit"], ["ga_menu", "Taste Menu"], ["ga_metal", "Hintergrund aus Metall"]]],
+];
 const SINGLES = KINDS.length;   // from here on blocks of the core, known by their id in KINDS[..][5]
-for (const [, list] of PARTS) for (const [id, name, n] of list) KINDS.push([name, n ? "N" : "", 0, 0, null, id, n || 0]);
+for (const [, list] of [...PARTS, ...PRIVATE]) for (const [id, name, n] of list) KINDS.push([name, n ? "N" : "", 0, 0, null, id, n || 0]);
 const GROUPS_AT = KINDS.length;   // from here on: whole clusters, only for layouts saved earlier
 const TYPES = [["Rund", [0, 1, 2, 5, 3, 4, 11]], ["Skalen, Bänder", [6, 7, 27, 8, 9, 10]], ["Zahlen", [12, 13, 14, 40]], ["Fluglage", [15, 16, 32, 28, 23]], ["Navigation", [17, 31, 29]],
   ["Triebwerk", [26, 30, 44]], ["Alarme, Listen", [19, 20, 60, 21, 22, 41, 45, 43]], ["Diagramme", [18, 33, 34, 35, 36]], ["Karte, Radar", [24, 37, 38, 39]], ["Text, Tasten", [25, 42, 55]], ["Zeichnen", [56, 57, 58, 59, 46, 47, 48, 51, 49, 50]]];
 const AIR_AT = TYPES.length;   // types of the section "Verkehrsflugzeug"
-TYPES.push(["Grafikelemente", GRAPHICS], ...PARTS.map(([t, list]) => [t, list.map(p => KINDS.findIndex(k => k[5] === p[0]))]));
+const typeOf = ([t, list]) => [t, list.map(p => KINDS.findIndex(k => k[5] === p[0]))];
+TYPES.push(["Grafikelemente", GRAPHICS], ...PARTS.map(typeOf));
+const PRIVATE_AT = TYPES.length;   // types of the section "Privatflugzeuge"
+TYPES.push(...PRIVATE.map(typeOf));
 const START = {   // values of a new instrument that differ from the usual ones
   25: { label: "NAV" }, 33: { aux: "rpm2", more: ["torque"] }, 34: { aux: "fuel_r" }, 35: { aux: "egt" }, 40: { aux: "egt", more: ["volts"] }, 41: { label: "PUMP L" }, 42: { label: "FUEL,ENG,CHECK" }, 43: { label: "BEFORE LANDING" },
   46: { label: "EGT" }, 47: { label: "EGT", caution: 4 }, 49: { label: "FUEL QTY-KG" }, 50: { label: "AC 1" }, 53: { label: "LOW OIL,PRESSURE" }, 55: { label: "EL/AC" },
@@ -297,15 +306,15 @@ const findingsKey = () => Array.from({ length: W.finding_count() }, (_, i) => [0
 function renderLeft() {
   const nav = $("#left");
   if (state.mode === "examples") {
-    const list = a => a.map(id => el("button", { "aria-current": String(id === state.ex), title: EX[id]?.[1] || "", onclick: () => loadExample(id) }, EX[id]?.[0] || id)), cut = exIds.indexOf("ecam");
-    nav.replaceChildren(el("h2", {}, "Beispiele"), ...list(exIds.slice(0, cut)), el("h2", {}, "Verkehrsflugzeug"), ...list(exIds.slice(cut)));
+    const list = a => a.map(id => el("button", { "aria-current": String(id === state.ex), title: EX[id]?.[1] || "", onclick: () => loadExample(id) }, EX[id]?.[0] || id)), cut = exIds.indexOf("ecam"), small = ["ga_twin", "twin", "piston"];
+    nav.replaceChildren(el("h2", {}, "Beispiele"), ...list(exIds.slice(0, cut)), el("h2", {}, "Verkehrsflugzeug"), ...list(exIds.slice(cut).filter(id => !small.includes(id))), el("h2", {}, "Privatflugzeuge"), ...list(small));
   } else {
     const kind = i => el("button", { "data-kind": i, title: "Ins Display ziehen, oder anklicken und dann ins Display klicken", onpointerdown: ev => { viaTouch = ev.pointerType === "touch"; if (ev.button || viaTouch) return; toggleArm(i); drag = !!state.pend; }, onclick: ev => { if (!ev.detail) placeFree(i); else if (viaTouch) toggleArm(i); } }, thumbs[i], KINDS[i][0]);
     const types = (from, to) => el("div", { class: "types" }, ...TYPES.slice(from, to).map((t, k) => el("button", { "aria-pressed": String(!q && k + from === state.type), onclick: () => { disarm(); state.type = k + from; state.find = ""; renderLeft(); } }, t[0])));
     const q = (state.find || "").trim().toLowerCase(), all = TYPES.flatMap(t => t[1]);
     const list = q ? all.filter(i => (KINDS[i][0] + " " + (KINDS[i][5] || "") + " " + TYPES.find(t => t[1].includes(i))[0]).toLowerCase().includes(q)) : TYPES[state.type][1];
-    nav.replaceChildren(el("div", { class: "pick" }, el("input", { type: "search", id: "find", placeholder: "Instrument suchen", "aria-label": "Instrument suchen", value: state.find || "", oninput: e => { state.find = e.target.value; disarm(); renderLeft(); const f = $("#find"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }), el("h2", {}, "Typ"), types(0, AIR_AT), el("h2", {}, "Verkehrsflugzeug"), types(AIR_AT),
-      state.type >= AIR_AT && W.options_get(1) !== AIRLINER ? el("button", { id: "airtheme", title: "Stellt unter Display das Theme um", onclick: () => { opt(1, AIRLINER); renderLeft(); renderPanel(); } }, "Farben wie im Original einstellen") : "",
+    nav.replaceChildren(el("div", { class: "pick" }, el("input", { type: "search", id: "find", placeholder: "Instrument suchen", "aria-label": "Instrument suchen", value: state.find || "", oninput: e => { state.find = e.target.value; disarm(); renderLeft(); const f = $("#find"); f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }), el("h2", {}, "Typ"), types(0, AIR_AT), el("h2", {}, "Verkehrsflugzeug"), types(AIR_AT, PRIVATE_AT), el("h2", {}, "Privatflugzeuge"), types(PRIVATE_AT),
+      state.type >= AIR_AT && W.options_get(1) !== (state.type < PRIVATE_AT ? AIRLINER : SMALL) ? el("button", { id: "airtheme", title: "Stellt unter Display das Theme um", onclick: () => { if (state.type < PRIVATE_AT) opt(1, AIRLINER); else smallLook(); renderLeft(); renderPanel(); } }, "Farben wie im Original einstellen") : "",
       el("h2", {}, q ? `Gefunden (${list.length})` : "Instrument"), el("div", { class: "kinds" }, ...list.map(kind))), el("h2", { id: "placedhead" }), el("div", { class: "placed", id: "placed", title: "Oben liegt vorn" }));
     kitUi();
   }
@@ -549,7 +558,10 @@ function applyKit() {
 }
 const newItem = kind => { const k = KINDS[kind]; return { kind, x: 0, y: 0, w: W.panel_get(0), h: W.panel_get(1), s: k[4] || "rpm1", aux: "", lo: k[2], hi: k[3], step: 0, caution: null, warning: null, text: 1, opts: (FREE.includes(kind) ? 0 : 256) | +(k[1].includes("r")), label: "", ...(k[5] ? { block: k[5], side: k[6] ? 1 : 0 } : {}), ...structuredClone(START[kind] || {}) }; };
 
-const AIRLINER = 11;   // index in THEMES
+const AIRLINER = 11, SMALL = 12;   // indexes in THEMES
+const isSmall = kind => PRIVATE.some(([, list]) => list.some(p => p[0] === KINDS[kind][5]));
+// The look of a small aircraft: its colours, and black covers, because the dials lie on a metal background.
+function smallLook() { state.kit.opaque = true; W.options_set(12, 0); opt(1, SMALL); }
 // Pictures for the list, drawn by the core in a slot that the kit does not use.
 const thumbs = [];
 function makeThumbs() {
@@ -557,7 +569,7 @@ function makeThumbs() {
   slot(4); W.panel_set(w, h, 60, 60 * h / w, 0, 0, 0, 0, 62.5e6, 1); W.options_set(11, 0);
   for (let kind = 0; kind < GROUPS_AT; kind++) {
     const e = newItem(kind);
-    W.options_set(1, kind < 46 ? 0 : AIRLINER);
+    W.options_set(1, kind < 46 ? 0 : isSmall(kind) ? SMALL : AIRLINER);
     Object.assign(e, { x: 4, y: 4, w: w - 8, h: h - 8, opts: e.opts | 256 });
     W.kit_clear(); addItem(e, 255);
     for (let n = kind === 18 || kind === 35 ? 60 : 1; n--;) { W.demo(state.t - n * .5); W.render(clock += 500); }   // curves need a history
@@ -574,6 +586,7 @@ const FULL = 200;
 function arm(kind) {
   if (state.kit.items.length >= FULL) { $("#kithint").textContent = `Mehr als ${FULL} Instrumente sind nicht möglich.`; return; }
   slot(0);
+  if (!state.kit.items.length && isSmall(kind) && W.options_get(1) !== SMALL) { smallLook(); renderPanel(); }   // an empty design takes the look of its first instrument
   const e = newItem(kind), i = state.kit.items.length, s = screens[0];
   setTool(""); selectKit(-1);
   state.pend = { e, on: true }; applyKit();
@@ -874,7 +887,7 @@ function propTab(e, list) {
     const key = q.name + q.n, on = v => setProp(e, q.name, q.n, v), num = (step, o = {}) => el("input", { type: "number", step, "data-k": key, value: +q.v.toFixed(3), onchange: x => { const v = parseFloat(x.target.value); if (Number.isFinite(v)) on(v); }, ...o });
     const pick = (names, v) => { const s = el("select", { "data-k": key, onchange: x => on(+x.target.value) }, ...names.map((t, j) => el("option", { value: j }, t))); s.value = v; return s; };
     const named = (list, v) => { const s = el("select", { "data-k": key, onchange: x => on(isNaN(x.target.value) ? x.target.value : +x.target.value) }, ...list.map(([a, t]) => el("option", { value: a }, t))); s.value = v; return s; };
-    const c = q.type === T.Signal ? varSelect("signals", sigIds[q.v] ?? "", on, q.v < 0, key) : q.type === T.Text ? el("input", { type: "text", maxLength: 60, "data-k": key, value: q.t, title: "| beginnt eine zweite Zeile, wo das vorgesehen ist", onchange: x => on(x.target.value) })
+    const c = q.type === T.Signal ? varSelect("signals", sigIds[q.v] ?? "", on, q.v < 0, key) : q.type === T.Text ? el("input", { type: "text", maxLength: 60, "data-k": key, value: q.t, title: "| beginnt eine zweite Zeile, wo das vorgesehen ist. ~ am Anfang: Groß- und Kleinschreibung wie eingegeben, sonst Großbuchstaben", onchange: x => on(x.target.value) })
       : q.type === T.Switch ? el("input", { type: "checkbox", "data-k": key, checked: q.v > 0, onchange: x => on(+x.target.checked) }) : q.type === T.Color ? pick(ROLES_DE.map((t, j) => j ? t : q.g === "Zone" || q.g === "Limit" ? "keine" : ["Alert", "Lamp"].includes(q.g) ? "nach Stufe" : q.g === "Key" || e.kind === 55 ? "ohne" : t), q.v)
       : q.type === T.Flag ? varSelect("flags", FLAG_CPP[q.v] ?? "", on, q.v < 0, key) : q.type === T.Variable ? varSelect("ints", INTS[q.v] ?? "", on, q.v < 0, key) : q.name === "Alert" ? named(alertsNow().map(a => [a.id, a.text]), q.v) : q.type === T.Choice ? pick(CHOICES[q.name][0], q.v) : num(q.type === T.Whole ? 1 : "any", q.name === "Decimals" ? { min: 0, max: 3 } : q.name === "Items" ? { min: 1 } : {});
     const back = own(q) ? el("button", { class: "back", title: "Wie im Original", "aria-label": title + " zurücksetzen", onclick: ev => { ev.preventDefault(); on(undefined); } }, "↺") : null;

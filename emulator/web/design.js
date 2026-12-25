@@ -291,7 +291,7 @@ function explode(list) {
   kitChanged(true, true);
   if (full) $("#kithint").textContent = `Nicht alles zerlegt: Mehr als ${FULL} Elemente sind nicht möglich.`;
 }
-const rowName = list => { const t = list.find(q => q.type === T.Text && q.t), s = list.find(q => q.type === T.Signal && q.v >= 0); return `${GROUP_DE[list[0].g]}${t ? " " + t.t : s ? " " + sigLabel(s.v) : ""}`.slice(0, 40); };
+const rowName = list => { const t = list.find(q => q.type === T.Text && q.t), s = list.find(q => q.type === T.Signal && q.v >= 0); return `${GROUP_DE[list[0].g]}${t ? " " + t.t.replaceAll("~", "") : s ? " " + sigLabel(s.v) : ""}`.slice(0, 40); };
 function pieces(e, i) {
   const rows = readProps(i), parts = W.kit_parts(i);
   if (parts > 1) {
@@ -331,13 +331,13 @@ function atoms(e, rows, r) {
     } else if (g.g === "Clock" && has(q.Signal)) { const w = 7 * th; add(54, X(q.X) - w, Y(q.Y) - .9 * th, w, 1.8 * th, [["Signal", 0, sigIds[q.Signal]], ["Color", 0, q.Color], ["X", 0, 1000]]); }
     else if (g.g === "Line" && q.Weight > 0) { const a = add(59, 0, 0, 8, 8, [["Color", 0, q.Color], ["Size", 0, q.Weight], ...cond]); setPath(a, [[X(q.X), Y(q.Y)], [X(q.X2), Y(q.Y2)]]); }
     else if (g.g === "Box") add(49, X(q.X), Y(q.Y), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Text", 0, q.Text || ""], ["Color", 0, q.Color], ["Y", 0, 0], ["H", 0, 1000], ...(q.Corner ? [["Corner", 0, q.Corner]] : []), ...cond]);
-    else if (g.g === "Area") add(56, X(q.X), Y(q.Y), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Filled", 0, 1], ["FillColor", 0, q.Color], ["Lined", 0, 0], ...(q.Corner ? [["Corner", 0, q.Corner]] : []), ...cond]);
+    else if (g.g === "Area") add(56, X(q.X), Y(q.Y), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Filled", 0, 1], ["FillColor", 0, q.Color], ["Lined", 0, 0], ...(q.Corner ? [["Corner", 0, q.Corner]] : []), ...(q.Finish ? [["Finish", 0, q.Finish]] : []), ...cond]);
     else if (g.g === "Tile") add(53, X(q.X), Y(q.Y), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Text", 0, q.Text], ["Color", 0, q.Color], ...(q.Corner ? [["Corner", 0, q.Corner]] : []), ...cond]);
     else if (g.g === "Arrow") { const b = 1.8 * unit; add(51, X(q.X) - b / 2, Y(q.Y) - b / 2, b, b, [["Direction", 0, q.Direction], ["Color", 0, q.Color], ...cond]); }
     else if (g.g === "Valve") { const b = 1.9 * unit; add(52, X(q.X) - b / 2, Y(q.Y) - b / 2, b, b, [["Weight", 0, 0], ["Color", 1, q.Color], ["Upright", 0, q.Upright], ...(has(q.Flag) ? [["Flag", 1, FLAG_CPP[q.Flag]]] : [])]); }
     else if (g.g === "Key") {
       const target = has(keys?.q.Target) && INTS[keys.q.Target] !== "sys_page" ? [["Target", 0, INTS[keys.q.Target]]] : [];
-      if (q.X !== undefined) add(55, r.x + Math.trunc(r.w * q.X / 1000), r.y + Math.trunc(r.h * q.Y / 1000), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Text", 0, q.Text], ["Value", 0, q.Value], ["Color", 0, q.Color], ...target, ...(keys.q.Lamps ? [] : [["Lamps", 0, 0]])], q.Color ? {} : { hi: 0 });
+      if (q.X !== undefined) add(55, r.x + Math.trunc(r.w * q.X / 1000), r.y + Math.trunc(r.h * q.Y / 1000), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Text", 0, q.Text], ["Value", 0, q.Value], ["Color", 0, q.Color], ...target, ...(keys.q.Lamps ? [] : [["Lamps", 0, 0]]), ...(keys.q.Corner ? [["Corner", 0, keys.q.Corner]] : []), ...(keys.q.Finish ? [["Finish", 0, keys.q.Finish]] : [])], q.Color ? {} : { hi: 0 });
       else { const n = sets.filter(k => k.g === "Key").length, down = keys.q.Edge < 2; add(55, r.x + (down ? 0 : r.w * cell / n), r.y + (down ? r.h * cell / n : 0), down ? r.w : r.w / n, down ? r.h / n : r.h, [["Text", 0, q.Text], ["Value", 0, cell], ...target]); cell++; }
     } else if (g.g === "Alert") {
       const n = sets.filter(k => k.g === "Alert").length, cols = panel.q.Columns, lines = Math.ceil(n / cols), c = cell % cols, l = Math.trunc(cell / cols); cell++;

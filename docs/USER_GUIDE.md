@@ -60,7 +60,7 @@ Im Baukasten zeichnest und gestaltest du eine Anzeige und bekommst ein fertiges 
 
 1. Oben auf **Baukasten** wechseln. Oder unter **Beispiele** ein Beispiel wählen und rechts auf **Im Baukasten bearbeiten** klicken.
 2. Rechts unter **Vorlage** dein Display wählen.
-3. Links den **Typ** wählen, zum Beispiel „Fluglage“, oder oben einen Namen suchen. Unter **Verkehrsflugzeug** stehen die Instrumente von ECAM, EICAS, PFD und Triebwerksmonitor. Der Knopf **Farben wie im Original einstellen** wählt dazu das passende Theme.
+3. Links den **Typ** wählen, zum Beispiel „Fluglage“, oder oben einen Namen suchen. Unter **Verkehrsflugzeug** stehen die Instrumente von ECAM, EICAS, PFD und Triebwerksmonitor. Unter **Privatflugzeuge** stehen alle Elemente des Beispiels „Triebwerksmonitor mit Schattenspur“ einzeln, auch der Metall-Hintergrund. Der Knopf **Farben wie im Original einstellen** wählt dazu das passende Theme; ist das Display noch leer, geschieht das bei Privatflugzeugen von selbst.
 4. Das Instrument ins Display ziehen. Oder anklicken und dann ins Display klicken. Vor dem Ablegen ändert das Mausrad die Größe, Umschalt + Klick legt mehrere ab, Esc bricht ab.
 5. Mit der Maus verschieben, an den Ecken die Größe ändern. Kanten und Mitten rasten an anderen Elementen und am Displayrand ein, mit gedrückter Alt-Taste nicht. Unter **Raster** stellst du ein festes Raster ein. Ein roter Rahmen zeigt, dass sich Instrumente überlappen.
 6. Rechts einstellen: Variable, Messbereich, Farben, Beschriftung und mehr.
@@ -606,9 +606,21 @@ Das Aussehen von `RoundGauge` lässt sich auch bei `EngineGauge` einzeln einscha
 | --- | --- |
 | `shadow()` | Dunkler Rand rundherum |
 | `shadow(Shadow::Drop)` | Schlagschatten nach rechts unten |
+| `shadow(Shadow::Trail)` | Dunkler Rand und eine Spur in der Farbe des Zeigers: Sie zeigt den Weg vom Skalenanfang bis zum Zeiger und verblasst nach hinten |
 | `shadow(Shadow::None)` | Kein Schatten |
 
-Das gibt es bei `Dial`, `ArcScale`, `LinearScale`, `EngineGauge`, `EngineDial`, `RoundGauge`, `FlatGauge` und `StripGauge`. In fertigen Gruppen heißt die Eigenschaft `Prop::Shadow`, im Baukasten **Schatten hinter dem Zeiger**. Der Schatten ist immer schwarz: Auf schwarzem Grund siehst du ihn nur dort, wo er etwas verdeckt. Die graue Fläche vom Skalenanfang bis zum Zeiger ist etwas anderes, sie heißt `wedge()` oder `Prop::Wedge`.
+Das gibt es bei `Dial`, `ArcScale`, `LinearScale`, `EngineGauge`, `EngineDial`, `RoundGauge`, `FlatGauge` und `StripGauge`. In fertigen Gruppen heißt die Eigenschaft `Prop::Shadow`, im Baukasten **Schatten hinter dem Zeiger**. Rand und Schlagschatten sind schwarz: Auf schwarzem Grund siehst du sie nur dort, wo sie etwas verdecken. Die Spur leuchtet und ist auch auf Schwarz zu sehen. Auf einfarbigen Displays ohne Graustufen ist sie ein lockeres Punktmuster, zusammen mit `wedge()` und bei Skalen mit Balken entfällt sie. Die graue Fläche vom Skalenanfang bis zum Zeiger ist etwas anderes, sie heißt `wedge()` oder `Prop::Wedge`.
+
+**Oberflächen.** Gefüllte Rechtecke können wie gebürstetes Metall oder wie eine Taste mit Glanz am oberen Rand aussehen. Auf einfarbigen Displays bleiben sie schlicht.
+
+```cpp
+void oberflaechen() {
+    display.add(Shape::rect().fill(Role::Shade).no_line().finish(Finish::Metal)).at({0, 0, 480, 320});
+    display.add(KeyPanel{taste}.lamps(false).rounded(15).finish(Finish::Key).key("~Menu", 0, 0, 1000, 1000, 0)).at({20, 20, 90, 60});
+}
+```
+
+**Kleinbuchstaben.** Die Normen verlangen Großbuchstaben, darum schreibt die Bibliothek alles groß. Mit `~` am Anfang bleibt ein Text so, wie du ihn eingibst: `"~Fuel Used"`.
 
 `digits(rechts, unten, größer)`, jeweils −100 bis +100, ohne Aufruf bleibt alles am vorgesehenen Platz:
 
@@ -797,13 +809,13 @@ void werte() {
 | `fuel` | Systembild Kraftstoff | | `mono`, `gray` | Kleine einfarbige Displays |
 | `map`, `radar` | Lage und Sensoren | | `warnings` | Warntafel |
 | `piston` | Kolbenmotor auf rundem Display | | `twin` | Zwei Propellertriebwerke, hochkant |
-| | | | `negative` | Absichtliche Normverstöße |
+| `ga_twin` | Privatflugzeug: dieselben Triebwerke mit Metall, Tasten mit Glanz und Schattenspur | | `negative` | Absichtliche Normverstöße |
 
 Alle Bilder: [`docs/images`](images/README.md). Nur die benutzten Gruppen landen im Programm, den Rest entfernt der Linker.
 
 ### Einzelne Instrumente der Verkehrsflugzeuge
 
-Jedes Instrument der Verkehrsflugzeug-Gruppen gibt es auch allein, 118 Stück im Namensraum `clusters::parts`:
+Jedes Instrument der Verkehrsflugzeug-Gruppen gibt es auch allein, 146 Stück im Namensraum `clusters::parts`:
 
 ```cpp
 void triebwerk_1() {
@@ -813,7 +825,7 @@ void triebwerk_1() {
 }
 ```
 
-Die Ziffer am Ende ist Triebwerk, Seite oder Tank. Alle mit Bild und Namen: [`docs/images`](images/README.md#einzelinstrumente-der-verkehrsflugzeuge). Für andere Signale nimmst du die Funktionen in `clusters::build::gauge`, zum Beispiel `clusters::build::gauge::ecam_egt(mein_signal)`.
+Die Ziffer am Ende ist Triebwerk, Seite oder Tank. Alle mit Bild und Namen: [`docs/images`](images/README.md#einzelinstrumente-der-verkehrsflugzeuge). Die Namen mit `ga_` gehören zum Privatflugzeug und sind für `themes::GeneralAviation` gemacht. Für andere Signale nimmst du die Funktionen in `clusters::build::gauge`, zum Beispiel `clusters::build::gauge::ecam_egt(mein_signal)`.
 
 Dieselbe Gruppe läuft auf jedem Display. Einsatz, Abstand und Schriftmaß bringt sie mit, Theme und Bildrate kommen vom Display.
 
@@ -853,7 +865,7 @@ void teil() { display.add(only(clusters::mvp, 0), daten).place(10, 10); }
 
 `n` sagt, welche von mehreren gemeint ist. Gezählt wird ab 0 in der Reihenfolge, in der gezeichnet wird, je Eigenschaft für sich. Ohne Angabe gilt 0.
 
-**Welche Eigenschaften gibt es?** Alle Nummern und Werte der 118 Einzelinstrumente stehen in der [Referenz](PARTS.md). Einfacher ist der Baukasten: dort einstellen und den Code übernehmen.
+**Welche Eigenschaften gibt es?** Alle Nummern und Werte der 146 Einzelinstrumente stehen in der [Referenz](PARTS.md). Einfacher ist der Baukasten: dort einstellen und den Code übernehmen.
 
 - Texte, Signale und Schalter müssen erhalten bleiben, wie überall in rmui. Bei `Prop::Flag` übergibst du eine Variable vom Typ `bool`, deren Zustand angezeigt wird.
 - Gibt es die Eigenschaft nicht, bleibt alles unverändert und der Normbericht nennt `SET-01`.
@@ -1047,7 +1059,7 @@ void optionen() {
 
 ′ steht für Winkelminuten: 24′ sind bei 60 cm 4,2 mm, bei 25 cm 1,7 mm.
 
-**Themes:** `ColorMfd`, `Airliner`, `Classic`, `HudGreen`, `NvisA`, `NvisB`, `MonoGreen`, `MonoYellow`, `MonoOrange`, `MonoRed`, `MonoWhite`, `MonoBlue`. Die NVIS-Themes bilden nur das Aussehen nach und machen kein Display nachtsichttauglich. `MonoBlue` wird gemeldet, weil die Norm Blau auf einfarbigen Displays ausschließt.
+**Themes:** `ColorMfd`, `Airliner`, `GeneralAviation`, `Classic`, `HudGreen`, `NvisA`, `NvisB`, `MonoGreen`, `MonoYellow`, `MonoOrange`, `MonoRed`, `MonoWhite`, `MonoBlue`. Die NVIS-Themes bilden nur das Aussehen nach und machen kein Display nachtsichttauglich. `MonoBlue` wird gemeldet, weil die Norm Blau auf einfarbigen Displays ausschließt.
 
 ---
 
@@ -1069,7 +1081,7 @@ void bericht() {
 
 Geprüft wird die sichtbare Seite. Im Emulator steht dasselbe unter **Norm**, auf Deutsch.
 
-Eine bewusste Abweichung begründest du. Sie bleibt im Bericht, zählt aber nicht mehr als Verstoß. Je Display sind 8 Begründungen möglich:
+Eine bewusste Abweichung begründest du. Sie bleibt im Bericht, zählt aber nicht mehr als Verstoß. Je Display sind 10 Begründungen möglich:
 
 ```cpp
 void begruenden() { display.waive(Rule::DialSweep, "Nachbau eines vorhandenen Instruments"); }

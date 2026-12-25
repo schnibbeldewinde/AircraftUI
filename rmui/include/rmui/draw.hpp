@@ -30,6 +30,7 @@ protected:
     Form form_ = Form::Rect;
     Motion motion_ = Motion::None;
     Role fill_ = Role::Shade, line_ = Role::Primary;
+    Finish finish_ = Finish::Plain;
     bool filled_ = false, lined_ = true, closed_ = false, smooth_ = false, dashed_ = false, arrow_ = false, state_ = true;
 };
 // The words shared by all shapes.
@@ -37,6 +38,7 @@ template <class D>
 class Drawn : public Base<D, DrawCore> {
 public:
     D& fill(Role r) { this->filled_ = true; this->fill_ = r; return this->self(); }
+    D& finish(Finish f) { this->finish_ = f; return this->self(); }                                              // surface of a filled rectangle that is not turned
     D& line(Role r, float weight = 1) { this->lined_ = true; this->line_ = r; this->weight_ = weight; return this->self(); }   // 1 = thinnest line of the display
     D& no_line() { this->lined_ = false; return this->self(); }
     D& dashed() { this->dashed_ = true; return this->self(); }

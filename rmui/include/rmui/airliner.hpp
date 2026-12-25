@@ -189,7 +189,7 @@ public:
     bool overlay() const override { return true; }
 protected:
     enum class Kind : uint8_t { Text, Value, Clock, Line, Box, Fill, Tile, Arrow, Valve };
-    struct E {
+    struct E {   // an area keeps its Finish in `al`
         Kind k = Kind::Text; Role role = Role::Primary; HAlign al = HAlign::Center; int8_t dec = 0;
         int16_t x = 0, y = 0, w = 0, h = 0;
         const char* t = nullptr; const bool* on = nullptr;
@@ -228,7 +228,7 @@ public:
     }
     SketchOf& line(int x0, int y0, int x1, int y1, Role r = Role::Secondary, int weight = 2) { this->add(Kind::Line, x0, y0, x1, y1, r).dec = int8_t(weight); return *this; }
     SketchOf& box(int x, int y, int w, int h, Role r = Role::Primary, const char* title = nullptr) { this->add(Kind::Box, x, y, w, h, r).t = title; return *this; }
-    SketchOf& fill(int x, int y, int w, int h, Role r = Role::Shade) { this->add(Kind::Fill, x, y, w, h, r); return *this; }
+    SketchOf& fill(int x, int y, int w, int h, Role r = Role::Shade) { this->add(Kind::Fill, x, y, w, h, r).al = HAlign(0); return *this; }
     SketchOf& tile(int x, int y, int w, int h, const char* t, Role r = Role::Caution) { this->add(Kind::Tile, x, y, w, h, r).t = t; return *this; }   // '\n' starts a second line
     SketchOf& arrow(int x, int y, Dir d, Role r = Role::Primary) { this->add(Kind::Arrow, x, y, int(d), 0, r); return *this; }
     // Circle on a pipe: the bar lies along the pipe when open, across it when closed.
@@ -237,6 +237,7 @@ public:
     template <class U> SketchOf& when_below(Signal<U>& v, float limit) { E& e = this->last(); e.in.s = &v; e.limit = limit; e.cond = true; return *this; }
     SketchOf& caution_below(float limit) { this->last().limit = limit; this->last().low = true; return *this; }
     SketchOf& rounded(int percent) { this->last().dec = int8_t(clamp(percent, 0, 100)); return *this; }   // corners of a box, an area or a tile, 100 = fully round
+    SketchOf& finish(Finish f) { this->last().al = HAlign(int(f)); return *this; }   // of an area
     SketchOf& plus() { this->last().plus = true; return *this; }     // "+15"
     Vec natural() const override { return {40, 40}; }
 private:
@@ -401,6 +402,8 @@ public:
         return *this;
     }
     KeyPanel& lamps(bool on) { lamps_ = on; return *this; }
+    KeyPanel& rounded(int percent) { corner_ = int16_t(clamp(percent, 0, 100) * 10); return *this; }   // corners of all keys
+    KeyPanel& finish(Finish f) { finish_ = f; return *this; }                    // Finish::Key: black with a shining upper edge
     Vec natural() const override { return {40, 15}; }
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override { cur_ = *target_; }
@@ -412,6 +415,8 @@ private:
     Rect cap(const K& k) const { return {bounds.x + bounds.w * k.x / 1000, bounds.y + bounds.h * k.y / 1000, bounds.w * k.w / 1000, bounds.h * k.h / 1000}; }
     int* target_;
     int n_ = 0, cur_ = -1;
+    int16_t corner_ = 0;
+    Finish finish_ = Finish::Plain;
     bool lamps_ = true;
 };
 

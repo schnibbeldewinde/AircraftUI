@@ -349,7 +349,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Keys | `Items` 20 · `Lamps` 1 |
+| Keys | `Items` 20 · `Lamps` 1 · `Corner` 0 |
 | Key | `Text` „T.O⏎CONFIG“ · `Value` -1 · `Color` Background |
 | Key | `Text, 1` „EMER⏎CANC“ · `Value, 1` -1 · `Color, 1` Warning |
 | Key | `Text, 2` „ENG“ · `Value, 2` -1 · `Color, 2` Background |
@@ -419,7 +419,7 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 
 | Teil | Eigenschaften |
 | --- | --- |
-| Keys | `Items` 3 · `Lamps` 0 |
+| Keys | `Items` 3 · `Lamps` 0 · `Corner` 0 |
 | Key | `Text` „-BARO“ · `Value` 1 · `Color` Background |
 | Key | `Text, 1` „STD“ · `Value, 1` 2 · `Color, 1` Background |
 | Key | `Text, 2` „BARO+“ · `Value, 2` 3 · `Color, 2` Background |
@@ -1109,4 +1109,278 @@ Nicht aufgeführt sind freie Plätze für Bereiche und Marken sowie Orte und Win
 | Scale | `Signal, 3` sync · `Motion, 3` 3 · `Low, 3` -360 · `High, 3` 360 |
 | Shape | `Filled, 4` 1 · `FillColor, 4` Primary · `Lined, 4` 0 · `Color, 4` Primary · `Size, 4` 1 · `Dashed, 3` 0 · `Closed, 3` 1 · `Smooth, 3` 0 · `Head, 3` 0 · `Angle, 4` 270 |
 | Scale | `Signal, 4` sync · `Motion, 4` 3 · `Low, 4` -360 · `High, 4` 360 |
+
+## ga_itt1
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` egt · `Label` „ITT⏎^C“ · `Low` 0 · `High` 1400 · `Step` 1400 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal · `Corner` 300 |
+| Limit | `LimitAt` 820 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 970 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 310 · `ZoneTo` 800 · `ZoneColor` Normal |
+
+## ga_itt2
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` egt2 · `Label` „ITT⏎^C“ · `Low` 0 · `High` 1400 · `Step` 1400 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal · `Corner` 300 |
+| Limit | `LimitAt` 820 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 970 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 310 · `ZoneTo` 800 · `ZoneColor` Normal |
+
+## ga_trq1
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` trq1 · `Label` „TRQ⏎FT-LB“ · `Low` 0 · `High` 1600 · `Step` 1600 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal · `Corner` 300 |
+| Limit | `LimitAt` 1320 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 1490 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 20 · `ZoneTo` 1290 · `ZoneColor` Normal |
+
+## ga_trq2
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` trq2 · `Label` „TRQ⏎FT-LB“ · `Low` 0 · `High` 1600 · `Step` 1600 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal · `Corner` 300 |
+| Limit | `LimitAt` 1320 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 1490 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 20 · `ZoneTo` 1290 · `ZoneColor` Normal |
+
+## ga_prop1
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` prop · `Label` „~Prop⏎RPM“ · `Low` 0 · `High` 2500 · `Step` 2500 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal · `Corner` 300 |
+| Limit | `LimitAt` 2230 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 2410 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 1120 · `ZoneTo` 2190 · `ZoneColor` Normal |
+
+## ga_prop2
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` prop2 · `Label` „~Prop⏎RPM“ · `Low` 0 · `High` 2500 · `Step` 2500 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 0 · `Framed` 1 · `ValueColor` Normal · `Corner` 300 |
+| Limit | `LimitAt` 2230 · `LimitColor` Warning · `LimitMark` 4 |
+| Limit | `LimitAt, 1` 2410 · `LimitColor, 1` Warning · `LimitMark, 1` 4 |
+| Zone | `ZoneFrom` 1120 · `ZoneTo` 2190 · `ZoneColor` Normal |
+
+## ga_ng1
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` rpm1 · `Label` „NG⏎%“ · `Low` 0 · `High` 108 · `Step` 108 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Normal · `Corner` 300 |
+| Limit | `LimitAt` 101 · `LimitColor` Warning · `LimitMark` 4 |
+| Zone | `ZoneFrom` 58 · `ZoneTo` 99 · `ZoneColor` Normal |
+
+## ga_ng2
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Gauge | `Signal` rpm2 · `Label` „NG⏎%“ · `Low` 0 · `High` 108 · `Step` 108 · `Numerals` 0 · `Unit` 1 · `Wedge` 0 · `Arrow` 1 · `Filled` 1 · `PointerColor` Primary · `RingColor` Primary · `Weight` -80 |
+| Digits | `Readout` 1 · `Decimals` 1 · `Framed` 1 · `ValueColor` Normal · `Corner` 300 |
+| Limit | `LimitAt` 101 · `LimitColor` Warning · `LimitMark` 4 |
+| Zone | `ZoneFrom` 58 · `ZoneTo` 99 · `ZoneColor` Normal |
+
+## ga_flow
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 120 |
+| Strip | `Signal` pph1 · `Signal, 1` pph2 · `Label` „~Fuel Flow PPH“ · `Text` „“ · `Low` 0 · `High` 600 · `Step` 100 · `Readout` 1 · `Decimals` 0 · `ValueColor` Primary · `PointerColor` Primary · `Weight` 250 |
+
+## ga_oil_p
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 120 |
+| Strip | `Signal` oil_p1 · `Signal, 1` oil_p2 · `Label` „~Oil PSI“ · `Text` „“ · `Low` 0 · `High` 200 · `Step` 0 · `Readout` 1 · `Decimals` 0 · `ValueColor` Normal · `PointerColor` Primary · `Weight` 250 |
+| Limit | `LimitAt` 40 · `LimitColor` Warning |
+| Limit | `LimitAt, 1` 180 · `LimitColor, 1` Warning |
+| Zone | `ZoneFrom` 40 · `ZoneTo` 80 · `ZoneColor` Caution |
+| Zone | `ZoneFrom, 1` 80 · `ZoneTo, 1` 175 · `ZoneColor, 1` Normal |
+
+## ga_oil_t
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 120 |
+| Strip | `Signal` oil_t1 · `Signal, 1` oil_t2 · `Label` „~Oil ^C“ · `Text` „C“ · `Low` 0 · `High` 125 · `Step` 0 · `Readout` 1 · `Decimals` 0 · `ValueColor` Normal · `PointerColor` Primary · `Weight` 250 |
+| Limit | `LimitAt` 110 · `LimitColor` Warning |
+| Zone | `ZoneFrom` 30 · `ZoneTo` 108 · `ZoneColor` Normal |
+
+## ga_sync
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Shape | `Filled` 1 · `FillColor` Background · `Lined` 1 · `Color` Secondary · `Size` 1 · `Angle` 0 |
+| Scale | `Motion` 0 · `Low` 0 · `High` 100 |
+| Shape | `Filled, 1` 1 · `FillColor, 1` Primary · `Lined, 1` 0 · `Color, 1` Primary · `Size, 1` 1 · `Dashed` 0 · `Closed` 1 · `Smooth` 0 · `Head` 0 · `Angle, 1` 0 |
+| Scale | `Signal, 1` sync · `Motion, 1` 3 · `Low, 1` -360 · `High, 1` 360 |
+| Shape | `Filled, 2` 1 · `FillColor, 2` Primary · `Lined, 2` 0 · `Color, 2` Primary · `Size, 2` 1 · `Dashed, 1` 0 · `Closed, 1` 1 · `Smooth, 1` 0 · `Head, 1` 0 · `Angle, 2` 90 |
+| Scale | `Signal, 2` sync · `Motion, 2` 3 · `Low, 2` -360 · `High, 2` 360 |
+| Shape | `Filled, 3` 1 · `FillColor, 3` Primary · `Lined, 3` 0 · `Color, 3` Primary · `Size, 3` 1 · `Dashed, 2` 0 · `Closed, 2` 1 · `Smooth, 2` 0 · `Head, 2` 0 · `Angle, 3` 180 |
+| Scale | `Signal, 3` sync · `Motion, 3` 3 · `Low, 3` -360 · `High, 3` 360 |
+| Shape | `Filled, 4` 1 · `FillColor, 4` Primary · `Lined, 4` 0 · `Color, 4` Primary · `Size, 4` 1 · `Dashed, 3` 0 · `Closed, 3` 1 · `Smooth, 3` 0 · `Head, 3` 0 · `Angle, 4` 270 |
+| Scale | `Signal, 4` sync · `Motion, 4` 3 · `Low, 4` -360 · `High, 4` 360 |
+
+## ga_sat
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 300 |
+| Box | `Text` „“ · `Framed` 1 · `Color, 1` Secondary · `ShownBelow, 1` 0 · `Corner, 1` 300 |
+| Caption | `Text, 1` „SAT“ · `Color, 2` Label · `Align` 0 · `Size` 0.8 · `ShownBelow, 2` 0 |
+| Number | `Signal` sat · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 3` Primary · `Align, 1` 2 · `Size, 1` 1 |
+| Caption | `Text, 2` „^C“ · `Color, 4` Primary · `Align, 2` 0 · `Size, 2` 0.72 · `ShownBelow, 3` 0 |
+
+## ga_oat
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 300 |
+| Box | `Text` „“ · `Framed` 1 · `Color, 1` Secondary · `ShownBelow, 1` 0 · `Corner, 1` 300 |
+| Caption | `Text, 1` „OAT“ · `Color, 2` Label · `Align` 0 · `Size` 0.8 · `ShownBelow, 2` 0 |
+| Number | `Signal` tat · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 3` Primary · `Align, 1` 2 · `Size, 1` 1 |
+| Caption | `Text, 2` „^C“ · `Color, 4` Primary · `Align, 2` 0 · `Size, 2` 0.72 · `ShownBelow, 3` 0 |
+
+## ga_shp1
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 300 |
+| Box | `Text` „“ · `Framed` 1 · `Color, 1` Secondary · `ShownBelow, 1` 0 · `Corner, 1` 300 |
+| Caption | `Text, 1` „SHP“ · `Color, 2` Label · `Align` 0 · `Size` 0.8 · `ShownBelow, 2` 0 |
+| Number | `Signal` shp1 · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 3` Primary · `Align, 1` 2 · `Size, 1` 1 |
+
+## ga_shp2
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 300 |
+| Box | `Text` „“ · `Framed` 1 · `Color, 1` Secondary · `ShownBelow, 1` 0 · `Corner, 1` 300 |
+| Caption | `Text, 1` „SHP“ · `Color, 2` Label · `Align` 0 · `Size` 0.8 · `ShownBelow, 2` 0 |
+| Number | `Signal` shp2 · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 3` Primary · `Align, 1` 2 · `Size, 1` 1 |
+
+## ga_pwr1
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 300 |
+| Box | `Text` „“ · `Framed` 1 · `Color, 1` Secondary · `ShownBelow, 1` 0 · `Corner, 1` 300 |
+| Caption | `Text, 1` „%PWR“ · `Color, 2` Label · `Align` 0 · `Size` 0.8 · `ShownBelow, 2` 0 |
+| Number | `Signal` power1 · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 3` Primary · `Align, 1` 2 · `Size, 1` 1 |
+
+## ga_pwr2
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 300 |
+| Box | `Text` „“ · `Framed` 1 · `Color, 1` Secondary · `ShownBelow, 1` 0 · `Corner, 1` 300 |
+| Caption | `Text, 1` „%PWR“ · `Color, 2` Label · `Align` 0 · `Size` 0.8 · `ShownBelow, 2` 0 |
+| Number | `Signal` power2 · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 3` Primary · `Align, 1` 2 · `Size, 1` 1 |
+
+## ga_ign
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 250 |
+| Caption | `Text` „IGN“ · `Color, 1` Shade · `Align` 1 · `Size` 1 · `ShownBelow, 1` 0 |
+| Tile | `Text, 1` „IGN“ · `Color, 2` Advisory · `Flag, 2` Schalter · `ShownBelow, 2` 0 · `Corner, 1` 250 |
+
+## ga_beta
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 250 |
+| Caption | `Text` „BETA“ · `Color, 1` Shade · `Align` 1 · `Size` 1 · `ShownBelow, 1` 0 |
+| Tile | `Text, 1` „BETA“ · `Color, 2` Advisory · `Flag, 2` Schalter · `ShownBelow, 2` 0 · `Corner, 1` 250 |
+
+## ga_start
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 250 |
+| Caption | `Text` „START“ · `Color, 1` Shade · `Align` 1 · `Size` 1 · `ShownBelow, 1` 0 |
+| Tile | `Text, 1` „START“ · `Color, 2` Advisory · `Flag, 2` Schalter · `ShownBelow, 2` 0 · `Corner, 1` 250 |
+
+## ga_timer
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 250 |
+| Caption | `Text` „--:--“ · `Color, 1` Shade · `Align` 1 · `Size` 1 · `ShownBelow, 1` 0 |
+
+## ga_power
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Background · `ShownBelow` 0 · `Corner` 100 |
+| Caption | `Text` „1 ALT 2“ · `Color, 1` Label · `Align` 1 · `Size` 1 · `ShownBelow, 1` 0 |
+| Number | `Signal` amps · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 2` Primary · `Align, 1` 2 · `Size, 1` 1 |
+| Caption | `Text, 1` „A“ · `Color, 3` Primary · `Align, 2` 0 · `Size, 2` 0.72 · `ShownBelow, 2` 0 |
+| Number | `Signal, 1` amps2 · `Decimals, 1` 0 · `Plus, 1` 0 · `Below, 1` 0 · `Color, 4` Primary · `Align, 3` 2 · `Size, 3` 1 |
+| Caption | `Text, 2` „A“ · `Color, 5` Primary · `Align, 4` 0 · `Size, 4` 0.72 · `ShownBelow, 3` 0 |
+| Line | `Weight` 1 · `Color, 6` Shade · `ShownBelow, 4` 0 |
+| Caption | `Text, 3` „BUS“ · `Color, 7` Label · `Align, 5` 1 · `Size, 5` 1 · `ShownBelow, 5` 0 |
+| Number | `Signal, 2` volts · `Decimals, 2` 1 · `Plus, 2` 0 · `Below, 2` 0 · `Color, 8` Primary · `Align, 6` 2 · `Size, 6` 1 |
+| Caption | `Text, 4` „V“ · `Color, 9` Primary · `Align, 7` 0 · `Size, 7` 0.72 · `ShownBelow, 6` 0 |
+
+## ga_used
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Key · `ShownBelow` 0 · `Corner` 80 |
+| Box | `Text` „“ · `Framed` 1 · `Color, 1` Key · `ShownBelow, 1` 0 · `Corner, 1` 80 |
+| Caption | `Text, 1` „~Fuel Used“ · `Color, 2` Label · `Align` 1 · `Size` 1 · `ShownBelow, 2` 0 |
+| Number | `Signal` gal_used · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 3` Primary · `Align, 1` 2 · `Size, 1` 1.5 |
+| Caption | `Text, 2` „GAL“ · `Color, 4` Primary · `Align, 2` 0 · `Size, 2` 1 · `ShownBelow, 3` 0 |
+
+## ga_left
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Key · `ShownBelow` 0 · `Corner` 80 |
+| Box | `Text` „“ · `Framed` 1 · `Color, 1` Key · `ShownBelow, 1` 0 · `Corner, 1` 80 |
+| Caption | `Text, 1` „~EST Fuel“ · `Color, 2` Label · `Align` 1 · `Size` 1 · `ShownBelow, 2` 0 |
+| Caption | `Text, 2` „~Remaining“ · `Color, 3` Label · `Align, 1` 1 · `Size, 1` 1 · `ShownBelow, 3` 0 |
+| Number | `Signal` gal_left · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 4` Primary · `Align, 2` 2 · `Size, 2` 1.5 |
+| Caption | `Text, 3` „GAL“ · `Color, 5` Primary · `Align, 3` 0 · `Size, 3` 1 · `ShownBelow, 4` 0 |
+
+## ga_range
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Key · `ShownBelow` 0 · `Corner` 80 |
+| Box | `Text` „“ · `Framed` 1 · `Color, 1` Key · `ShownBelow, 1` 0 · `Corner, 1` 80 |
+| Caption | `Text, 1` „~Range“ · `Color, 2` Label · `Align` 1 · `Size` 1 · `ShownBelow, 2` 0 |
+| Number | `Signal` range_nm · `Decimals` 0 · `Plus` 0 · `Below` 0 · `Color, 3` Primary · `Align, 1` 2 · `Size, 1` 1.5 |
+| Caption | `Text, 2` „NM“ · `Color, 4` Primary · `Align, 2` 0 · `Size, 2` 1 · `ShownBelow, 3` 0 |
+
+## ga_menu
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Keys | `Items` 1 · `Lamps` 0 · `Corner` 150 |
+| Key | `Text` „“ · `Value` 0 · `Color` Background |
+| Area | `Color, 1` Advisory · `ShownBelow` 0 · `Corner, 1` 60 |
+| Caption | `Text, 1` „~Menu“ · `Color, 2` Primary · `Align` 1 · `Size` 1 · `ShownBelow, 1` 0 |
+| Line | `Weight` 2 · `Color, 3` OnAlert · `ShownBelow, 2` 0 |
+| Line | `Weight, 1` 2 · `Color, 4` OnAlert · `ShownBelow, 3` 0 |
+| Line | `Weight, 2` 2 · `Color, 5` OnAlert · `ShownBelow, 4` 0 |
+| Area | `Color, 6` OnAlert · `ShownBelow, 5` 0 · `Corner, 2` 0 |
+| Area | `Color, 7` OnAlert · `ShownBelow, 6` 0 · `Corner, 3` 0 |
+| Area | `Color, 8` OnAlert · `ShownBelow, 7` 0 · `Corner, 4` 0 |
+
+## ga_metal
+
+| Teil | Eigenschaften |
+| --- | --- |
+| Area | `Color` Shade · `ShownBelow` 0 · `Corner` 0 |
 

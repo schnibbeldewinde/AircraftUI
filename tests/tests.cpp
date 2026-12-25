@@ -91,9 +91,9 @@ static void single_parts() {
     static Display<1024 * 3 * 16, 65536> d(panel);
     for (int i = 0; i < n; ++i) for (float zoom : zooms) {
         PanelDesc p = e[i].design;
-        if (float(p.w) * zoom > 1020) continue;   // wider than the test panel
+        if (float(max(p.w, p.h)) * zoom > 1020) continue;   // larger than the test panel
         d.clear_pages(); d.options(e[i].options);
-        p.w = int16_t(min(1024.0f, float(p.w) * zoom + 2)); p.h = int16_t(min(768.0f, float(p.h) * zoom + 2));
+        p.w = int16_t(min(1024.0f, float(p.w) * zoom + 2)); p.h = int16_t(min(1024.0f, float(p.h) * zoom + 2));
         p.mm_w = e[i].design.mm_w * float(p.w) / float(e[i].design.w); p.mm_h = e[i].design.mm_h * float(p.h) / float(e[i].design.h);
         panel.configure(p);
         uint32_t empty = (d.begin(), d.render(7000), fb_hash(panel));
@@ -322,6 +322,8 @@ static void settings() {
         auto shot = [&](auto t) { d.clear_pages(); d.add(t).at({0, 0, 400, 400}); return picture(); };
         uint32_t none = shot(make()), edge = shot(make().shadow()), drop = shot(make().shadow(Shadow::Drop));
         bool good = none != edge && none != drop && edge != drop && shot(make().set(Prop::Shadow, Shadow::Edge)) == edge && shot(make().set(Prop::Shadow, Shadow::Drop)) == drop && shot(make().shadow(Shadow::None)) == none;
+        uint32_t way = shot(make().shadow(Shadow::Trail));
+        good = good && way != none && way != edge && way != drop && shot(make().set(Prop::Shadow, Shadow::Trail)) == way;
         if (!good) printf("  shadow of %s\n", name);
         CHECK(good); CHECK(!has(d.report(), Rule::NoProperty));
     };
@@ -607,6 +609,46 @@ static void taken_apart() {   // the elements of a block, placed one by one, mak
     }
 }
 
+static void looks() {   // surfaces, trail and small letters
+    CHECK(Canvas::text_width("~FUEL", 20) == Canvas::text_width("fuel", 20)); CHECK(Canvas::text_width("~fuel", 20) < Canvas::text_width("fuel", 20));
+    static Signal<Percent> v{{-1000, 1000, 0}};
+    v.set(75);
+    panel.configure(big());
+    static Display<480 * 2 * 16, 8192> d(panel);
+    static Display<480 * 2 * 7, 8192> thin(panel);      // other strips: the pattern must not depend on them
+    auto light = [](int x, int y) { const uint8_t* p = panel.rgba() + (y * 480 + x) * 4; return p[0] + p[1] + p[2]; };
+    for (const Theme* t : {&themes::GeneralAviation, &themes::MonoGreen}) for (int kind = 0; kind < 5; ++kind) {
+        uint32_t sum[2];
+        for (int k = 0; k < 2; ++k) {
+            DisplayBase& e = k ? static_cast<DisplayBase&>(thin) : d;
+            Options o; o.viewing_mm = 300; o.theme = t;
+            e.clear_pages(); e.options(o);
+            if (kind == 0) e.add(Shape::rect(200).fill(Role::Shade).finish(Finish::Metal)).at({20, 20, 440, 440});
+            else if (kind == 1) e.add(Shape::rect(200).fill(Role::Key).finish(Finish::Key)).at({20, 20, 440, 440});
+            else if (kind == 2) e.add(RoundGauge{v}.range(0, 100).shadow(Shadow::Trail)).at({20, 20, 440, 380});
+            else if (kind == 3) e.add(FlatGauge{v}.scale(0, 100).shadow(Shadow::Trail)).at({20, 20, 440, 100});
+            else e.add(Symbol{}.at({20, 20, 440, 440}).fill(0, 0, 1000, 1000, Role::Shade).finish(Finish::Metal).rounded(20));
+            e.begin(); e.refresh(); e.render(1000);
+            sum[k] = fb_hash(panel);
+        }
+        CHECK(sum[0] == sum[1]);
+        if (t->single_hue) continue;
+        if (kind == 1) { CHECK(light(240, 26) > light(240, 100)); CHECK(light(240, 100) > light(240, 400)); CHECK(light(240, 400) == 0); }
+        if (kind == 0) { int lo = 999, hi = 0; for (int y = 100; y < 300; ++y) { lo = min(lo, light(240, y)); hi = max(hi, light(240, y)); } CHECK(hi > lo); CHECK(hi - lo < 90); }
+    }
+    // The trail lies behind the pointer, not in front of it, and is stronger close to it: ring in the middle of the track.
+    auto ring = [&](float deg) { Vec p = polar({240, 240}, 170, deg); return light(ifloor(p.x), ifloor(p.y)); };
+    Options o; o.viewing_mm = 300; o.theme = &themes::GeneralAviation;
+    for (float value : {75.0f, 25.0f}) {
+        v.set(value);
+        d.clear_pages(); d.options(o);
+        d.add(EngineGauge{v}.dial(500, 500, 450).arc(270, 450).scale(0, 100).arrow().shadow(Shadow::Trail)).at({20, 20, 440, 440});
+        d.begin(); d.render(1000);
+        float a = 270 + value * 1.8f;
+        CHECK(ring(a - 14) > ring(a - 35)); CHECK(ring(a - 35) > 0); CHECK(ring(a + 14) == 0); CHECK(ring(260) == 0);
+    }
+}
+
 static void flat_fields() {   // lettering shrinks in both directions and never leaves its field
     static Alerts a;
     a.define(1, Level::Warning, "ENG FIRE"); a.define(2, Level::Caution, "FUEL LOW"); a.define(3, Level::Advisory, "AUTOPILOT"); a.define(4, Level::Caution, "GEN OFF");
@@ -797,7 +839,7 @@ static void transparent_black() {   // Options::clear_black: black covers nothin
 }
 
 int main(int argc, char** argv) {
-    flat_fields(); moved_digits(); transparent_black();
+    looks(); flat_fields(); moved_digits(); transparent_black();
     drawings(); taken_apart();
     drum_motion(); rolling_digits(); keys_and_reasons();
     clock_overflow(); numbers(); signals(); alerts(); rules(); single_parts(); settings(); link(); rendering(); blocks(); failure_flags();

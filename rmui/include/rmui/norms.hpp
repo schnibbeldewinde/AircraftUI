@@ -28,7 +28,7 @@ struct Finding {
 
 class Report {
 public:
-    static constexpr int kMax = 64, kWaivers = 8;
+    static constexpr int kMax = 64, kWaivers = 10;
     void clear() { n_ = 0; dropped_ = 0; }
     void add(Rule r, float measured = 0, float limit = 0);
     void waive(Rule r, const char* reason);

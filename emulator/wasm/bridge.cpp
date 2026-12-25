@@ -30,7 +30,7 @@ int16_t path[128];
 using Drawing = PathOf<64>;
 char alert_buf[Alerts::kMax][32];
 const Theme* const kThemes[] = {&themes::ColorMfd, &themes::HudGreen, &themes::Classic, &themes::NvisA, &themes::NvisB,
-                                &themes::MonoGreen, &themes::MonoYellow, &themes::MonoOrange, &themes::MonoRed, &themes::MonoWhite, &themes::MonoBlue, &themes::Airliner};
+                                &themes::MonoGreen, &themes::MonoYellow, &themes::MonoOrange, &themes::MonoRed, &themes::MonoWhite, &themes::MonoBlue, &themes::Airliner, &themes::GeneralAviation};
 constexpr int kThemeCount = int(sizeof kThemes / sizeof kThemes[0]);
 
 #define SIGNALS(X) \

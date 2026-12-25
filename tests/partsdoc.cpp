@@ -18,8 +18,8 @@ static const char* const kGroups[] = {
     RMUI_GROUPS(NAME)
 #undef NAME
 };
-static const char* const kRoles[] = {"Background", "Primary", "Secondary", "Command", "Normal", "Caution", "Warning", "Advisory", "OnAlert", "Sky", "Ground", "Shade"};
-static_assert(int(Role::Count) == 12);
+static const char* const kRoles[] = {"Background", "Primary", "Secondary", "Command", "Normal", "Caution", "Warning", "Advisory", "OnAlert", "Sky", "Ground", "Shade", "Label", "Key"};
+static_assert(int(Role::Count) == 14);
 
 static clusters::Data data;
 static std::string signal_name(const SignalBase* s) {
@@ -47,7 +47,7 @@ protected:
     bool number(Prop p, float& v) override {
         char b[40];
         bool color = p == Prop::ValueColor || p == Prop::PointerColor || p == Prop::RingColor || p == Prop::ZoneColor || p == Prop::LimitColor || p == Prop::Color || p == Prop::FillColor;
-        if (color) { snprintf(b, sizeof b, "%s", kRoles[clamp(int(v), 0, 11)]); if (int(v) == 0) empty_ = true; }
+        if (color) { snprintf(b, sizeof b, "%s", kRoles[clamp(int(v), 0, 13)]); if (int(v) == 0) empty_ = true; }
         else snprintf(b, sizeof b, "%g", double(v));
         if (p < Prop::X && !(p >= Prop::NumberX && p <= Prop::NumberSize && v == 0) && !(p >= Prop::AngleFrom && p <= Prop::Radius)) put(p, b); else ++n_[int(p)];   // places are changed by eye, in the emulator
         return false;

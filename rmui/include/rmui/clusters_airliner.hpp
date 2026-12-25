@@ -106,6 +106,53 @@ inline void prop_sync(Frame& d, Rect r, Signal<Degrees>& angle) {
     for (int i = 0; i < 4; ++i)
         d.add(PathOf<6>{500, 500, 316, 57, 407, 29, 500, 20, 593, 29, 684, 57}.closed().fill(Role::Primary).no_line().turned(float(i) * 90).follow(angle, -360, 360, Motion::Turn, -360, 360).at(r));
 }
+// Engine monitor of a small aircraft, as close to the picture as possible: brushed metal, keys with a sheen, small letters, small units.
+// Behind every pointer the way from the start of the scale shows as a fading trail. Made for themes::GeneralAviation.
+inline void private_reasons(Frame& d) { airliner_reasons(d); d.waive(Rule::TextHeight, "Small units and names as on the original"); }
+inline EngineGauge ga_itt(Signal<Celsius>& s) { return twin_itt(s).shadow(Shadow::Trail); }
+inline EngineGauge ga_trq(Signal<Scalar>& s) { return twin_trq(s).shadow(Shadow::Trail); }
+inline EngineGauge ga_prop(Signal<Scalar>& s) { return twin_prop(s).shadow(Shadow::Trail).named("~Prop\nRPM"); }
+inline EngineGauge ga_ng(Signal<Percent>& s) { return twin_ng(s).shadow(Shadow::Trail); }
+inline FlatGauge ga_flow(Data& v) { return pair_flow(v).shadow(Shadow::Trail).named("~Fuel Flow PPH"); }
+inline FlatGauge ga_oil_p(Data& v) { return pair_oil_p(v).shadow(Shadow::Trail).named("~Oil PSI"); }
+inline FlatGauge ga_oil_t(Data& v) { return pair_oil_t(v).shadow(Shadow::Trail).named("~Oil ^C"); }
+constexpr int down(Rect r, float px) { return iround(px * 1000 / float(r.h)); }     // per mille; puts smaller or larger lettering on the same line
+constexpr float kSmall = 0.72f;
+inline void ga_metal(Frame& d, Rect r) { d.add(Symbol{}.at(r).fill(0, 0, 1000, 1000).finish(Finish::Metal)); }
+// Dark field with a rim beside a dial: name on the left, number and small unit on the right.
+template <class U> void ga_field(Frame& d, Rect r, const char* name, Signal<U>& s, const char* unit = nullptr) {
+    SketchOf<5> k;
+    k.at(r).fill(0, 0, 1000, 1000, Role::Background).rounded(30).box(0, 0, 1000, 1000, Role::Secondary).rounded(30)
+        .text(60, 500 + down(r, 1), name, Role::Label, HAlign::Left, 0.8f).value(unit ? 770 : 930, 500, s, 0, Role::Primary);
+    if (unit) k.text(785, 500 + down(r, 0.5f), unit, Role::Primary, HAlign::Left, kSmall);
+    d.add(k);
+}
+// Message: dark until it lights up.
+inline void ga_message(Frame& d, Rect r, const char* t, const bool& on) {
+    d.add(Symbol{}.at(r).fill(0, 0, 1000, 1000, Role::Background).rounded(25).text(500, 500, t, Role::Shade).tile(0, 0, 1000, 1000, t, Role::Advisory).rounded(25).when(on));
+}
+inline void ga_timer(Frame& d, Rect r) { d.add(Symbol{}.at(r).fill(0, 0, 1000, 1000, Role::Background).rounded(25).text(500, 500, "--:--", Role::Shade)); }   // starter timer, not running
+// Key with one large number: "~Fuel Used", 37 GAL. A second line in the name moves the number down.
+template <class U> void ga_key(Frame& d, Rect r, const char* line1, const char* line2, Signal<U>& s, const char* unit) {
+    int y = line2 ? 660 : 610;
+    SketchOf<6> k;
+    k.at(r).fill(0, 0, 1000, 1000, Role::Key).finish(Finish::Key).rounded(8).box(0, 0, 1000, 1000, Role::Key).rounded(8).text(500, line2 ? 160 : 230, line1, Role::Label);
+    if (line2) k.text(500, 355, line2, Role::Label);
+    d.add(k.value(560, y, s, 0, Role::Primary, HAlign::Right, 1.5f).text(600, y + down(r, 2.6f), unit, Role::Primary, HAlign::Left));
+}
+inline void ga_power(Frame& d, Rect r, Data& v) {   // both alternators and the bus
+    int low = down(r, 1.5f);
+    d.add(SketchOf<10>{}.at(r).fill(0, 0, 1000, 1000, Role::Background).rounded(10).text(500, 125, "1 ALT 2", Role::Label)
+              .value(240, 355, v.amps, 0, Role::Primary).text(265, 355 + low, "A", Role::Primary, HAlign::Left, kSmall).value(840, 355, v.amps2, 0, Role::Primary).text(865, 355 + low, "A", Role::Primary, HAlign::Left, kSmall)
+              .line(40, 500, 960, 500, Role::Shade, 1).text(500, 635, "BUS", Role::Label).value(610, 860, v.volts, 1, Role::Primary).text(640, 860 + low, "V", Role::Primary, HAlign::Left, kSmall));
+}
+inline void ga_panel(Frame& d, Rect r) { d.add(Symbol{}.at(r).fill(0, 0, 1000, 1000, Role::Background).rounded(6).line(35, 367, 965, 367, Role::Shade, 1).line(35, 684, 965, 684, Role::Shade, 1)); }   // behind the three flat scales
+inline void ga_menu(Frame& d, Rect r, Data& v) {
+    d.add(KeyPanel{v.softkey}.lamps(false).rounded(15).finish(Finish::Key).key("", 0, 0, 1000, 1000, 0).at(r));
+    d.add(SketchOf<8>{}.at(r).fill(170, 110, 660, 480, Role::Advisory).rounded(6).text(500, 790, "~Menu")
+              .line(330, 215, 780, 215, Role::OnAlert).line(330, 350, 780, 350, Role::OnAlert).line(330, 485, 780, 485, Role::OnAlert)
+              .fill(220, 185, 55, 60, Role::OnAlert).fill(220, 320, 55, 60, Role::OnAlert).fill(220, 455, 55, 60, Role::OnAlert));
+}
 template <class U> EngineGauge b737(Signal<U>& s, int dec) { return EngineGauge{s}.dial(400, 490, 285).arc(90, 300).values(Role::Primary).pointer(0, 1000, Role::Primary).readout(dec, 420, 60, 540, 260); }
 inline EngineGauge b737_n1(Signal<Percent>& s, Signal<Percent>& reference) { return b737(s, 1).scale(0, 105, 10).numerals(10, 0, 20, 40, 60, 80, 100).limit(101, Role::Caution).limit(105, Role::Warning).bug(reference, Role::Normal, M::Vee).drum(Drum{3, 1}.bare()); }
 inline EngineGauge b737_egt(Signal<Celsius>& s) { return b737(s, 0).scale(0, 1000).limit(930, Role::Caution).limit(970, Role::Warning); }
@@ -527,6 +574,42 @@ inline void twin(Frame& d, Data& v) {   // two propeller engines on a portrait d
 }
 //[/twin]
 
+//[ga_twin]
+inline void ga_twin(Frame& d, Data& v) {   // the same engines in the look of a small private aircraft: metal, keys with a sheen, trail behind the pointers
+    gauge::private_reasons(d);
+    Rect a = d.area();
+    gauge::ga_metal(d, a);
+    for (int i = 0; i < 2; ++i) {
+        auto at = [&](int y) { return pm(a, i ? 616 : 116, y, 268, 134); };
+        auto side = [&](int y) { return pm(a, i ? 860 : 10, y, 130, 32); };
+        gauge::ga_message(d, side(4), "IGN", v.tile[0 + i]);
+        gauge::ga_message(d, side(277), "BETA", v.tile[3 + i]);
+        gauge::ga_message(d, side(411), "START", v.tile[9 + i]);
+        gauge::ga_timer(d, pm(a, i ? 522 : 358, 411, 120, 32));
+        d.add(gauge::ga_itt(i ? v.egt2 : v.egt).at(at(3)));
+        d.add(gauge::ga_trq(i ? v.trq2 : v.trq1).at(at(139)));
+        d.add(gauge::ga_prop(i ? v.prop2 : v.prop).at(at(275)));
+        d.add(gauge::ga_ng(i ? v.rpm2 : v.rpm1).at(at(410)));
+        auto field = [&](int y) { return pm(a, i ? 832 : 2, y, 166, 31); };
+        gauge::ga_field(d, field(242), "SHP", i ? v.shp2 : v.shp1);
+        gauge::ga_field(d, field(378), "%PWR", i ? v.power2 : v.power1);
+    }
+    gauge::ga_field(d, pm(a, 2, 106, 166, 31), "SAT", v.sat, "^C");
+    gauge::ga_field(d, pm(a, 2, 513, 166, 31), "OAT", v.tat, "^C");
+    gauge::prop_sync(d, pm(a, 452, 304, 96, 58), v.sync);
+    gauge::ga_power(d, pm(a, 6, 558, 236, 144), v);
+    gauge::ga_panel(d, pm(a, 256, 545, 488, 259));
+    d.add(gauge::ga_flow(v).at(pm(a, 264, 545, 472, 94)));
+    d.add(gauge::ga_oil_p(v).at(pm(a, 264, 641, 472, 78)));
+    d.add(gauge::ga_oil_t(v).at(pm(a, 264, 723, 472, 78)));
+    gauge::ga_key(d, pm(a, 758, 572, 236, 112), "~Fuel Used", nullptr, v.gal_used, "GAL");
+    gauge::ga_key(d, pm(a, 6, 738, 236, 112), "~Range", nullptr, v.range_nm, "NM");
+    gauge::ga_key(d, pm(a, 758, 738, 236, 112), "~EST Fuel", "~Remaining", v.gal_left, "GAL");
+    d.add(Symbol{}.at(a).fill(0, 890, 1000, 90, Role::Background).line(0, 890, 1000, 890, Role::Shade, 1));   // key bar
+    gauge::ga_menu(d, pm(a, 332, 892, 146, 86), v);
+}
+//[/ga_twin]
+
 }  // namespace build
 
 // Effect of the baro keys. Call it after DisplayBase::touch().
@@ -559,6 +642,7 @@ constexpr PanelDesc dial{480, 480, 69, 69, PixelFormat::RGB565, true, false, kPa
 constexpr PanelDesc portrait{480, 800, 90, 150, PixelFormat::RGB565, false, false, kPar16, true};    // 7" upright
 constexpr PanelDesc tall{720, 600, 180, 150, PixelFormat::RGB565, false, false, kPar16, true};
 constexpr Options opt(Context c, const Theme& t, float mm) { Options o; o.context = c; o.theme = &t; o.viewing_mm = mm; return o; }
+constexpr Options small_aircraft(float mm) { Options o; o.theme = &themes::GeneralAviation; o.viewing_mm = mm; o.mark_scale = 0.45f; return o; }
 constexpr Options air(float mm) { Options o; o.theme = &themes::Airliner; o.viewing_mm = mm; o.mark_scale = 0.45f; return o; }
 }  // namespace design
 
@@ -597,6 +681,7 @@ inline constexpr Block<Data> mvp{"mvp", build::mvp, design::vga, design::air(400
 inline constexpr Block<Data> b737{"b737", build::b737, design::tall, design::air(500)};
 inline constexpr Block<Data> piston{"piston", build::piston, design::dial, design::air(340)};
 inline constexpr Block<Data> twin{"twin", build::twin, design::portrait, design::air(330)};
+inline constexpr Block<Data> ga_twin{"ga_twin", build::ga_twin, design::portrait, design::small_aircraft(330)};
 inline constexpr Block<Data> negative{"negative", build::negative, design::st7789, design::opt(Context::Cockpit, themes::ColorMfd, 600)};
 
 namespace build {
@@ -628,7 +713,7 @@ inline constexpr Block<Data> single{"single", build::single, design::gc9a01, des
 
 using Example = Block<Data>;
 inline const Example* list(int& n) {   // for tools; a program names the blocks it needs, the rest is not linked
-    static const Example e[] = {engine, dials, horizon, hud, hud90, warnings, mono, gray, pfd, nav, hover, mfd, fuel, map, radar, numbers, charts, charts2, drums, ecam_fire, ecam_ldg, ecam_ewd, ecam_to, elec, bleed, ecam_keys, pfd_air, eicas_upper, eicas_lower, fuel_air, standby, mvp, b737, piston, twin,
+    static const Example e[] = {engine, dials, horizon, hud, hud90, warnings, mono, gray, pfd, nav, hover, mfd, fuel, map, radar, numbers, charts, charts2, drums, ecam_fire, ecam_ldg, ecam_ewd, ecam_to, elec, bleed, ecam_keys, pfd_air, eicas_upper, eicas_lower, fuel_air, standby, mvp, b737, piston, twin, ga_twin,
                                 collage, single, negative};
     n = int(sizeof e / sizeof e[0]);
     return e;
