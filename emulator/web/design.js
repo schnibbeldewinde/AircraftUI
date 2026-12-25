@@ -330,9 +330,9 @@ function atoms(e, rows, r) {
       add(47, q.Align === 2 ? x - w + .4 * th : q.Align === 0 ? x - .4 * th : x - w / 2, ...level(Y(q.Y), 1.8 * th, w), [["Signal", 0, sigIds[q.Signal]], ["Text", 0, ""], ["Text", 1, ""], ["Decimals", 0, dec], ["Places", 0, places], ["Color", 1, q.Color], ...(q.Plus ? [["Plus", 0, 1]] : []), ...(q.Below ? [["Below", 0, q.Below]] : []), ...(q.Align === 1 ? [] : [["Align", 0, q.Align]]), ...cond], size);
     } else if (g.g === "Clock" && has(q.Signal)) { const w = 7 * th; add(54, X(q.X) - w, Y(q.Y) - .9 * th, w, 1.8 * th, [["Signal", 0, sigIds[q.Signal]], ["Color", 0, q.Color], ["X", 0, 1000]]); }
     else if (g.g === "Line" && q.Weight > 0) { const a = add(59, 0, 0, 8, 8, [["Color", 0, q.Color], ["Size", 0, q.Weight], ...cond]); setPath(a, [[X(q.X), Y(q.Y)], [X(q.X2), Y(q.Y2)]]); }
-    else if (g.g === "Box") add(49, X(q.X), Y(q.Y), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Text", 0, q.Text || ""], ["Color", 0, q.Color], ["Y", 0, 0], ["H", 0, 1000], ...cond]);
-    else if (g.g === "Area") add(56, X(q.X), Y(q.Y), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Filled", 0, 1], ["FillColor", 0, q.Color], ["Lined", 0, 0], ...cond]);
-    else if (g.g === "Tile") add(53, X(q.X), Y(q.Y), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Text", 0, q.Text], ["Color", 0, q.Color], ...cond]);
+    else if (g.g === "Box") add(49, X(q.X), Y(q.Y), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Text", 0, q.Text || ""], ["Color", 0, q.Color], ["Y", 0, 0], ["H", 0, 1000], ...(q.Corner ? [["Corner", 0, q.Corner]] : []), ...cond]);
+    else if (g.g === "Area") add(56, X(q.X), Y(q.Y), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Filled", 0, 1], ["FillColor", 0, q.Color], ["Lined", 0, 0], ...(q.Corner ? [["Corner", 0, q.Corner]] : []), ...cond]);
+    else if (g.g === "Tile") add(53, X(q.X), Y(q.Y), Math.trunc(r.w * q.W / 1000), Math.trunc(r.h * q.H / 1000), [["Text", 0, q.Text], ["Color", 0, q.Color], ...(q.Corner ? [["Corner", 0, q.Corner]] : []), ...cond]);
     else if (g.g === "Arrow") { const b = 1.8 * unit; add(51, X(q.X) - b / 2, Y(q.Y) - b / 2, b, b, [["Direction", 0, q.Direction], ["Color", 0, q.Color], ...cond]); }
     else if (g.g === "Valve") { const b = 1.9 * unit; add(52, X(q.X) - b / 2, Y(q.Y) - b / 2, b, b, [["Weight", 0, 0], ["Color", 1, q.Color], ["Upright", 0, q.Upright], ...(has(q.Flag) ? [["Flag", 1, FLAG_CPP[q.Flag]]] : [])]); }
     else if (g.g === "Key") {

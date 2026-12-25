@@ -19,7 +19,8 @@ public:
     EngineGauge& ring(Role r) { ring_ = r; return *this; }
     EngineGauge& pointer(int from, int to, Role r = Role::Normal) { p0_ = int16_t(from); p1_ = int16_t(to); prole_ = r; return *this; }  // per mille of the radius
     EngineGauge& wedge() { wedge_ = true; return pointer(0, 1000, Role::Primary); }                             // area from the scale start to the value
-    EngineGauge& arrow(Role r = Role::Primary) { head_ = true; prole_ = r; return *this; }                      // solid triangle that points at the scale from inside; the name stands in the middle
+    EngineGauge& arrow(Role r = Role::Primary, int tip = 0) { head_ = true; prole_ = r; tip_ = int16_t(tip); return *this; }   // solid triangle that points at the scale from inside; the name stands in the middle. tip: per mille of the radius, 0 = at the band
+    EngineGauge& shadow(Shadow k = Shadow::Edge) { shadow_ = k; return *this; }                                 // dark border or shadow behind the pointer, sets it off from the band
     EngineGauge& band(int width) { band_ = int16_t(width); return *this; }                                      // width of the coloured sections, per mille of the radius; negative: inside the scale line; 0 = as the line
     EngineGauge& face(bool on = true) { face_ = on; return *this; }                                             // filled black dial with a rim, closed by a straight edge below the value; for a coloured background
     EngineGauge& zone(float a, float b, Role r) { return zone(Zone{a, b, r}); }
@@ -35,6 +36,7 @@ public:
         return *this;
     }
     EngineGauge& framed(bool on = true) { boxed_ = on; if (!on) drum_.outline(false); return *this; }
+    EngineGauge& corner(int k) { corner_ = int16_t(k); return *this; }                                          // of the value box: 0 sharp ... 1000 fully round
     EngineGauge& digits(float right, float down, float size = 0) { shift_.set(right, down, size); return *this; }   // moves and resizes the number, see DigitShift
     EngineGauge& values(Role r) { vrole_ = r; return *this; }
     EngineGauge& drum(Drum d) { drum_ = d; has_drum_ = true; return *this; }                                    // rolling digits in the value box
@@ -63,7 +65,8 @@ private:
     int nums_ = 0, zones_ = 0, marks_ = 0, dec_ = 0, ndec_ = 0;
     int16_t cx_ = 500, cy_ = 500, cr_ = 420, bx_ = 0, by_ = 0, bw_ = 0, bh_ = 0, p0_ = 0, p1_ = 1080;
     Role ring_ = Role::Primary, prole_ = Role::Normal, vrole_ = Role::Normal;
-    int16_t band_ = 0;
+    int16_t band_ = 0, tip_ = 0, corner_ = 0;
+    Shadow shadow_ = Shadow::None;
     bool wedge_ = false, boxed_ = false, has_drum_ = false, auto_ = false, fixed_ = false, hidden_ = false, head_ = false, face_ = false;
     Vec c_{0, 0};
 };
@@ -95,6 +98,8 @@ public:
     FlatGauge& unit(const char* t) { unit_ = t; return *this; }
     FlatGauge& readout(bool on = true, int decimals = 0, Role r = Role::Primary) { shown_ = on; dec_ = decimals; vrole_ = r; return *this; }
     FlatGauge& pointer(Role r) { prole_ = r; return *this; }
+    FlatGauge& shadow(Shadow k = Shadow::Edge) { shadow_ = k; return *this; }    // behind the markers
+    FlatGauge& thick(int percent) { thick_ = int16_t(percent); return *this; }    // of the line, 100 = as designed
     Vec natural() const override { return {16, in_[1] ? step_ > 0 ? 5.7f : 4.7f : step_ > 0 && label ? 4.1f : 3.1f}; }
     void layout(const Style&, Report&) override;
     void latch(uint32_t, const Style&) override;
@@ -109,6 +114,8 @@ private:
     Zone zone_[6], lim_[4];
     int zones_ = 0, limits_ = 0, dec_ = 0;
     Role prole_ = Role::Primary, vrole_ = Role::Primary;
+    Shadow shadow_ = Shadow::None;
+    int16_t thick_ = 100;
     bool shown_ = true;
 };
 
@@ -148,6 +155,7 @@ public:
     StripGauge& zone(Zone z) { if (zones_ < 6) zone_[zones_++] = z; return *this; }
     StripGauge& limit(float v, Role r) { if (limits_ < 4) lim_[limits_++] = {v, v, r}; return *this; }
     StripGauge& arrow(Role r) { arrow_ = true; prole_ = r; return *this; }
+    StripGauge& shadow(Shadow k = Shadow::Edge) { shadow_ = k; return *this; }   // behind the triangle
     StripGauge& readout(Value where, int decimals = 0, Role r = Role::Primary) { where_ = where; dec_ = decimals; vrole_ = r; return *this; }
     StripGauge& framed(bool on = true) { outline_ = on; return *this; }   // without this call: a frame beside the scale, none below it
     Vec natural() const override { return where_ == Value::Left || where_ == Value::Right ? Vec{7, 6} : Vec{5, 10}; }
@@ -164,6 +172,7 @@ private:
     Role prole_ = Role::Primary, vrole_ = Role::Primary;
     bool boxed() const { return outline_ < 0 ? where_ == Value::Left || where_ == Value::Right : outline_ > 0; }
     Value where_ = Value::None;
+    Shadow shadow_ = Shadow::None;
     int8_t outline_ = -1;   // -1: as designed
     bool arrow_ = false;
 };
@@ -227,6 +236,7 @@ public:
     SketchOf& when(const bool& shown) { this->last().on = &shown; return *this; }
     template <class U> SketchOf& when_below(Signal<U>& v, float limit) { E& e = this->last(); e.in.s = &v; e.limit = limit; e.cond = true; return *this; }
     SketchOf& caution_below(float limit) { this->last().limit = limit; this->last().low = true; return *this; }
+    SketchOf& rounded(int percent) { this->last().dec = int8_t(clamp(percent, 0, 100)); return *this; }   // corners of a box, an area or a tile, 100 = fully round
     SketchOf& plus() { this->last().plus = true; return *this; }     // "+15"
     Vec natural() const override { return {40, 40}; }
 private:

@@ -173,6 +173,7 @@ void draw_failure(Canvas& c, const Style& s, Rect r, State st, float text_h);
 inline bool covers(Rect b, Vec p, float half_w, float half_h) { return p.x + half_w > float(b.x) && p.x - half_w < float(b.right()) && p.y + half_h > float(b.y) && p.y - half_h < float(b.bottom()); }
 Vec dodge(Rect b, Vec p, float half_w, float half_h, float gap, Rect room);   // centre of a text that makes way for moved digits: the nearest free place around them
 void draw_window(Canvas& c, const Style& s, Rect b, bool framed);   // empty background for digits, with or without a frame
+inline float shadow_px(const Style& s) { return max(1.0f, s.arc(4)); }        // width of the dark border behind a pointer
 inline bool solid_digits(const Style& s) { return !s.opt->clear_black; }   // round gauges: does the number block cover scale and pointer?
 void draw_zone_shape(Canvas& c, Vec centre, float r, float width, float d0, float d1, Role role);
 
@@ -206,6 +207,7 @@ public:
     Dial& digits(float right, float down, float size = 0) { shift_.set(right, down, size); return *this; }   // moves and resizes the number, see DigitShift
     Dial& framed(bool on = true) { framed_ = on; drum_.outline(on); return *this; }                          // frame around the number
     Dial& numerals_inside() { inside_pref_ = true; return *this; }
+    Dial& shadow(Shadow k = Shadow::Edge) { shadow_ = k; return *this; }                                      // dark border or shadow behind the pointers
     Dial& min_max() { extremes_ = true; return *this; }           // small marks at the lowest and highest value since the start
 
     Vec natural() const override { return kind_ == Kind::Arc ? Vec{18, 11} : kind_ == Kind::Azimuth || kind_ == Kind::Card ? Vec{25, 25} : Vec{18, 18}; }
@@ -219,7 +221,7 @@ private:
     bool cyclic() const { return kind_ == Kind::Turns || kind_ == Kind::Azimuth || kind_ == Kind::Card; }
     float angle(float v) const;
     float mark_radius(float th, float step, bool inside) const;
-    void pointer(Canvas& c, float deg, float tip, float from, float body, float tip_w, Role role) const;
+    void pointer(Canvas& c, const Style& s, float deg, float tip, float from, float body, float tip_w, Role role) const;
     struct Spot { Vec label, number; bool pair; };   // centres; pair: name and number side by side
     Spot spot(const Style& s, float th) const;
     Input in_, in2_, bug_;
@@ -232,6 +234,7 @@ private:
     Drum drum_;
     float lowest_ = 1e20f, highest_ = -1e20f;
     DigitShift shift_;
+    Shadow shadow_ = Shadow::None;
     bool framed_ = false, has_drum_ = false, extremes_ = false, custom_ = false, has_red_ = false, readout_ = false, inside_pref_ = false, inside_ = false;
     int dec_ = 0;
     Vec c_{0, 0};
@@ -255,6 +258,7 @@ public:
     LinearScale& zone(float from, float to, Role role) { return zone(Zone{from, to, role}); }
     LinearScale& zone(Zone z) { if (sc_.zones < 6) sc_.zone[sc_.zones++] = z; return *this; }
     LinearScale& readout(int decimals = 0) { readout_ = true; dec_ = decimals; return *this; }
+    LinearScale& shadow(Shadow k = Shadow::Edge) { shadow_ = k; return *this; }   // behind the pointer
     LinearScale& framed(bool on = true) { framed_ = on; return *this; }   // frame around the number
     Vec natural() const override { return vert_ ? Vec{8, 22} : Vec{24, 7}; }
     void layout(const Style&, Report&) override;
@@ -266,6 +270,7 @@ private:
     Digits digits_;
     const char* unit_;
     Scale sc_;
+    Shadow shadow_ = Shadow::None;
     bool vert_ = true, bar_ = false, readout_ = false, framed_ = false;
     int dec_ = 0;
     Rect line_;     // the scale axis: base line of the marks

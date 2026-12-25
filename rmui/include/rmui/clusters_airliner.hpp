@@ -91,19 +91,20 @@ inline CylinderBars cylinders(Data& v) {
 }
 inline Shape tank_column(Signal<Scalar>& s) { return Shape::rect(500).fill(Role::Advisory).line(Role::Primary, 1).follow(s, 0, 1000, Motion::Up).zone(0, 150, Role::Warning); }
 // Two propeller engines on a portrait display: round black dials, the value closes them at the bottom; flat scales with a marker for each engine.
-template <class U> RoundGauge twin(Signal<U>& s, const char* name, int dec = 0) { RoundGauge g{s, dec}; g.arc(255, 450).named(name); return g; }
-inline EngineGauge twin_itt(Signal<Celsius>& s) { return twin(s, "ITT\n^C").scale(0, 1000, 1000).zone(350, 800, Role::Normal).limit(810, Role::Warning, M::Inside).limit(900, Role::Warning, M::Inside); }
-inline EngineGauge twin_trq(Signal<Percent>& s) { return twin(s, "TRQ\n%").scale(0, 120, 120).zone(5, 98, Role::Normal).limit(100, Role::Warning, M::Inside).limit(112, Role::Warning, M::Inside); }
-inline EngineGauge twin_prop(Signal<Scalar>& s) { return twin(s, "PROP\nRPM").scale(0, 2600, 2600).zone(1300, 2250, Role::Normal).limit(2300, Role::Warning, M::Inside).limit(2500, Role::Warning, M::Inside); }
-inline EngineGauge twin_ng(Signal<Percent>& s) { return twin(s, "NG\n%", 1).scale(0, 110, 110).zone(60, 101, Role::Normal).limit(103, Role::Warning, M::Inside); }
-inline FlatGauge pair_flow(Data& v) { return FlatGauge{v.ff1}.second(v.ff2).scale(0, 6000, 1000).named("FF KG/H"); }
-inline FlatGauge pair_oil_p(Data& v) { return FlatGauge{v.oil_p1}.second(v.oil_p2).scale(0, 200).readout(true, 0, Role::Normal).zone(40, 80, Role::Caution).zone(80, 175, Role::Normal).limit(40, Role::Warning).limit(180, Role::Warning).named("OIL PSI"); }
-inline FlatGauge pair_oil_t(Data& v) { return FlatGauge{v.oil_t1}.second(v.oil_t2).scale(0, 125).readout(true, 0, Role::Normal).zone(30, 108, Role::Normal).limit(110, Role::Warning).named("OIL ^C"); }
+// The pointers reach into the band; their dark border keeps them apart from it.
+template <class U> RoundGauge twin(Signal<U>& s, const char* name, int dec = 0) { RoundGauge g{s, dec}; g.arc(255, 450).arrow(Role::Primary, 960).shadow().corner(300).named(name); return g; }
+inline EngineGauge twin_itt(Signal<Celsius>& s) { return twin(s, "ITT\n^C").scale(0, 1400, 1400).zone(310, 800, Role::Normal).limit(820, Role::Warning, M::Inside).limit(970, Role::Warning, M::Inside); }
+inline EngineGauge twin_trq(Signal<Scalar>& s) { return twin(s, "TRQ\nFT-LB").scale(0, 1600, 1600).zone(20, 1290, Role::Normal).limit(1320, Role::Warning, M::Inside).limit(1490, Role::Warning, M::Inside); }
+inline EngineGauge twin_prop(Signal<Scalar>& s) { return twin(s, "PROP\nRPM").scale(0, 2500, 2500).zone(1120, 2190, Role::Normal).limit(2230, Role::Warning, M::Inside).limit(2410, Role::Warning, M::Inside); }
+inline EngineGauge twin_ng(Signal<Percent>& s) { return twin(s, "NG\n%", 1).scale(0, 108, 108).zone(58, 99, Role::Normal).limit(101, Role::Warning, M::Inside); }
+inline FlatGauge pair_flow(Data& v) { return FlatGauge{v.pph1}.second(v.pph2).scale(0, 600, 100).shadow().thick(250).named("FF PPH"); }
+inline FlatGauge pair_oil_p(Data& v) { return FlatGauge{v.oil_p1}.second(v.oil_p2).scale(0, 200).readout(true, 0, Role::Normal).zone(40, 80, Role::Caution).zone(80, 175, Role::Normal).limit(40, Role::Warning).limit(180, Role::Warning).shadow().thick(250).named("OIL PSI"); }
+inline FlatGauge pair_oil_t(Data& v) { return FlatGauge{v.oil_t1}.second(v.oil_t2).scale(0, 125).readout(true, 0, Role::Normal).zone(30, 108, Role::Normal).limit(110, Role::Warning).shadow().thick(250).named("OIL ^C"); }
 // Disc that stands still while both propellers run at the same speed and turns towards the faster one.
 inline void prop_sync(Frame& d, Rect r, Signal<Degrees>& angle) {
     d.add(Shape::oval().fill(Role::Background).line(Role::Secondary, 1).at(r));
-    for (int i = 0; i < 3; ++i)
-        d.add(PathOf<6>{500, 500, 260, 84, 376, 36, 500, 20, 624, 36, 740, 84}.closed().fill(Role::Primary).no_line().turned(float(i) * 120).follow(angle, -360, 360, Motion::Turn, -360, 360).at(r));
+    for (int i = 0; i < 4; ++i)
+        d.add(PathOf<6>{500, 500, 316, 57, 407, 29, 500, 20, 593, 29, 684, 57}.closed().fill(Role::Primary).no_line().turned(float(i) * 90).follow(angle, -360, 360, Motion::Turn, -360, 360).at(r));
 }
 template <class U> EngineGauge b737(Signal<U>& s, int dec) { return EngineGauge{s}.dial(400, 490, 285).arc(90, 300).values(Role::Primary).pointer(0, 1000, Role::Primary).readout(dec, 420, 60, 540, 260); }
 inline EngineGauge b737_n1(Signal<Percent>& s, Signal<Percent>& reference) { return b737(s, 1).scale(0, 105, 10).numerals(10, 0, 20, 40, 60, 80, 100).limit(101, Role::Caution).limit(105, Role::Warning).bug(reference, Role::Normal, M::Vee).drum(Drum{3, 1}.bare()); }
@@ -475,45 +476,54 @@ inline void twin(Frame& d, Data& v) {   // two propeller engines on a portrait d
     Rect a = d.area();
     auto p = d.page(0);
     Sketch k;
-    k.at(a).fill(0, 0, 1000, 1000);
-    // Dark fields beside the dials: a message lights up on its tile, the others hold a name and a value.
+    k.at(a).fill(0, 0, 1000, 890).fill(0, 890, 1000, 110, Role::Background).line(0, 890, 1000, 890, Role::Secondary, 1);
+    // Dark fields beside the dials: a message lights up on its tile.
     auto message = [&](int side, int y, const char* t, int flag) {
         int x = side ? 862 : 8;
-        k.fill(x, y, 130, 34, Role::Background).text(x + 65, y + 17, t, Role::Secondary).tile(x, y, 130, 34, t, Role::Advisory).when(v.tile[flag + side]);
+        k.fill(x, y, 130, 34, Role::Background).rounded(25).text(x + 65, y + 17, t, Role::Secondary).tile(x, y, 130, 34, t, Role::Advisory).rounded(25).when(v.tile[flag + side]);
     };
-    for (int i = 0; i < 2; ++i) { message(i, 4, "IGN", 0); message(i, 280, "BETA", 2); message(i, 417, "START", 4); }
-    k.fill(396, 425, 208, 34, Role::Background).clock(592, 442, v.local);
-    auto card = [&](int x, int y, int h) { k.fill(x, y, 236, h, Role::Background).box(x, y, 236, h, Role::Secondary); };
-    card(6, 572, 142); card(6, 752, 116); card(758, 582, 116); card(758, 752, 116);
-    k.fill(254, 556, 492, 316, Role::Background).box(254, 556, 492, 316, Role::Secondary)
+    for (int i = 0; i < 2; ++i) {
+        message(i, 4, "IGN", 0); message(i, 280, "BETA", 2); message(i, 417, "START", 4);
+        k.fill(i ? 506 : 386, 425, 108, 34, Role::Background).rounded(25).text(i ? 560 : 440, 442, "--:--", Role::Secondary);   // starter timers, not running
+    }
+    auto card = [&](int x, int y, int h, bool key) { k.fill(x, y, 236, h, Role::Background).rounded(10); if (key) k.box(x, y, 236, h, Role::Secondary).rounded(10); };
+    card(6, 572, 142, false); card(6, 752, 116, true); card(758, 582, 116, true); card(758, 752, 116, true);
+    k.line(16, 642, 232, 642, Role::Shade, 1).fill(254, 556, 492, 316, Role::Background).rounded(6).line(274, 676, 726, 676, Role::Shade, 1).line(274, 774, 726, 774, Role::Shade, 1)
         .text(124, 594, "1 ALT 2").value(82, 624, v.amps, 0, Role::Primary).text(88, 624, "A", Role::Primary, HAlign::Left).value(204, 624, v.amps2, 0, Role::Primary).text(210, 624, "A", Role::Primary, HAlign::Left)
-        .text(124, 662, "BUS").value(150, 692, v.volts, 1, Role::Primary).text(158, 692, "V", Role::Primary, HAlign::Left)
+        .text(124, 664, "BUS").value(150, 692, v.volts, 1, Role::Primary).text(158, 692, "V", Role::Primary, HAlign::Left)
         .text(124, 778, "RANGE").value(140, 830, v.range_nm, 0, Role::Primary, HAlign::Right, 1.5f).text(152, 830, "NM", Role::Primary, HAlign::Left)
-        .text(876, 608, "FUEL USED").value(890, 660, v.fuel_used, 0, Role::Primary, HAlign::Right, 1.5f).text(902, 660, "KG", Role::Primary, HAlign::Left)
-        .text(876, 778, "FUEL REM").value(928, 830, v.fob, 0, Role::Primary, HAlign::Right, 1.5f).text(936, 830, "KG", Role::Primary, HAlign::Left);
+        .text(876, 608, "FUEL USED").value(870, 660, v.gal_used, 0, Role::Primary, HAlign::Right, 1.5f).text(882, 660, "GAL", Role::Primary, HAlign::Left)
+        .text(876, 772, "EST FUEL").text(876, 796, "REMAINING").value(890, 840, v.gal_left, 0, Role::Primary, HAlign::Right, 1.5f).text(902, 840, "GAL", Role::Primary, HAlign::Left);
     p.add(k);
     for (int i = 0; i < 2; ++i) {
         int x = i ? 616 : 116;
         p.add(gauge::twin_itt(i ? v.egt2 : v.egt).at(pm(a, x, 3, 268, 134)));
-        p.add(gauge::twin_trq(i ? v.torque2 : v.torque).at(pm(a, x, 140, 268, 134)));
+        p.add(gauge::twin_trq(i ? v.trq2 : v.trq1).at(pm(a, x, 140, 268, 134)));
         p.add(gauge::twin_prop(i ? v.prop2 : v.prop).at(pm(a, x, 277, 268, 134)));
         p.add(gauge::twin_ng(i ? v.rpm2 : v.rpm1).at(pm(a, x, 414, 268, 134)));
     }
     SketchOf<24> f;   // in front of the dials
     f.at(a);
-    auto field = [&](int x, int y, const char* t) { f.fill(x, y, 166, 31, Role::Background).text(x + 6, y + 16, t, Role::Primary, HAlign::Left); return x + 160; };
+    auto field = [&](int x, int y, const char* t) {
+        f.fill(x, y, 166, 31, Role::Background).rounded(30).box(x, y, 166, 31, Role::Secondary).rounded(30).text(x + 10, y + 16, t, Role::Primary, HAlign::Left);
+        return x + 156;
+    };
     f.value(field(2, 108, "SAT"), 124, v.sat, 0, Role::Primary).value(field(2, 519, "OAT"), 535, v.tat, 0, Role::Primary);
     for (int i = 0; i < 2; ++i) {
         int x = i ? 832 : 2;
         f.value(field(x, 245, "SHP"), 261, i ? v.shp2 : v.shp1, 0, Role::Primary);
-        f.value(field(x, 382, "PWR"), 398, i ? v.power2 : v.power1, 0, Role::Primary);
+        f.value(field(x, 382, "%PWR"), 398, i ? v.power2 : v.power1, 0, Role::Primary);
     }
     p.add(f);
     gauge::prop_sync(d, pm(a, 442, 308, 116, 70), v.sync);
     p.add(gauge::pair_flow(v).at(pm(a, 264, 562, 472, 116)));
     p.add(gauge::pair_oil_p(v).at(pm(a, 264, 682, 472, 92)));
     p.add(gauge::pair_oil_t(v).at(pm(a, 264, 776, 472, 92)));
-    p.add(SoftKeys{SoftKeys::Edge::Bottom}.key("MENU").active(v.softkey).at(pm(a, 330, 900, 340, 90)));
+    KeyPanel menu{v.softkey};
+    p.add(menu.lamps(false).key("", 0, 0, 1000, 1000, 0).at(pm(a, 332, 898, 150, 96)));
+    p.add(SketchOf<8>{}.at(pm(a, 332, 898, 150, 96)).fill(200, 90, 600, 480, Role::Advisory).rounded(10).text(500, 790, "MENU")
+              .line(340, 200, 740, 200, Role::OnAlert).line(340, 330, 740, 330, Role::OnAlert).line(340, 460, 740, 460, Role::OnAlert)
+              .fill(240, 170, 50, 60, Role::OnAlert).fill(240, 300, 50, 60, Role::OnAlert).fill(240, 430, 50, 60, Role::OnAlert));
 }
 //[/twin]
 

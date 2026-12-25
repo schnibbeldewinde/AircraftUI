@@ -432,14 +432,14 @@ void Dial::latch(uint32_t now, const Style& s) {
 }
 
 // Tapered tip of 40 degrees, flat end as wide as a minor mark (1472H 5.2.4.8.8), body after MS33585.
-void Dial::pointer(Canvas& c, float deg, float tip, float from, float body, float tip_w, Role role) const {
+void Dial::pointer(Canvas& c, const Style& s, float deg, float tip, float from, float body, float tip_w, Role role) const {
     float sh = tip - (body - tip_w) / 2 / 0.364f;
     if (sh < from) { sh = from + (tip - from) * 0.5f; }
     Vec d = polar({0, 0}, 1, deg), n{-d.y, d.x};
     auto at = [&](float r, float w) { return Vec{c_.x + d.x * r + n.x * w / 2, c_.y + d.y * r + n.y * w / 2}; };
     float bw = body * 0.6f;
     Vec p[6] = {at(tip, tip_w), at(sh, body), at(from, bw), at(from, -bw), at(sh, -body), at(tip, -tip_w)};
-    c.polygon(p, 6, role);
+    c.polygon(p, 6, role, shadow_, shadow_px(s));
 }
 
 // Texts keep to the free lower gap of a part circle, otherwise above and below the hub.
@@ -544,9 +544,9 @@ void Dial::draw(Canvas& c, const Style& s) const {
             Vec p[3] = {{c_.x, c_.y - base + q * 1.2f}, {c_.x - q * 0.6f, c_.y - base + q * 2.2f}, {c_.x + q * 0.6f, c_.y - base + q * 2.2f}};
             c.polygon(p, 3, Role::Command);
         } else {
-            if (turn2_ > 0) pointer(c, in_.value() / turn2_ * 360, tip * 0.6f, from, body * 1.9f, tw * 1.5f, Role::Primary);
-            if (in2_.ok()) pointer(c, angle(in2_.value()), tip * 0.72f, from, body * 1.7f, tw, Role::Command);
-            pointer(c, angle(in_.value()), tip, from, body, tw, Role::Primary);
+            if (turn2_ > 0) pointer(c, s, in_.value() / turn2_ * 360, tip * 0.6f, from, body * 1.9f, tw * 1.5f, Role::Primary);
+            if (in2_.ok()) pointer(c, s, angle(in2_.value()), tip * 0.72f, from, body * 1.7f, tw, Role::Command);
+            pointer(c, s, angle(in_.value()), tip, from, body, tw, Role::Primary);
             if (kind_ != Kind::Arc) c.disc(c_, hub, Role::Primary);
         }
         if (number && has_drum_) {
@@ -661,8 +661,8 @@ void LinearScale::draw(Canvas& c, const Style& s) const {
         else { c.frame({line_.x, line_.y + iround(g), line_.w, iround(pw * 0.8f)}, 1, Role::Secondary); c.fill({iround(min(p, z)), line_.y + iround(g), max(1, iround(absf(p - z))), iround(pw * 0.8f)}, Role::Primary); }
     } else {
         float hw = pw * 0.36f, t = s.minor_w / 2;  // 40 degrees included angle
-        if (vert_) { Vec q[5] = {{ax + g, p - t}, {ax + pw, p - hw}, {ax + pw, p + hw}, {ax + g, p + t}, {ax + g, p}}; c.polygon(q, 4, Role::Primary); }
-        else { Vec q[4] = {{p - t, ay + g}, {p - hw, ay + pw}, {p + hw, ay + pw}, {p + t, ay + g}}; c.polygon(q, 4, Role::Primary); }
+        if (vert_) { Vec q[5] = {{ax + g, p - t}, {ax + pw, p - hw}, {ax + pw, p + hw}, {ax + g, p + t}, {ax + g, p}}; c.polygon(q, 4, Role::Primary, shadow_, shadow_px(s)); }
+        else { Vec q[4] = {{p - t, ay + g}, {p - hw, ay + pw}, {p + hw, ay + pw}, {p + t, ay + g}}; c.polygon(q, 4, Role::Primary, shadow_, shadow_px(s)); }
     }
     if (readout_ && digits_.init) {
         Number f;

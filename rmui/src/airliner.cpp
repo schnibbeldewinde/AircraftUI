@@ -24,6 +24,9 @@ static float split_text(Canvas* c, Vec p, const char* t, float th, Role role, fl
     return w;
 }
 
+// k: 0 sharp ... 1000 fully round
+static float corner_radius(Rect b, int k) { return float(min(b.w, b.h)) * float(k) / 2000; }
+
 static int lines_of(const char* t) { for (; *t; ++t) if (*t == '\n') return 2; return 1; }
 
 // ---- EngineGauge ----------------------------------------------------------------
@@ -148,10 +151,11 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
     Rect b{0, 0, 0, 0};
     if (box()) b = value_box(s, bth, grown);
     c.clip(bounds);
-    if (ok && wedge_) {
+    auto wedge = [&] {
         float a = angle(in_.value());
-        if (a > d0_ + 0.5f) c.ring(c_, -1, R_ - rw, d0_, a, Role::Shade);
-    }
+        if (ok && wedge_ && a > d0_ + 0.5f) c.ring(c_, -1, R_ - rw, d0_, a, Role::Shade);
+    };
+    if (!face_) wedge();
     if (face_) {   // the rim takes the place of the scale line; the dial ends with the field of the value
         int end = min(bounds.bottom(), box() ? max(b.bottom(), iround(c_.y)) : iround(c_.y + R_));
         c.clip_more({bounds.x, bounds.y, bounds.w, end - bounds.y});
@@ -159,6 +163,7 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         c.ring(c_, R_ - rw * 0.6f, R_, 0, 360, Role::Secondary);
         float down = float(end) - c_.y, half = down < R_ ? root(R_ * R_ - down * down) : 0;
         if (half > 0) c.line({c_.x - half, float(end) - rw * 0.3f}, {c_.x + half, float(end) - rw * 0.3f}, rw * 0.6f, Role::Secondary);
+        wedge();     // on the dial, not below it
         c.clip(bounds);
     } else
     c.ring(c_, R_ - rw, R_, d0_, d1_, ring_);
@@ -208,16 +213,22 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
     if (ok) {
         float a = angle(in_.value());
         if (head_) {   // at least 14' long, so that it stays readable on small dials
-            float tip = min(outer - bw * 0.8f, R_ - rw) - 1, q = max(R_ * 0.26f, s.arc(14));
+            float tip = tip_ > 0 ? min(R_ * float(tip_) / 1000, R_ - 1) : min(outer - bw * 0.8f, R_ - rw) - 1, q = max(R_ * 0.26f, s.arc(14));
             Vec back = polar(c_, tip - q, a), side = polar({0, 0}, q * 0.42f, a + 90), p[3] = {polar(c_, tip, a), {back.x + side.x, back.y + side.y}, {back.x - side.x, back.y - side.y}};
-            c.polygon(p, 3, state_role(prole_));
-        } else
-        c.line(polar(c_, R_ * float(p0_) / 1000, a), polar(c_, R_ * float(p1_) / 1000, a), max(2.0f, rw * 1.2f), state_role(prole_));
+            c.polygon(p, 3, state_role(prole_), shadow_, shadow_px(s));
+        } else {
+            float r0 = R_ * float(p0_) / 1000, r1 = R_ * float(p1_) / 1000, lw = max(2.0f, rw * 1.2f), e = shadow_px(s);
+            Vec p = polar(c_, r0, a), q = polar(c_, r1, a);
+            if (shadow_ == Shadow::Edge) c.line(polar(c_, r0 - e, a), polar(c_, r1 + e, a), lw + 2 * e, Role::OnAlert);
+            if (shadow_ == Shadow::Drop) c.line({p.x + e, p.y + e * 1.5f}, {q.x + e, q.y + e * 1.5f}, lw, Role::OnAlert);
+            c.line(p, q, lw, state_role(prole_));
+        }
     }
     if (box()) {
         int fw = iround(max(1.0f, s.arc(3)));
-        if ((boxed_ || moved) && solid_digits(s)) c.fill(b, Role::Background);      // moved digits may lie on the scale or the pointer
-        if (boxed_) c.frame(b, fw, vrole_ == Role::Primary ? Role::Primary : Role::Secondary);
+        float round = boxed_ ? corner_radius(b, corner_) : 0;
+        if ((boxed_ || moved) && solid_digits(s)) c.round_rect(b, round, 0, Role::Background);      // moved digits may lie on the scale or the pointer
+        if (boxed_) c.round_rect(b, round, float(fw), vrole_ == Role::Primary ? Role::Primary : Role::Secondary);
         float xr = float(b.right()) - (grown ? bth * 0.25f + float(boxed_ ? fw : 0) : bth * 0.35f);
         if (!ok) c.text({xr, b.cy()}, kLost, bth, Role::Caution, HAlign::Right);
         else if (has_drum_ && s.roll == Roll::Off && !s.roll_set) drum_.draw(c, s, xr, b.cy(), bth, state_role(vrole_), boxed_ ? b.inset(fw) : bounds, solid_digits(s));
@@ -307,11 +318,12 @@ void FlatGauge::draw(Canvas& c, const Style& s) const {
         if (label) c.text({float(bounds.x) + th * 0.2f, float(bounds.y) + th * (step_ > 0 ? 3.4f : 2.4f)}, label, th, Role::Primary, HAlign::Left);
     }
     auto X = [&](float v) { return L + (clamp(v, lo_, hi_) - lo_) / (hi_ - lo_) * (R - L); };
-    c.line({L, y}, {R, y}, w * 0.7f, Role::Primary);
+    float fat = max(0.1f, float(thick_) / 100);
+    c.line({L, y}, {R, y}, w * 0.7f * fat, Role::Primary);
     for (int i = 0; i < 2; ++i) { float x = i ? R : L; c.line({x, y - q * 0.35f}, {x, y + q * 0.35f}, w * 0.7f, Role::Primary); }
     for (int i = 0; i < zones_; ++i) {   // without colour the width tells the sections apart
         const Zone& z = zone_[i];
-        if (z.role != Role::Background) c.line({X(z.from), y}, {X(z.to), y}, w * (!s.shape ? 1.8f : z.role == Role::Warning ? 2.6f : z.role == Role::Caution ? 1.8f : 1.1f), z.role);
+        if (z.role != Role::Background) c.line({X(z.from), y}, {X(z.to), y}, w * (!s.shape ? max(1.8f, 0.7f * fat) : z.role == Role::Warning ? 2.6f : z.role == Role::Caution ? 1.8f : 1.1f), z.role);
     }
     for (int i = 0; i < limits_; ++i) if (lim_[i].role != Role::Background) c.line({X(lim_[i].from), y - q * 0.45f}, {X(lim_[i].from), y + q * 0.45f}, w * 1.3f, lim_[i].role);
     float widest = widest_number(lo_, hi_, digits_[0], 0, false, th * 0.8f) * 1.15f;
@@ -327,14 +339,14 @@ void FlatGauge::draw(Canvas& c, const Style& s) const {
     }
     for (int i = 0; i < (two ? 2 : 1); ++i) {
         if (!in_[i].ok()) continue;
-        float x = X(in_[i].value()), up = i ? 1.0f : -1.0f, tip = y + up * w * 0.5f;
+        float x = X(in_[i].value()), up = i ? 1.0f : -1.0f, tip = y + up * w * 0.5f * max(1.0f, 0.7f * fat);
         if (!two) {
             Vec p[3] = {{x, tip}, {x - q * 0.5f, tip - q}, {x + q * 0.5f, tip - q}};
-            c.polygon(p, 3, prole_);
+            c.polygon(p, 3, prole_, shadow_, shadow_px(s));
         } else {        // a small house with the letter of the side
             float a = q * 0.45f, foot = tip + up * q * 0.3f, end = tip + up * (q * 1.1f);
             Vec p[5] = {{x, tip}, {x + a, foot}, {x + a, end}, {x - a, end}, {x - a, foot}};
-            c.polygon(p, 5, prole_);
+            c.polygon(p, 5, prole_, shadow_, shadow_px(s));
             c.text({x, (foot + end) / 2}, i ? "R" : "L", q * 0.7f, Role::OnAlert);
         }
     }
@@ -444,10 +456,16 @@ void StripGauge::draw(Canvas& c, const Style& s) const {
         Vec p[3] = {{x0, y}, {x0 + side * q * 0.8f, y - q * 0.55f}, {x0 + side * q * 0.8f, y + q * 0.55f}};
         if (arrow_) {
             float lw = max(1.2f, w * 0.4f);
-            c.line({x0, y}, {x0 + side * q * 1.7f, y}, lw, prole_);
-            c.line(p[0], p[1], lw, prole_); c.line(p[0], p[2], lw, prole_);
+            auto arrow = [&](float by, float width, Role r) {
+                Vec to[3] = {{x0 + side * q * 1.7f, y}, p[1], p[2]};
+                for (Vec v : to) c.line({x0 + by, y + by * 1.5f}, {v.x + by, v.y + by * 1.5f}, width, r);
+            };
+            float e = shadow_px(s);
+            if (shadow_ == Shadow::Edge) arrow(0, lw + 2 * e, Role::OnAlert);
+            if (shadow_ == Shadow::Drop) arrow(e, lw, Role::OnAlert);
+            arrow(0, lw, prole_);
         } else {
-            c.polygon(p, 3, prole_);
+            c.polygon(p, 3, prole_, shadow_, shadow_px(s));
         }
     }
     if (where_ == Value::None) { if (!in_.ok()) draw_failure(c, s, bounds, in_.v.state, th); return; }
@@ -568,16 +586,16 @@ void SketchCore::draw(Canvas& c, const Style& s) const {
             }
             case Kind::Line: if (e.dec > 0) c.line(p, pt(e.w, e.h), hair * float(e.dec), e.role); break;
             case Kind::Box:
-                if (!e.plus) c.frame(b, iround(hair), e.role);
+                if (!e.plus) c.round_rect(b, corner_radius(b, e.dec * 10), float(iround(hair)), e.role);
                 if (e.t) {   // the title interrupts the upper edge
                     float w = Canvas::text_width(e.t, base) + base * 0.6f;
                     c.fill({iround(b.cx() - w / 2), b.y - 1, iround(w), iround(hair) + 2}, Role::Background);
                     c.text({b.cx(), float(b.y)}, e.t, base, e.role);
                 }
                 break;
-            case Kind::Fill: c.fill(b, e.role); break;
+            case Kind::Fill: c.round_rect(b, corner_radius(b, e.dec * 10), 0, e.role); break;
             case Kind::Tile:
-                c.fill(b, e.role);
+                c.round_rect(b, corner_radius(b, e.dec * 10), 0, e.role);
                 split_text(&c, {b.cx(), b.cy()}, e.t, base, Role::OnAlert, float(b.w) - 2, float(b.h));
                 break;
             case Kind::Arrow: {

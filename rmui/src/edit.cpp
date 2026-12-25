@@ -108,6 +108,7 @@ void Dial::edit(Editor& e) {
     e(Prop::Signal, in_); e(Prop::Command, bug_); e(Prop::Label, label);
     if (kind_ == Kind::Turns) e(Prop::High, turn_);
     else if (!cyclic()) edit_scale(e, sc_);
+    if (kind_ != Kind::Card) e(Prop::Shadow, shadow_);     // the triangle of a turning card has nothing behind it
     e.group(Group::Digits);
     int dec = has_drum_ ? drum_.decimals() : dec_, was = dec;
     bool frame = framed_;
@@ -119,7 +120,7 @@ void Dial::edit(Editor& e) {
 void LinearScale::edit(Editor& e) {
     e.group(Group::Scale);
     e(Prop::Signal, in_); e(Prop::Label, label); edit_scale(e, sc_);
-    e(Prop::Bar, bar_); e(Prop::Readout, readout_); edit_decimals(e, dec_); e(Prop::Framed, framed_);
+    e(Prop::Bar, bar_); e(Prop::Shadow, shadow_); e(Prop::Readout, readout_); edit_decimals(e, dec_); e(Prop::Framed, framed_);
     e.zones(sc_.zone, sc_.zones, 6, sc_.lo, sc_.hi);
 }
 void Tape::edit(Editor& e) {
@@ -204,7 +205,7 @@ void EngineGauge::edit(Editor& e) {
     if (mode != old) { auto_ = mode == 2; if (mode == 0) nums_ = 0; }
     e(Prop::Unit, div_);
     if (!(absf(div_) > 1e-6f)) div_ = 1;
-    e(Prop::Wedge, wedge_); e(Prop::Arrow, head_); e(Prop::Filled, face_); e(Prop::PointerColor, prole_); e(Prop::RingColor, ring_); e(Prop::Weight, band_);
+    e(Prop::Wedge, wedge_); e(Prop::Arrow, head_); e(Prop::Filled, face_); e(Prop::PointerColor, prole_); e(Prop::RingColor, ring_); e(Prop::Weight, band_); e(Prop::Shadow, shadow_);
     band_ = int16_t(clamp(int(band_), -900, 900));
     e.group(Group::Digits);
     bool shown = !hidden_, frame = boxed_;
@@ -212,7 +213,7 @@ void EngineGauge::edit(Editor& e) {
     int dec = has_drum_ ? drum_.decimals() : dec_, was = dec;
     edit_decimals(e, dec);
     if (dec != was || range) { dec_ = dec; if (has_drum_) drum_.format(places(lo_, hi_), dec_); }
-    e(Prop::Framed, frame); shift_.edit(e); e(Prop::ValueColor, vrole_);
+    e(Prop::Framed, frame); shift_.edit(e); e(Prop::ValueColor, vrole_); e(Prop::Corner, corner_); corner_ = int16_t(clamp(int(corner_), 0, 1000));
     if (frame != boxed_) framed(frame);
     for (int i = 0; i < kMarks; ++i) {
         Limit& m = mark_[i];
@@ -226,7 +227,7 @@ void EngineGauge::edit(Editor& e) {
     e.zones(zone_, zones_, 6, lo_, hi_);
     e.group(Group::Frame);
     e(Prop::AngleFrom, d0_); e(Prop::AngleTo, d1_); e(Prop::CenterX, cx_); e(Prop::CenterY, cy_); e(Prop::Radius, cr_);
-    e(Prop::PointerFrom, p0_); e(Prop::PointerTo, p1_); e(Prop::X, bx_); e(Prop::Y, by_); e(Prop::W, bw_); e(Prop::H, bh_);
+    e(Prop::PointerFrom, p0_); e(Prop::PointerTo, head_ ? tip_ : p1_); e(Prop::X, bx_); e(Prop::Y, by_); e(Prop::W, bw_); e(Prop::H, bh_);
 }
 void FlatGauge::edit(Editor& e) {
     e.group(Group::Strip);
@@ -235,7 +236,8 @@ void FlatGauge::edit(Editor& e) {
     float lo = lo_, hi = hi_;
     e(Prop::Low, lo_); e(Prop::High, hi_); e(Prop::Step, step_);
     if (lo != lo_ || hi != hi_) stretch(zone_, zones_, lo, hi, lo_, hi_);
-    e(Prop::Readout, shown_); edit_decimals(e, dec_); e(Prop::ValueColor, vrole_); e(Prop::PointerColor, prole_);
+    e(Prop::Readout, shown_); edit_decimals(e, dec_); e(Prop::ValueColor, vrole_); e(Prop::PointerColor, prole_); e(Prop::Shadow, shadow_);
+    e(Prop::Weight, thick_); thick_ = int16_t(clamp(int(thick_), 10, 1000));
     for (int i = 0; i < 4; ++i) {
         Zone& m = lim_[i];
         Zone old = m;
@@ -267,7 +269,7 @@ void StripGauge::edit(Editor& e) {
     bool frame = boxed(), was = frame;
     e(Prop::Framed, frame);
     if (frame != was) framed(frame);
-    e(Prop::ValueColor, vrole_); e(Prop::Arrow, arrow_); e(Prop::PointerColor, prole_);
+    e(Prop::ValueColor, vrole_); e(Prop::Arrow, arrow_); e(Prop::PointerColor, prole_); e(Prop::Shadow, shadow_);
     for (int i = 0; i < 4; ++i) {
         Zone& m = lim_[i];
         Zone old = m;
@@ -307,7 +309,7 @@ void SketchCore::edit(Editor& e) {
             if (s != q.in.s) q.cond = true;
         }
         e(Prop::X, q.x); e(Prop::Y, q.y);
-        if (area) { e(Prop::W, q.w); e(Prop::H, q.h); }
+        if (area) { e(Prop::W, q.w); e(Prop::H, q.h); int k = q.dec * 10; e(Prop::Corner, k); q.dec = int8_t(clamp(k, 0, 1000) / 10); }
         if (line) { e(Prop::X2, q.w); e(Prop::Y2, q.h); }
     }
 }

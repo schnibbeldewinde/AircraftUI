@@ -94,7 +94,7 @@ const PROP_DE = {
   Degrees: "Sichtbare Grad", Lamps: "Lampen", Value: "Wert beim Drücken", Text: "Text", Action: "Handlung", Result: "Text, wenn erledigt", Color: "Farbe", Flag: "Schalter", Size: "Schriftgröße, Faktor", Align: "Ausrichtung", Weight: "Strichstärke", Direction: "Richtung", Upright: "Senkrechte Leitung",
   AngleFrom: "Winkel von", AngleTo: "Winkel bis", CenterX: "Mitte X, ‰", CenterY: "Mitte Y, ‰", Radius: "Radius, ‰", X: "X, ‰", Y: "Y, ‰", W: "Breite, ‰", H: "Höhe, ‰", X2: "Ende X, ‰", Y2: "Ende Y, ‰",
   Items: "Anzahl", Sweep: "Strahl", Places: "Stellen", Target: "Taste schreibt in", Range: "Reichweite", Seconds: "Sekunden", Normal: "Normalwert", Grid: "Gitter", Stacked: "Gestapelt", Histogram: "Histogramm", Segments: "Segmentschrift", Columns: "Spalten", Edge: "Displayrand",
-  Alert: "Alarm", Level: "Stufe", Look: "Aussehen", Unlit: "Dunkle Felder zeigen", Filled: "Gefüllt", FillColor: "Füllfarbe", Lined: "Umriss", Dashed: "Gestrichelt", Corner: "Ecken rund, ‰", Closed: "Geschlossen", Smooth: "Geglättet", Head: "Pfeilspitze", Motion: "Wirkung", Angle: "Gedreht, °",
+  Alert: "Alarm", Level: "Stufe", Look: "Aussehen", Unlit: "Dunkle Felder zeigen", Filled: "Gefüllt", FillColor: "Füllfarbe", Lined: "Umriss", Dashed: "Gestrichelt", Corner: "Ecken rund, ‰", Closed: "Geschlossen", Smooth: "Geglättet", Head: "Pfeilspitze", Motion: "Wirkung", Shadow: "Schatten hinter dem Zeiger", Angle: "Gedreht, °",
   ShownBy: "Sichtbar nach Signal", ShownBelow: "sichtbar unter",
 };
 const GROUP_DE = { Gauge: "Anzeige", Strip: "Kurzskala", Tape: "Band", Horizon: "Horizont", Compass: "Kompass", Scale: "Skala", Zone: "Bereich", Limit: "Marke", Frame: "Geometrie", Caption: "Text", Digits: "Ziffernblock", Number: "Zahl", Clock: "Uhr", Line: "Linie", Box: "Rahmen", Area: "Fläche", Tile: "Meldefeld", Arrow: "Pfeil", Valve: "Ventil", List: "Liste", Row: "Zeile", Keys: "Tasten", Key: "Taste", Alerts: "Meldungen", Alert: "Meldung", Shape: "Form", Point: "Punkt", Lamp: "Lampe", Chart: "Diagramm", Map: "Karte", Part: "Teil" };
@@ -106,6 +106,7 @@ const CHOICES = {   // German words, C++ names
   Direction: [["Oben", "Rechts", "Unten", "Links"], "ArrowSymbol::Dir::", ["Up", "Right", "Down", "Left"]],
   Edge: [["Links", "Rechts", "Oben", "Unten"], "SoftKeys::Edge::", ["Left", "Right", "Top", "Bottom"]], Level: [["Warnung", "Vorsicht", "Hinweis"], "Level::", ["Warning", "Caution", "Advisory"]],
   Look: [["nach Stufe", "Fläche", "Rahmen", "nur Text"], "Look::", ["Level", "Filled", "Framed", "Plain"]],
+  Shadow: [["ohne", "dunkler Rand", "Schlagschatten"], "Shadow::", ["None", "Edge", "Drop"]],
   Motion: [["nur Farbe", "Füllstand nach oben", "Füllstand nach rechts", "dreht sich", "Bogen wächst", "wandert senkrecht", "wandert waagerecht"], "Motion::", ["None", "Up", "Right", "Turn", "Sweep", "MoveY", "MoveX"]],
 };
 const T = { Signal: 0, Text: 1, Number: 2, Whole: 3, Switch: 4, Color: 5, Flag: 6, Choice: 7, Variable: 8 };
@@ -338,7 +339,7 @@ function displayTab() {
   const change = (i, x) => { const n = panelNow(); n[i] = x; if (i === 4) n[6] = x === 5 && n[0] <= 256 ? 1 : 0; setPanel(n); };
   const out = [el("h2", {}, "Hardware"),
     row("Vorlage", (() => { const s = el("select", { onchange: e => { if (e.target.value !== "") setPanel(PANELS[+e.target.value].slice(1)); } }, el("option", { value: "" }, "Eigenes Display"), ...PANELS.map((p, i) => el("option", { value: i }, p[0]))); s.value = known < 0 ? "" : known; return s; })()),
-    row("Pixel", el("span", { class: "pair" }, number(v[0], x => change(0, x), { min: 16, max: 1024, "aria-label": "Breite in Pixeln" }), "×", number(v[1], x => change(1, x), { min: 16, max: 768, "aria-label": "Höhe in Pixeln" }))),
+    row("Pixel", el("span", { class: "pair" }, number(v[0], x => change(0, x), { min: 16, max: 1024, "aria-label": "Breite in Pixeln" }), "×", number(v[1], x => change(1, x), { min: 16, max: 1024, "aria-label": "Höhe in Pixeln" }))),
     row("Aktive Fläche, mm", el("span", { class: "pair" }, number(v[2], x => change(2, x), { step: 0.1, "aria-label": "Breite in mm" }), "×", number(v[3], x => change(3, x), { step: 0.1, "aria-label": "Höhe in mm" }))),
     row("Pixelformat", select(FORMATS, v[4], x => change(4, x))), row("Bus", select(BUSES, v[7], x => change(7, x))), row("Takt, MHz", number(v[8] / 1e6, x => change(8, x * 1e6), { step: 0.1, min: 0.1 })),
     el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!v[5], onchange: e => change(5, +e.target.checked) }), "Rundes Display"),
@@ -891,6 +892,7 @@ function propTab(e, list) {
     const fields = s.list.map((q, k) => {
       const same = s.list.filter(x => x.name === q.name).length > 1, nth = seen[q.name] = (seen[q.name] || 0) + 1;
       const own_word = s.g === "Gauge" ? { Arrow: "Dreieck statt Linie", Filled: "Schwarze Scheibe mit Rand", Weight: "Farbband, ‰ des Radius (− innen)" }[q.name]
+        : s.g === "Frame" && q.name === "PointerTo" ? "Zeiger bis, ‰ (Dreieck: 0 = bis zum Farbband)" : s.g === "Strip" && q.name === "Weight" ? "Liniendicke, %"
         : s.g === "Chart" && KINDS[e.kind][5] === "piston_cylinders" ? { Items: "Zylinder", Low1: "Zylinderkopf von", High1: "Zylinderkopf bis", Low2: "Abgas von", High2: "Abgas bis", LimitAt1: "Grenze Zylinderkopf", Text1: "Name Zylinderkopf", Text2: "Name Abgas", Text3: "Name Turbine" }[q.name + nth] || (q.name === "Items" ? "Zylinder" : undefined) : undefined;
       const title = own_word ? own_word : e.kind === 23 && q.name === "Signal" ? ["Fahrt längs", "Fahrt quer", "Beschleunigung längs", "Beschleunigung quer", "Position längs", "Position quer"][nth - 1] : q.name === "Size" && SHAPES.includes(e.kind) ? "Strichstärke" : s.g === "List" ? { Label1: "Titel", Label2: "Wort links", Color1: "Farbe des Titels", Color2: "Farbe offener Schritte" }[q.name + nth] || PROP_DE[q.name] : s.g === "Number" && e.kind === 47 ? { Text1: "Name", Text2: "Einheit", Color1: "Farbe des Namens", Color2: "Farbe der Zahl", Color3: "Farbe der Einheit", Color4: "Farbe des Rahmens" }[q.name + nth] || PROP_DE[q.name] : (PROP_DE[q.name] || q.name) + (same ? " " + nth : "");
       return field(q, title);

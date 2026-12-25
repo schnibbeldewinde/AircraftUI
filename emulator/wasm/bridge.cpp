@@ -60,7 +60,8 @@ constexpr int kThemeCount = int(sizeof kThemes / sizeof kThemes[0]);
     X(cht1, "Zylinderkopf 1", 0, 600) X(cht2, "Zylinderkopf 2", 0, 600) X(cht3, "Zylinderkopf 3", 0, 600) X(cht4, "Zylinderkopf 4", 0, 600) X(cht5, "Zylinderkopf 5", 0, 600) X(cht6, "Zylinderkopf 6", 0, 600) \
     X(gas1, "Abgas Zylinder 1", 0, 1600) X(gas2, "Abgas Zylinder 2", 0, 1600) X(gas3, "Abgas Zylinder 3", 0, 1600) X(gas4, "Abgas Zylinder 4", 0, 1600) X(gas5, "Abgas Zylinder 5", 0, 1600) X(gas6, "Abgas Zylinder 6", 0, 1600) \
     X(prop2, "Propeller 2", 0, 2600) X(torque2, "Drehmoment 2", 0, 125) X(shp1, "Wellenleistung 1", 0, 800) X(shp2, "Wellenleistung 2", 0, 800) X(amps2, "Strom 2", 0, 100) \
-    X(range_nm, "Reichweite, NM", 0, 2000) X(sync, "Propellerwinkel", -180, 180)
+    X(range_nm, "Reichweite, NM", 0, 2000) X(sync, "Propellerwinkel", -180, 180) X(trq1, "Drehmoment 1, FT-LB", 0, 1600) X(trq2, "Drehmoment 2, FT-LB", 0, 1600) \
+    X(pph1, "Durchfluss 1, PPH", 0, 600) X(pph2, "Durchfluss 2, PPH", 0, 600) X(gal_used, "Verbraucht, GAL", 0, 200) X(gal_left, "Rest, GAL", 0, 200)
 #define FLAGS(X) \
     X(valve_l, "Ventil links") X(valve_r, "Ventil rechts") X(valve_x, "Querventil") X(pump_l, "Pumpe links") X(pump_r, "Pumpe rechts") X(gear, "Fahrwerk") X(armed, "Bewaffnung") \
     X(flaps_full, "Klappen voll") X(step[0], "Handlung 1 erledigt") X(step[1], "Handlung 2 erledigt") X(step[2], "Handlung 3 erledigt") X(step[3], "Handlung 4 erledigt") X(step[4], "Handlung 5 erledigt") \
@@ -177,7 +178,7 @@ EXPORT(example_load) int example_load(int i, int keep_panel) {
 // ---- panel and options --------------------------------------------------------------
 EXPORT(panel_set) int panel_set(int w, int h, float mw, float mh, int fmt, int round, int pages, int bus, float hz, int te) {
     PanelDesc p;
-    p.w = clamp(w, 16, 1024); p.h = clamp(h, 16, 768); p.mm_w = max(1.0f, mw); p.mm_h = max(1.0f, mh);
+    p.w = clamp(w, 16, 1024); p.h = clamp(h, 16, 1024); p.mm_w = max(1.0f, mw); p.mm_h = max(1.0f, mh);
     p.format = PixelFormat(clamp(fmt, 0, 5)); p.round = round; p.page_layout = pages && p.format == PixelFormat::Mono1;
     p.bus = {BusKind(clamp(bus, 0, 4)), uint32_t(hz)}; p.te = te;
     panel[cur].configure(p);

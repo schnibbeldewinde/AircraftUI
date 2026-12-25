@@ -27,7 +27,7 @@ enum class Roll : uint8_t { Inherit, Off, Snap, Smooth };   // Snap: roll to the
     P(Alert, Whole) P(Level, Choice) P(Look, Choice) P(Unlit, Switch) \
     P(Filled, Switch) P(FillColor, Color) P(Lined, Switch) P(Dashed, Switch) P(Corner, Whole) P(Closed, Switch) P(Smooth, Switch) P(Head, Switch) P(Motion, Choice) P(Angle, Number) \
     P(Text, Text) P(Action, Text) P(Result, Text) P(Color, Color) P(Flag, Flag) P(Size, Number) P(Align, Choice) P(Weight, Whole) P(Direction, Choice) P(Upright, Switch) P(ShownBy, Signal) P(ShownBelow, Number) \
-    P(AngleFrom, Number) P(AngleTo, Number) P(CenterX, Whole) P(CenterY, Whole) P(Radius, Whole) P(X, Whole) P(Y, Whole) P(W, Whole) P(H, Whole) P(X2, Whole) P(Y2, Whole)
+    P(AngleFrom, Number) P(AngleTo, Number) P(CenterX, Whole) P(CenterY, Whole) P(Radius, Whole) P(X, Whole) P(Y, Whole) P(W, Whole) P(H, Whole) P(X2, Whole) P(Y2, Whole) P(Shadow, Choice)
 #define RMUI_NAME(name, type) name,
 enum class Prop : uint8_t { RMUI_PROPS(RMUI_NAME) Count };
 #undef RMUI_NAME

@@ -317,6 +317,26 @@ static void settings() {
     part(P::pack1).set(Prop::Text, "K").set(Prop::Signal, v.volts, 1).set(Prop::Color, Role::Command, 4); picture(); CHECK(!has(d.report(), Rule::NoProperty));
     d.clear_pages(); d.add(EngineDial{v.egt}).fit({0, 0, 400, 400}).set(Prop::High, 1000).set(Prop::Label, "EGT"); uint32_t a = picture();
     d.clear_pages(); d.add(EngineDial{v.egt}.range(0, 1000).named("EGT")).fit({0, 0, 400, 400}); CHECK(picture() == a);
+    // Dark border or shadow behind the pointers: visible, both kinds differ, the same as a word and as a property.
+    auto shadows = [&](const char* name, auto make) {
+        auto shot = [&](auto t) { d.clear_pages(); d.add(t).at({0, 0, 400, 400}); return picture(); };
+        uint32_t none = shot(make()), edge = shot(make().shadow()), drop = shot(make().shadow(Shadow::Drop));
+        bool good = none != edge && none != drop && edge != drop && shot(make().set(Prop::Shadow, Shadow::Edge)) == edge && shot(make().set(Prop::Shadow, Shadow::Drop)) == drop && shot(make().shadow(Shadow::None)) == none;
+        if (!good) printf("  shadow of %s\n", name);
+        CHECK(good); CHECK(!has(d.report(), Rule::NoProperty));
+    };
+    shadows("round gauge", [&] { return RoundGauge{v.egt}.range(0, 1000).zone(0, 1000, Role::Normal).arrow(Role::Primary, 960); });
+    shadows("engine gauge", [&] { return EngineGauge{v.egt}.scale(0, 1000).zone(0, 1000, Role::Normal); });
+    shadows("flat gauge", [&] { return FlatGauge{v.egt}.scale(0, 1000).zone(0, 1000, Role::Normal).thick(400); });
+    shadows("strip", [&] { return StripGauge{v.egt2}.scale(0, 1000).limit(431, Role::Warning).limit(422, Role::Warning).limit(410, Role::Warning); });      // on limit marks: beside the scale there is nothing to cover
+    shadows("strip, arrow", [&] { return StripGauge{v.egt2}.scale(0, 1000).limit(431, Role::Warning).limit(422, Role::Warning).limit(410, Role::Warning).arrow(Role::Advisory); });
+    d.options([&] { Options q = o; q.theme = &themes::Classic; return q; }());       // its background is not quite black
+    shadows("dial", [&] { return Dial{v.rpm1}.range(0, 100); });
+    shadows("linear scale", [&] { return LinearScale{v.rpm1}.range(0, 100); });
+    // The area behind the pointer lies on the black dial, not below it.
+    d.options(o);
+    d.clear_pages(); d.add(RoundGauge{v.egt}.range(0, 1000)).at({0, 0, 400, 400}); uint32_t open = picture();
+    d.clear_pages(); d.add(RoundGauge{v.egt}.range(0, 1000).set(Prop::Wedge, true)).at({0, 0, 400, 400}); CHECK(picture() != open);
     // Switches take values, flags take variables.
     part(P::eicas_n1_1).set(Prop::Wedge, false); uint32_t bare = picture(); part(P::eicas_n1_1); CHECK(picture() != bare); CHECK(!has(d.report(), Rule::NoProperty));
     part(P::ram_air).set(Prop::Flag, v.gear, 9); picture(); part(P::ram_air).set(Prop::Flag, true); picture(); CHECK(has(d.report(), Rule::NoProperty));

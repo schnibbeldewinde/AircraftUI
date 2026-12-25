@@ -574,7 +574,7 @@ Alle Signalnamen in den Beispielen stehen für deine eigenen Signale.
 | `EngineDial{v, stellen}` | Triebwerksinstrument, fertig eingestellt | `range`, `caution`, `warning` |
 | `EngineGauge{v}` | Dasselbe, frei einstellbar | `arc`, `numerals`, `limit`, `bug`, `wedge()`, `readout(…)` |
 | `RoundGauge{v, stellen}` | Schwarze Scheibe mit Dreieck am Innenrand, Farbband und Zahlenfeld unten | `named("ITT\n^C")` steht in der Mitte, `limit(wert, rolle, EngineGauge::Mark::Inside)` |
-| `FlatGauge{v}` | Flache liegende Skala, Wert und Einheit rechts | `second(v2)` für zwei Triebwerke mit den Marken L und R, `limit`, `unit(text)` |
+| `FlatGauge{v}` | Flache liegende Skala, Wert und Einheit rechts | `second(v2)` für zwei Triebwerke mit den Marken L und R, `limit`, `unit(text)`, `thick(250)` für eine dickere Linie (Prozent) |
 | `StripGauge{v}` | Kurze Skala ohne Zahlen | `readout(StripGauge::Value::Below)`, `limit`, `arrow(rolle)` |
 | `VerticalSpeed{v}` | Variometer neben dem Höhenband | |
 
@@ -598,7 +598,17 @@ void rund() {
 }
 ```
 
-Das Aussehen von `RoundGauge` lässt sich auch bei `EngineGauge` einzeln einschalten: `arrow()` zeichnet das Dreieck statt der Linie, `band(-80)` das Farbband innen an der Skala (Breite in Promille des Radius, positiv: von außen gemessen), `face()` die schwarze Scheibe für farbige Hintergründe.
+Das Aussehen von `RoundGauge` lässt sich auch bei `EngineGauge` einzeln einschalten: `arrow()` zeichnet das Dreieck statt der Linie, `band(-80)` das Farbband innen an der Skala (Breite in Promille des Radius, positiv: von außen gemessen), `face()` die schwarze Scheibe für farbige Hintergründe. `arrow(rolle, 960)` lässt die Spitze in das Farbband ragen (Promille des Radius, 0 = bis zum Band), `corner(300)` rundet das Zahlenfeld.
+
+**Schatten hinter dem Zeiger.** Ohne Angabe gibt es keinen. Er hebt den Zeiger ab, wo er über Farbbändern oder Strichen liegt:
+
+| Wort | Wirkung |
+| --- | --- |
+| `shadow()` | Dunkler Rand rundherum |
+| `shadow(Shadow::Drop)` | Schlagschatten nach rechts unten |
+| `shadow(Shadow::None)` | Kein Schatten |
+
+Das gibt es bei `Dial`, `ArcScale`, `LinearScale`, `EngineGauge`, `EngineDial`, `RoundGauge`, `FlatGauge` und `StripGauge`. In fertigen Gruppen heißt die Eigenschaft `Prop::Shadow`, im Baukasten **Schatten hinter dem Zeiger**. Der Schatten ist immer schwarz: Auf schwarzem Grund siehst du ihn nur dort, wo er etwas verdeckt. Die graue Fläche vom Skalenanfang bis zum Zeiger ist etwas anderes, sie heißt `wedge()` oder `Prop::Wedge`.
 
 `digits(rechts, unten, größer)`, jeweils −100 bis +100, ohne Aufruf bleibt alles am vorgesehenen Platz:
 

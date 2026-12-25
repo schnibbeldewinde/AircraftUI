@@ -25,6 +25,7 @@ struct Data {
     // Piston engine: manifold pressure, power, cylinder heads and exhaust gas, turbine inlet. Second propeller engine.
     Signal<Scalar> man{{0, 60}}, tit{{0, 2500}}, cht1{{0, 700}}, cht2{{0, 700}}, cht3{{0, 700}}, cht4{{0, 700}}, cht5{{0, 700}}, cht6{{0, 700}}, gas1{{0, 2500}}, gas2{{0, 2500}}, gas3{{0, 2500}}, gas4{{0, 2500}}, gas5{{0, 2500}}, gas6{{0, 2500}};
     Signal<Scalar> prop2{{0, 4000}}, shp1{{0, 3000}}, shp2{{0, 3000}}, amps2{{-500, 500}}, range_nm{{0, 20000}};
+    Signal<Scalar> trq1{{0, 5000}}, trq2{{0, 5000}}, pph1{{0, 5000}}, pph2{{0, 5000}}, gal_used{{0, 5000}}, gal_left{{0, 5000}};   // torque in FT-LB, fuel in gallons
     Signal<Percent> power1{{0, 150}}, power2{{0, 150}}, torque2{{0, 150}};
     Signal<Degrees> sync{{-1e8f, 1e8f}};   // angle between the two propellers
     // Slow values: their age is not monitored here.

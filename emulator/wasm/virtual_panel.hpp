@@ -7,7 +7,7 @@
 
 class VirtualPanel final : public rmui::Panel {
 public:
-    static constexpr int kMaxPixels = 1024 * 768;
+    static constexpr int kMaxPixels = 1024 * 1024;
     void configure(const rmui::PanelDesc& d) { d_ = d; tint_ = 0xFFFFFF; for (int i = 0; i < kMaxPixels * 4; ++i) px_[i] = (i & 3) == 3 ? 255 : 0; }
     void tint(uint32_t rgb) { tint_ = rgb; }   // colour of a monochrome emitter
     const rmui::PanelDesc& desc() const override { return d_; }
@@ -94,5 +94,6 @@ inline void demo_flight(rmui::clusters::Data& d, float t) {
     for (int i = 0; i < 6; ++i) { cht[i]->set(base[0][i] + 9 * sin_deg(t * 12 + float(i) * 40)); gas[i]->set(base[1][i] + 25 * sin_deg(t * 15 + float(i) * 55)); }
     d.prop2.set(2090 + 60 * sin_deg(t * 16 + 10)); d.torque2.set(73 + 16 * sin_deg(t * 19 + 12)); d.shp1.set(447 + 60 * spool); d.shp2.set(452 + 60 * sin_deg(t * 21 + 20));
     d.amps2.set(24 + 2 * sin_deg(t * 23)); d.range_nm.set(241 - t * 0.05f); d.sync.set(20 * sin_deg(t * 10));
+    d.trq1.set(1074 + 90 * spool); d.trq2.set(1086 + 90 * sin_deg(t * 21 + 20)); d.pph1.set(330 + 25 * spool); d.pph2.set(310 + 25 * sin_deg(t * 21 + 20)); d.gal_used.set(37 + t * 0.03f); d.gal_left.set(122 - t * 0.03f);
     d.px.set(-6 + 8 * sin_deg(t * 10)); d.py.set(8 * sin_deg(t * 13));
 }

@@ -204,6 +204,19 @@ void Canvas::polygon(const Vec* p, int n, Role role) {
     }
 }
 
+// Black is written as OnAlert: the background may be another colour, and with transparent black it would not cover anything.
+void Canvas::polygon(const Vec* p, int n, Role role, Shadow shadow, float size) {
+    if (n < 3 || n > 8) return;
+    if (shadow == Shadow::Edge) {
+        for (int i = 0; i < n; ++i) { line(p[i], p[(i + 1) % n], size * 2, Role::OnAlert); disc(p[i], size, Role::OnAlert); }
+    } else if (shadow == Shadow::Drop) {
+        Vec q[8];
+        for (int i = 0; i < n; ++i) q[i] = {p[i].x + size, p[i].y + size * 1.5f};
+        polygon(q, n, Role::OnAlert);
+    }
+    polygon(p, n, role);
+}
+
 void Canvas::line(Vec a, Vec b, float width, Role role) {
     width = max(width, 1.0f);
     float dx = b.x - a.x, dy = b.y - a.y, l = root(dx * dx + dy * dy);

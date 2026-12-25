@@ -25,6 +25,9 @@ constexpr int bits_per_pixel(PixelFormat f) {
 
 enum class HAlign : uint8_t { Left, Center, Right };
 
+// Dark area behind a pointer. Edge: a border all around it; Drop: a shadow towards the lower right.
+enum class Shadow : uint8_t { None, Edge, Drop };
+
 class Canvas {
 public:
     // Working pixels: 16 bit RGB565 for colour panels, 8 bit luminance otherwise.
@@ -51,6 +54,8 @@ public:
     void fill(Rect r, Role role);
     void frame(Rect r, int thickness, Role role);
     void polygon(const Vec* p, int n, Role role);    // convex, 3 to 8 points
+    // The same with something dark behind it, `size` pixels wide, that sets it off from what lies below.
+    void polygon(const Vec* p, int n, Role role, Shadow shadow, float size);
     void line(Vec a, Vec b, float width, Role role);  // flat ends
     void dashed(Vec a, Vec b, float width, float on, float off, Role role);
     void ring(Vec c, float r_in, float r_out, float deg0, float deg1, Role role);
