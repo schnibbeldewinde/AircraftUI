@@ -248,7 +248,7 @@ void Hsi::draw(Canvas& c, const Style& s) const {
         b = shift_.apply({b.cx(), b.cy()}, float(b.w), float(b.h), 0, bounds, k);
         th *= k;
     }
-    c.fill(b, Role::Background);
+    if (solid_digits(s)) c.fill(b, Role::Background);
     if (framed_) c.frame(b, iround(max(1.0f, s.hair)), Role::Primary);
     Number f;
     f.wrap = true; f.room = 0.7f - (max(1.0f, s.hair) + 2) / th;

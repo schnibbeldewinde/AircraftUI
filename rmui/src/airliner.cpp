@@ -176,7 +176,7 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
         format(t, v, absf(v - float(iround(v))) < 0.01f ? 0 : ndec_);
         float a = angle(num_[i]), e = Canvas::text_width(t, th) / 2 * absf(sin_deg(a)) + th / 2 * absf(cos_deg(a));
         Vec p = polar(c_, R_ - (step_ > 0 ? len : rw) - s.gap - e, a);
-        if ((grown || moved) && covers(b, p, Canvas::text_width(t, th) / 2, th / 2)) continue;   // no half-hidden numerals behind the field
+        if ((moved ? solid_digits(s) : grown) && covers(b, p, Canvas::text_width(t, th) / 2, th / 2)) continue;   // no half-hidden numerals behind the field
         c.text(p, t, th, Role::Primary);
     }
     for (int i = 0; i < marks_; ++i) {
@@ -199,11 +199,11 @@ void EngineGauge::draw(Canvas& c, const Style& s) const {
     }
     if (box()) {
         int fw = iround(max(1.0f, s.arc(3)));
-        if (boxed_ || moved) c.fill(b, Role::Background);      // moved digits may lie on the scale or the pointer
+        if ((boxed_ || moved) && solid_digits(s)) c.fill(b, Role::Background);      // moved digits may lie on the scale or the pointer
         if (boxed_) c.frame(b, fw, vrole_ == Role::Primary ? Role::Primary : Role::Secondary);
         float xr = float(b.right()) - (grown ? bth * 0.25f + float(boxed_ ? fw : 0) : bth * 0.35f);
         if (!ok) c.text({xr, b.cy()}, kLost, bth, Role::Caution, HAlign::Right);
-        else if (has_drum_ && s.roll == Roll::Off && !s.roll_set) drum_.draw(c, s, xr, b.cy(), bth, state_role(vrole_), boxed_ ? b.inset(fw) : bounds);
+        else if (has_drum_ && s.roll == Roll::Off && !s.roll_set) drum_.draw(c, s, xr, b.cy(), bth, state_role(vrole_), boxed_ ? b.inset(fw) : bounds, solid_digits(s));
         else if (digits_.init) {
             Number f;
             f.dec = has_drum_ ? drum_.decimals() : dec_;

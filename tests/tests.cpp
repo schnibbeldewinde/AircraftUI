@@ -715,6 +715,37 @@ static void transparent_black() {   // Options::clear_black: black covers nothin
         for (int i = 0; i < 480 * 480; ++i) other += bar[i] != both[i];
         CHECK(other > 0 && d.stats().behind == 0);         // switched off: the black window covers the bar
     }
+    // The number block of a round gauge covers neither scale nor pointer: whatever is lit without it stays lit.
+    panel.configure(big());
+    static Display<480 * 3 * 16, 65536> g(panel);
+    static uint8_t bare[480 * 480];
+    auto see = [&](auto make, const char* name) {
+        for (Roll roll : {Roll::Off, Roll::Snap, Roll::Smooth}) for (bool framed : {false, true}) for (bool clear : {true, false}) {
+            int covered = 0;
+            for (float size : {-100.0f, 60.0f}) {
+                Options q; q.viewing_mm = 400; q.clear_black = clear;
+                g.clear_pages(); g.options(q);
+                g.page(0).add(make().digits(0, 0, size).framed(framed).at({40, 40, 400, 400}).rolling(roll));
+                g.page(0).add(make().digits(0, 0, size).framed(framed).at({40, 40, 400, 400}).rolling(roll));
+                g.begin(); v.set(73); pitch.set(73); g.render(100000); g.render(200000);
+                for (int i = 0; i < 480 * 480; ++i) {
+                    uint8_t m = panel.rgba()[i * 4 + 1];
+                    if (size < 0) bare[i] = m; else covered += bare[i] > 100 && m < 30;
+                }
+            }
+            CHECK(!clear || covered == 0 || (printf("  %s, roll %d, framed %d: %d pixels covered\n", name, int(roll), framed, covered), false));
+        }
+    };
+    see([] { return Dial{v}.scale(0, 100).readout(); }, "Dial");
+    see([] { return Dial{v}.revolution(100).readout(); }, "Dial, turns");
+    see([] { return Dial{v}.scale(0, 100).drum(Drum{3}); }, "Dial, drum");
+    see([] { return Dial{v}.scale(0, 100).drum(Drum{3}.glass().smooth()); }, "Dial, glass drum");
+    see([] { return ArcScale{v}.scale(0, 100).readout(); }, "ArcScale");
+    see([] { return EngineDial{v}.range(0, 100); }, "EngineDial");
+    see([] { return EngineDial{v}.range(0, 100).drum(Drum{3, 1}); }, "EngineDial, drum");
+    see([] { return CounterPointer{v}.revolution(100); }, "CounterPointer");
+    see([] { return CounterPointer{v}.revolution(100).drum(Drum{3}.glass()); }, "CounterPointer, drum");
+    see([] { return Hsi{pitch}; }, "Hsi");
     // Without room for the copy black covers, and the report says so.
     panel.configure(big());
     static Display<480 * 2 * 16, 4096> small(panel);

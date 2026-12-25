@@ -70,7 +70,7 @@ struct Options {
     bool rolling_digits = false; // the last digit of every value rolls continuously (deviates for values to be read exactly)
     bool flash_alerts = false;  // cockpit alerts are steady (411F 5.1.3.4)
     float flash_fast_hz = 3.75f, flash_slow_hz = 1.25f;
-    bool clear_black = false;   // black parts are transparent: what lies behind an instrument or block shows through its background (takes RAM for one more strip where they overlap)
+    bool clear_black = false;   // black parts are transparent: what lies behind an instrument or block shows through its background, and scale and pointer of a round gauge through its number block (takes RAM for one more strip where they overlap)
 };
 
 struct Style {

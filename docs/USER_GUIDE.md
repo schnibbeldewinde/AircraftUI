@@ -97,7 +97,7 @@ Rechts steht für jede Skala, jeden farbigen Bereich, jede Zahl und jeden Text e
 - In Texten beginnt `|` eine zweite Zeile, `^` druckt das Gradzeichen.
 - **Rollende Ziffern** gilt nur für dieses Instrument: wie in der Kopfleiste, aus, rollt und rastet ein, oder stufenlos.
 - Elemente dürfen **größer als das Display** sein und über den Rand ragen, zum Beispiel um nur einen Ausschnitt einer Skala zu zeigen. Vergrößern: mit **Strg und Mausrad** über dem gewählten Element, an der Ecke oder im Feld **Zoom**. Höchstens 8-mal so groß wie das Display. Der Normbericht weist auf abgeschnittene Teile hin.
-- **Schwarz ist durchsichtig** (unter **Darstellung**, ab Werk an): Der schwarze Hintergrund eines Elements verdeckt nichts Helleres dahinter, auch wenn das Element weiter vorn liegt. Innerhalb eines Elements deckt Schwarz weiter ab, sonst liefe etwa die Skala durch ihr eigenes Zahlenfenster. Schwarze Schrift auf farbigen Feldern bleibt schwarz.
+- **Schwarz ist durchsichtig** (unter **Darstellung**, ab Werk an): Der schwarze Hintergrund eines Elements verdeckt nichts Helleres dahinter, auch wenn das Element weiter vorn liegt. Das gilt auch für den Ziffernblock der Rundinstrumente: Skala und Zeiger laufen durch ihn hindurch. Nur bei Bändern deckt das Zahlenfenster die eigene Skala weiter ab, sonst liefen deren Zahlen ständig durch die Anzeige. Schwarze Schrift auf farbigen Feldern bleibt schwarz.
 - Ohne Haken bei **Als Ganzes skalieren** lassen sich Breite und Höhe frei ziehen. Schrift wird dabei nicht verzerrt, Rundanzeigen bleiben rund.
 - **Ziffernblock** gibt es bei allen Rundinstrumenten: **Nach rechts** und **Nach unten** verschieben die Zahl, **Größer** ändert ihre Größe, jeweils von −100 bis +100 %. 0 ist der vorgesehene Platz. Mehr dazu unter [Ziffern verschieben](#ziffern-verschieben-größe-und-rahmen-ändern).
 - **Rahmen** schaltet den Rahmen um eine Zahl an oder ab, bei jedem Instrument mit Ziffernblock.
@@ -574,7 +574,7 @@ void rund() {
 | `größer` | 0 = vorgesehene Größe, 100 = doppelt, −50 = halb, −100 = ausgeblendet |
 
 - Der Block bleibt immer ganz im Instrument. Am Rand hält er an, und passt er nicht, wird er kleiner.
-- Hinter verschobenen Ziffern ist die Skala verdeckt, die Beschriftung weicht aus.
+- Hinter verschobenen Ziffern ist die Skala verdeckt, mit `Options::clear_black` (im Baukasten **Schwarz ist durchsichtig**) bleiben Skala und Zeiger sichtbar. Die Beschriftung weicht aus.
 - Unter der Mindestgröße der Norm oder bei kaum unterscheidbaren Schriftgrößen erscheint ein Hinweis im Normbericht.
 - Das gilt für `Dial`, `ArcScale`, `CounterPointer`, `Hsi`, `EngineGauge` und `EngineDial`, mit springenden und rollenden Ziffern und mit Trommeln.
 

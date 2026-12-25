@@ -124,7 +124,7 @@ Vec dodge(Rect b, Vec p, float hw, float hh, float gap, Rect room) {
     return best;   // no free place: where it was, partly covered
 }
 void draw_window(Canvas& c, const Style& s, Rect b, bool framed) {
-    c.fill(b, Role::Background);
+    if (solid_digits(s)) c.fill(b, Role::Background);
     if (framed) c.frame(b, iround(max(1.0f, s.hair)), s.mono ? Role::Primary : Role::Secondary);   // 1 bit has no dim level
 }
 
@@ -148,7 +148,7 @@ void Drum::check(const Style&, Report& r) const {
 }
 float Drum::width(float th) const { return th * k_ * (0.9f * float(places_ + dec_) + (dec_ ? 0.3f : 0)); }
 
-void Drum::draw(Canvas& c, const Style& s, float right, float yc, float th, Role role, Rect lim) const {
+void Drum::draw(Canvas& c, const Style& s, float right, float yc, float th, Role role, Rect lim, bool solid) const {
     if (!init_ || !c.visible(yc - th * k_ * 1.3f, yc + th * k_ * 1.3f)) return;
     float wide = width(th), high = height(th);
     th *= k_;
@@ -166,7 +166,7 @@ void Drum::draw(Canvas& c, const Style& s, float right, float yc, float th, Role
     auto window = [&](float x0, float x1, float h) { return Rect{iround(x0), iround(yc - h / 2), iround(x1) - iround(x0), iround(h)}; };
     float tailw = cw * float(tail()), lead = right;
     Rect low = window(right - tailw, right, high), all = window(right - wide, right, th * 1.6f);
-    if (glass_) {
+    if (glass_ && solid) {
         c.clip(cut(all)); c.fill(all, Role::Background);
         c.clip(cut(low)); c.fill(low, Role::Background);
     }
@@ -189,7 +189,7 @@ void Drum::draw(Canvas& c, const Style& s, float right, float yc, float th, Role
         }
         float w = cw * float(nd), x0 = x - w;
         Rect r = window(x0, x, last ? high : th * 1.6f);
-        if (!glass_) { r.w -= 1; c.clip(cut(r)); c.fill(r, Role::Background); }
+        if (!glass_) { r.w -= 1; c.clip(cut(r)); if (solid) c.fill(r, Role::Background); }
         Rect in = glass_ ? Rect{r.x, r.y + line, r.w, r.h - 2 * line} : r;
         c.clip(cut(in));
         int32_t base = ifloor(pos);
@@ -216,7 +216,14 @@ void Drum::draw(Canvas& c, const Style& s, float right, float yc, float th, Role
     if (neg) c.text({lead - th * 0.25f, yc}, "-", th, role, HAlign::Center);
     if (glass_ && !bare_) {   // one outline around both window heights
         c.frame(all, line, Role::Primary);
-        if (low.h > all.h) {
+        if (low.h > all.h && !solid) {   // the same outline without wiping out the line between the windows
+            int top = all.y + line - low.y;
+            c.fill({low.x, low.y, low.w, line}, Role::Primary);
+            c.fill({low.x, low.bottom() - line, low.w, line}, Role::Primary);
+            c.fill({low.right() - line, low.y, line, low.h}, Role::Primary);
+            c.fill({low.x, low.y, line, top}, Role::Primary);
+            c.fill({low.x, all.bottom() - line, line, low.bottom() - all.bottom() + line}, Role::Primary);
+        } else if (low.h > all.h) {
             c.fill({low.x, all.y, line, all.h}, Role::Primary);
             c.frame(low, line, Role::Primary);
             c.fill({low.x, all.y + line, line, all.h - 2 * line}, Role::Background);
@@ -507,7 +514,7 @@ void Dial::draw(Canvas& c, const Style& s) const {
             }
             float e = label_extent(t, th, deg);
             Vec p = polar(c_, inside_ ? R_ - s.major_len - s.gap - e : rm_ + s.major_len + s.gap + e, deg);
-            if (own && covers(window, p, Canvas::text_width(t, th) / 2, th / 2)) continue;   // no half-hidden numerals behind the digits
+            if (own && solid_digits(s) && covers(window, p, Canvas::text_width(t, th) / 2, th / 2)) continue;   // no half-hidden numerals behind the digits
             c.text(p, t, th, Role::Primary);
         }
         if (has_red_) c.line(polar(c_, base, angle(red_)), polar(c_, inside_ ? R_ : rm_ + s.major_len, angle(red_)), s.major_w * 1.6f, Role::Warning);
@@ -542,7 +549,7 @@ void Dial::draw(Canvas& c, const Style& s) const {
             if (kind_ != Kind::Arc) c.disc(c_, hub, Role::Primary);
         }
         if (number && has_drum_) {
-            drum_.draw(c, s, at.number.x + drum_.width(nth) / 2, at.number.y, nth, Role::Primary, bounds);
+            drum_.draw(c, s, at.number.x + drum_.width(nth) / 2, at.number.y, nth, Role::Primary, bounds, solid_digits(s));
         } else if (own) {
             draw_window(c, s, window, framed_);
             draw_number(c, s, at.number, digits_, nth, Role::Primary, HAlign::Center, f);
@@ -552,7 +559,7 @@ void Dial::draw(Canvas& c, const Style& s) const {
             char t[20];
             format(t, digits_.shown, dec_);
             float w = Canvas::text_width(t, th) + th * 0.6f, h = s.roll != Roll::Off ? 2 * f.room : 1.4f;
-            if (kind_ != Kind::Part) c.fill({iround(at.number.x - w / 2), iround(at.number.y - th * h / 2), iround(w), iround(th * h)}, Role::Background);
+            if (kind_ != Kind::Part && solid_digits(s)) c.fill({iround(at.number.x - w / 2), iround(at.number.y - th * h / 2), iround(w), iround(th * h)}, Role::Background);
             draw_number(c, s, at.number, digits_, th, Role::Primary, HAlign::Center, f);
         }
     } else {
@@ -860,7 +867,7 @@ void CounterPointer::draw(Canvas& c, const Style& s) const {
             p = {b.cx(), b.cy()}; nth = th * k; f.room = 0.66f;
             if (!has_drum_) draw_window(c, s, b, framed_);
         }
-        if (has_drum_) drum_.draw(c, s, p.x + drum_.width(nth) / 2, p.y, nth, Role::Primary, bounds);
+        if (has_drum_) drum_.draw(c, s, p.x + drum_.width(nth) / 2, p.y, nth, Role::Primary, bounds, solid_digits(s));
         else draw_number(c, s, p, digits_, nth, Role::Primary, HAlign::Center, f);
     }
     if (cmd_.ok()) {

@@ -149,7 +149,7 @@ public:
     float width(float th) const;
     float height(float th) const { return th * k_ * (runs() ? 2.4f : 1.6f); }
     // Right edge and vertical centre. `clip` limits the drawing; the canvas is unclipped afterwards.
-    void draw(Canvas& c, const Style& s, float right, float yc, float th, Role role, Rect clip) const;
+    void draw(Canvas& c, const Style& s, float right, float yc, float th, Role role, Rect clip, bool solid = true) const;   // solid = false: without its black background
     bool shown() const { return init_; }
     void check(const Style& s, Report& r) const;
 private:
@@ -173,6 +173,7 @@ void draw_failure(Canvas& c, const Style& s, Rect r, State st, float text_h);
 inline bool covers(Rect b, Vec p, float half_w, float half_h) { return p.x + half_w > float(b.x) && p.x - half_w < float(b.right()) && p.y + half_h > float(b.y) && p.y - half_h < float(b.bottom()); }
 Vec dodge(Rect b, Vec p, float half_w, float half_h, float gap, Rect room);   // centre of a text that makes way for moved digits: the nearest free place around them
 void draw_window(Canvas& c, const Style& s, Rect b, bool framed);   // empty background for digits, with or without a frame
+inline bool solid_digits(const Style& s) { return !s.opt->clear_black; }   // round gauges: does the number block cover scale and pointer?
 void draw_zone_shape(Canvas& c, Vec centre, float r, float width, float d0, float d1, Role role);
 
 enum class Clock : uint8_t { Twelve, Nine };
