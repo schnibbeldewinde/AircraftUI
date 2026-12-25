@@ -73,6 +73,14 @@ eval(code + `
   if (!validKit(state.kit)) throw new Error("the test design is not valid");
   applyOwn(); W.signal_set(sigIds.indexOf("u1"), 7.5); W.signal_set(sigIds.indexOf("u2"), 137); W.flag_set(FLAG_CPP.indexOf("f2"), 1); W.int_set(INTS.indexOf("n1"), 1); W.alert_set(1, 1);
   shot();
+  // Elements over each other, larger than the display and partly outside, with and without transparent black.
+  for (const opaque of [false, true]) for (const panel of [PANEL, [128, 64, 27, 14, 5, 0, 1, 0, 8e6, 0], [320, 240, 49, 37, 1, 0, 0, 0, 4e7, 1]]) {
+    setup(panel, OPTIONS); state.mode = "kit";
+    state.kit = { items: [{ ...newItem(0), x: -120, y: -90, w: 700, h: 700 }, { ...newItem(8), s: "ias", x: 40, y: -20, w: 90, h: 400 }, { ...newItem(63), side: 1, x: 60, y: 20, w: 300, h: 200 }, { ...newItem(56), x: -30, y: 30, w: 900, h: 30, props: [["Filled", 0, 1], ["FillColor", 0, 8]] }] };
+    if (opaque) state.kit.opaque = true;
+    shot();
+    if (!opaque !== W.stat(10) > 0) throw new Error("the strip behind the elements is not as expected");
+  }
   const calls = sums.map((s, i) => "    ok += same" + (kinds[i][0] ? "<Design>" : "<Data>") + "(" + i + ", c" + i + ", " + s + ", " + (kinds[i][2] ? "s" + i + "::panel_desc(), s" + i + "::options()" : "panel_desc(), options()") + ", " + (kinds[i][1] ? "design_alerts" : "clusters::define_alerts") + ");").join("\\n");
   process.stdout.write(['#include <cstdio>', '#include "../emulator/wasm/virtual_panel.hpp"', '#include <rmui/clusters_link.hpp>', 'using namespace rmui;', 'using clusters::Data;', plain, out.join("\\n"),
     'static void own_values(Data&) {}', 'static void own_values(Design& v) { v.pressure.set(7.5f); v.depth.set(137); v.hatch = true; v.dial = 1; v.alerts.raise(100); }',

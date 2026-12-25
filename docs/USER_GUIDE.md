@@ -96,6 +96,8 @@ Rechts steht für jede Skala, jeden farbigen Bereich, jede Zahl und jeden Text e
 - **Anzahl** bestimmt bei Tafeln, Tastenfeldern und Listen, wie viele Felder es gibt.
 - In Texten beginnt `|` eine zweite Zeile, `^` druckt das Gradzeichen.
 - **Rollende Ziffern** gilt nur für dieses Instrument: wie in der Kopfleiste, aus, rollt und rastet ein, oder stufenlos.
+- Elemente dürfen **größer als das Display** sein und über den Rand ragen, zum Beispiel um nur einen Ausschnitt einer Skala zu zeigen. Vergrößern: mit **Strg und Mausrad** über dem gewählten Element, an der Ecke oder im Feld **Zoom**. Höchstens 8-mal so groß wie das Display. Der Normbericht weist auf abgeschnittene Teile hin.
+- **Schwarz ist durchsichtig** (unter **Darstellung**, ab Werk an): Der schwarze Hintergrund eines Elements verdeckt nichts Helleres dahinter, auch wenn das Element weiter vorn liegt. Innerhalb eines Elements deckt Schwarz weiter ab, sonst liefe etwa die Skala durch ihr eigenes Zahlenfenster. Schwarze Schrift auf farbigen Feldern bleibt schwarz.
 - Ohne Haken bei **Als Ganzes skalieren** lassen sich Breite und Höhe frei ziehen. Schrift wird dabei nicht verzerrt, Rundanzeigen bleiben rund.
 - **Ziffernblock** gibt es bei allen Rundinstrumenten: **Nach rechts** und **Nach unten** verschieben die Zahl, **Größer** ändert ihre Größe, jeweils von −100 bis +100 %. 0 ist der vorgesehene Platz. Mehr dazu unter [Ziffern verschieben](#ziffern-verschieben-größe-und-rahmen-ändern).
 - **Rahmen** schaltet den Rahmen um eine Zahl an oder ab, bei jedem Instrument mit Ziffernblock.
@@ -987,6 +989,7 @@ void optionen() {
 | `gross_hz` | 4 | Wie oft Zahlen neben Zeiger oder Band wechseln |
 | `rolling_digits` | aus | [Kapitel 13](#13-rollende-ziffern) |
 | `flash_alerts` | aus | Alarme blinken |
+| `clear_black` | aus | Schwarz ist durchsichtig: Was hinter einem Instrument oder Block liegt, scheint durch dessen Hintergrund. Der Baukasten schaltet es ein. Braucht nur bei Überlappung zusätzlichen Platz für einen Streifen im zweiten Wert von `Display<…>`, bei 320 Pixeln Breite und 16 Zeilen 10 KB. Reicht er nicht, deckt Schwarz ab, und der Normbericht meldet es |
 | `flash_fast_hz`, `flash_slow_hz` | 3,75 und 1,25 | Blinkfrequenzen |
 
 | Einsatz | Schrifthöhe | Für |

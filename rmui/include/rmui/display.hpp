@@ -46,6 +46,7 @@ struct Stats {
     uint32_t strips = 0, strips_sent = 0;
     uint32_t frame_us = 0, wait_us = 0;   // 0 without a clock
     size_t arena_used = 0;
+    size_t behind = 0;              // part of it: the strip kept for Options::clear_black
 };
 
 // A ready-made cluster: a function that places instruments, plus the geometry it was designed for.
@@ -190,6 +191,8 @@ private:
     void resolve(Instrument& e);
     static Space spot(const Place& p, float w, float h, float unit, Rect area);
     static bool visible(const Instrument& e);
+    static const void* unit(const Instrument& e);
+    void find_overlaps(Page& p);
     Panel& panel_;
     Options opt_;
     Style style_{};
@@ -199,6 +202,7 @@ private:
     size_t strip_bytes_;
     uint8_t* arena_;
     size_t arena_bytes_, used_ = 0;
+    void* behind_ = nullptr;
     int buffers_;
     Frame whole_;
     Frame *frames_ = nullptr, *last_frame_ = nullptr;

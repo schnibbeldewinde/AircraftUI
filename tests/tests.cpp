@@ -680,8 +680,64 @@ static void moved_digits() {   // digits of round gauges: place, size and frame,
     shot(Dial{v}.scale(0, 100).readout().digits(10, 10, 60), Roll::Off); CHECK(!has(d.report(), Rule::SizeRatio) && !has(d.report(), Rule::TextHeight));
 }
 
+static void transparent_black() {   // Options::clear_black: black covers nothing, inside of an instrument it still does
+    static Signal<Degrees> pitch{{-90, 90, 0}}, bank{{-180, 180, 0}};
+    pitch.set(5); bank.set(10);
+    static Signal<Percent> v{{0, 100, 0}};
+    static Signal<Knots> w{{0, 400, 0}};
+    for (PixelFormat f : {PixelFormat::RGB565, PixelFormat::RGB666, PixelFormat::RGB332, PixelFormat::Gray4, PixelFormat::Gray2, PixelFormat::Mono1}) {
+        PanelDesc p = big(); p.format = f;
+        panel.configure(p);
+        static Display<480 * 3 * 16, 65536> d(panel);
+        static uint8_t bar[480 * 480], tape[480 * 480], both[480 * 480];
+        const Rect stripe{100, 200, 280, 40}, box{180, 60, 120, 360};
+        auto shot = [&](bool clear, bool a, bool b, uint8_t* out) {
+            Options o; o.viewing_mm = 400; o.clear_black = clear;
+            d.clear_pages(); d.options(o);
+            if (a) d.page(0).add(Shape::rect().fill(Role::Primary).no_line().at(stripe));
+            if (b) d.page(0).add(Tape{w}.window(100).at(box));
+            d.begin(); w.set(200); v.set(50); d.render(100000); d.render(200000);
+            for (int i = 0; i < 480 * 480; ++i) out[i] = max(panel.rgba()[i * 4], max(panel.rgba()[i * 4 + 1], panel.rgba()[i * 4 + 2]));
+        };
+        shot(true, true, false, bar);
+        CHECK(d.stats().behind == 0);                      // nothing overlaps: no RAM taken
+        shot(true, false, true, tape);
+        shot(true, true, true, both);
+        CHECK(d.stats().behind > 0);
+        CHECK(!has(d.report(), Rule::Capacity));
+        int hidden = 0, lost = 0, other = 0;
+        for (int i = 0; i < 480 * 480; ++i) {
+            if (!tape[i] && both[i] != bar[i]) ++hidden;   // where the tape is black, the bar shows through
+            if (!bar[i] && both[i] != tape[i]) ++lost;     // beside the bar the tape is as before, its window included
+        }
+        CHECK(hidden == 0); CHECK(lost == 0);
+        shot(false, true, true, bar);
+        for (int i = 0; i < 480 * 480; ++i) other += bar[i] != both[i];
+        CHECK(other > 0 && d.stats().behind == 0);         // switched off: the black window covers the bar
+    }
+    // Without room for the copy black covers, and the report says so.
+    panel.configure(big());
+    static Display<480 * 2 * 16, 4096> small(panel);
+    Options o; o.clear_black = true;
+    small.options(o);
+    small.page(0).add(Shape::rect().at({0, 0, 200, 200})); small.page(0).add(Readout{v}.at({50, 50, 100, 60}));
+    small.begin(); small.render(1000);
+    CHECK(has(small.report(), Rule::Capacity));
+    // Larger than the display and partly outside, in every direction: no crash, and what is inside is drawn.
+    static Disp d(panel);
+    for (float zoom : {2.0f, 6.0f, 20.0f}) for (float x : {-3000.0f, -300.0f, 0.0f, 400.0f}) for (float y : {-3000.0f, -300.0f, 0.0f, 400.0f}) {
+        o.viewing_mm = 400;
+        d.clear_pages(); d.options(o);
+        d.page(0).add(EngineDial{v}.range(0, 100).named("EGT").place(x, y, zoom));
+        d.page(0).add(Attitude{pitch, bank}.place(y, x, zoom)); d.page(0).add(Dial{v}.readout().place(x, y, zoom)); d.page(0).add(Tape{w}.place(x, y, zoom));
+        d.page(0).add(Readout{w}.style(Digit::Drum).place(x, y, zoom)); d.page(0).add(Shape::rect(300).fill(Role::Shade).place(x, y, zoom)); d.page(0).add(Shape::oval().place(x, y, zoom));
+        d.begin(); w.set(200); v.set(50); d.render(100000); d.render(200000);
+        if (x == 0 && y == 0) { int lit = 0; for (int i = 0; i < 480 * 480 * 4; i += 4) lit += panel.rgba()[i + 1] > 60; CHECK(lit > 500); }
+    }
+}
+
 int main(int argc, char** argv) {
-    flat_fields(); moved_digits();
+    flat_fields(); moved_digits(); transparent_black();
     drawings(); taken_apart();
     drum_motion(); rolling_digits(); keys_and_reasons();
     clock_overflow(); numbers(); signals(); alerts(); rules(); single_parts(); settings(); link(); rendering(); blocks(); failure_flags();

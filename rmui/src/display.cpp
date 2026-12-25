@@ -20,7 +20,8 @@ void DisplayBase::clear_pages() {
     frames_ = last_frame_ = nullptr;
     follow_ = nullptr;
     report_.clear_waivers();   // reasons belong to the layout that is being dropped
-    used_ = 0;
+    used_ = stats_.behind = 0;
+    behind_ = nullptr;
     cur_ = 0;
     overflow_ = unknown_ = false;
     whole_.roll_ = Roll::Inherit;
@@ -134,6 +135,35 @@ void DisplayBase::resolve(Instrument& e) {
     e.bounds.w = iround(x + x1) - e.bounds.x; e.bounds.h = iround(y + y1) - e.bounds.y;
 }
 
+// What was added to the display as one thing: the outermost block around the instrument, or the instrument itself.
+// Inside of it black covers as designed, e.g. the window of a counter in front of its scale.
+const void* DisplayBase::unit(const Instrument& e) {
+    const Frame* f = e.frame_;
+    if (!f->parent_) return &e;
+    while (f->parent_->parent_) f = f->parent_;
+    return f;
+}
+// Options::clear_black: only what lies over something else needs a copy of the picture behind it.
+void DisplayBase::find_overlaps(Page& p) {
+    bool any = false;
+    for (Instrument *first = p.first_, *end; first; first = end) {   // the instruments of a block follow each other
+        bool over = false;
+        for (end = first; end && unit(*end) == unit(*first); end = end->next_) {
+            Rect a = end->bounds.inset(-8);                            // strokes may reach a little beyond the bounds
+            if (visible(*end)) for (Instrument* k = p.first_; k != first && !over; k = k->next_)
+                over = visible(*k) && a.x < k->bounds.right() && k->bounds.x < a.right() && a.y < k->bounds.bottom() && k->bounds.y < a.bottom();
+        }
+        for (Instrument* e = first; e != end; e = e->next_) e->over_ = over;
+        any = any || over;
+    }
+    const PanelDesc& d = panel_.desc();
+    size_t need = Canvas::behind_size(d.w, rows_, d.format);
+    if (!any || (behind_ && stats_.behind >= need)) return;
+    behind_ = allocate(need, 8);
+    stats_.behind = behind_ ? need : 0;
+    if (!behind_) report_.add(Rule::Capacity, float(used_ + need), float(arena_bytes_));   // black covers then
+}
+
 // Runs in the first frame and whenever something was added or changed, not in every frame:
 // 1. scale and place blocks and instruments, 2. let each one lay itself out, 3. check it against the norms.
 void DisplayBase::layout() {
@@ -186,6 +216,7 @@ void DisplayBase::layout() {
     }
     report_.current = -1;
     report_.block_waived = 0;
+    if (opt_.clear_black) find_overlaps(p);
     if (sizes > 3) report_.add(Rule::SizeLevels, float(sizes), 3);
     for (int k = 1; k < sizes; ++k) if (size[k] < size[k - 1] * 1.45f) report_.add(Rule::SizeRatio, size[k] / size[k - 1] * 100, 150);
 }
@@ -228,10 +259,13 @@ void DisplayBase::render(uint32_t now) {
         if (buffers_ == 1) wait();                                // the only buffer may still be on its way
         Canvas c(work, d.w, d.format, *opt_.theme);
         c.begin_strip(y, rows);
+        const void* now_drawing = nullptr;
         for (const Instrument* at = p.first_; at; at = at->next_) {
             const Instrument& e = *at;
             if (!visible(e)) continue;
-            if (e.bounds.w >= 8 && e.bounds.h >= 8 && e.bounds.y < y + rows + 32 && e.bounds.bottom() > y - 32) e.draw(c, *e.style_);
+            if (e.bounds.w < 8 || e.bounds.h < 8 || e.bounds.y >= y + rows + 32 || e.bounds.bottom() <= y - 32) continue;
+            if (opt_.clear_black && unit(e) != now_drawing) { now_drawing = unit(e); c.behind(e.over_ ? behind_ : nullptr); }
+            e.draw(c, *e.style_);
         }
         size_t bytes = c.pack(b, d.page_layout);
         uint32_t h = hash(b, bytes);

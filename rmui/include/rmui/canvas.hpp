@@ -31,6 +31,11 @@ public:
     Canvas(void* buffer, int width, PixelFormat f, const Theme& t);
 
     void begin_strip(int y0, int rows);
+    // Transparent black: keeps the picture drawn so far in `copy` (behind_size() bytes). From then on black does not cover it,
+    // but brings it back, also where an instrument wipes out something of its own. nullptr = black covers.
+    void behind(void* copy);
+    static constexpr size_t behind_size(int w, int rows, PixelFormat f) { return size_t(w) * size_t(rows) * (is_color(f) ? 2 : 1); }
+    bool clear_black() const { return behind_ != nullptr; }
     void clip(Rect r);
     void clip_circle(Vec c, float r);
     void no_clip();
@@ -86,6 +91,7 @@ private:
     static void capsule_row(float* mask, int mx0, int mx1, float yc, Vec a, Vec b, float hw);
 
     void* buf_;
+    const void* behind_ = nullptr;
     int w_, y0_ = 0, rows_ = 0;
     int cx0_ = 0, cx1_ = 0, cy0_ = 0, cy1_ = 0;
     Vec cc_{0, 0};
@@ -95,6 +101,7 @@ private:
     const Theme* theme_;
     uint16_t c565_[int(Role::Count)];
     uint8_t lum_[int(Role::Count)];
+    bool black_[int(Role::Count)];   // looks like the background; not OnAlert, the lettering on coloured fields
 };
 
 }  // namespace rmui

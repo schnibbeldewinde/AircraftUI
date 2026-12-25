@@ -184,7 +184,7 @@ async function boot() {
 }
 const slot = i => { W.select_slot(i); return W; };
 
-const applyRoll = () => { state.slots.forEach((_, i) => { slot(i); W.options_set(11, +!!state.roll); }); slot(state.sel); };
+const applyRoll = () => { state.slots.forEach((_, i) => { slot(i); W.options_set(11, +!!state.roll); W.options_set(12, +(state.mode === "kit" && !state.kit.opaque)); }); slot(state.sel); };
 function loadExample(id) {
   state.ex = id; state.sel = 0; state.page = 0;
   state.slots = GROUPS[id] || [id];
@@ -262,13 +262,18 @@ function setScenario(v) {
   if (state.tab === "data") renderPanel();
 }
 const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
+// Elements may be larger than the display and lie partly outside; a rest of 10 pixels always stays inside to hold on to.
+const BIG = 8;   // times the display
+const reach = (v, l, full) => clampN(v, Math.min(10, l) - l, full - Math.min(10, l));
+const settle = e => { const s = screens[0]; e.x = reach(e.x, e.w, s.w); e.y = reach(e.y, e.h, s.h); };
+const within = (v, l, full) => clampN(v, Math.min(0, full - l), Math.max(0, full - l));   // a new element: inside, or covering the display
 
 let liveAt = 0, reportKey = "";
 function refreshLive(now) {
   if (now - liveAt < 200) return;
   liveAt = now;
   const full = W.stat(6), bps = W.stat(7), sent = W.stat(1), target = W.options_get(5), max = W.stat(0), rows = W.stat(5), w = W.panel_get(0), f = W.panel_get(4);
-  const strip = w * rows * (f === 1 ? 3 : f < 3 ? 2 : 1), ram = 2 * strip + W.stat(4);
+  const strip = w * rows * (f === 1 ? 3 : f < 3 ? 2 : 1), ram = 2 * strip + W.stat(4);   // with the strip for transparent black
   $("#hw").replaceChildren(
     stat("Bus schafft höchstens", fmt(max) + " fps", max >= target ? "ok" : "bad"), stat("Vollbild", fmt(full * 8 / bps * 1000, 1) + " ms"),
     stat("Letztes Bild", fmt(sent * 8 / bps * 1000, 1) + " ms, " + W.stat(3) + " von " + W.stat(2) + " Streifen"), stat("Speicher der Anzeige", fmt(ram / 1024, 1) + " KiB"),
@@ -332,6 +337,7 @@ function displayTab() {
     row("Pixelformat", select(FORMATS, v[4], x => change(4, x))), row("Bus", select(BUSES, v[7], x => change(7, x))), row("Takt, MHz", number(v[8] / 1e6, x => change(8, x * 1e6), { step: 0.1, min: 0.1 })),
     el("label", { class: "check" }, el("input", { type: "checkbox", checked: !!v[5], onchange: e => change(5, +e.target.checked) }), "Rundes Display"),
     el("h2", {}, "Darstellung"),
+    state.mode === "kit" ? el("label", { class: "check", title: "Der schwarze Hintergrund eines Elements verdeckt nichts Helleres, das dahinter liegt" }, el("input", { type: "checkbox", checked: !state.kit.opaque, onchange: e => { if (e.target.checked) delete state.kit.opaque; else state.kit.opaque = true; kitChanged(true, true); } }), "Schwarz ist durchsichtig") : "",
     row("Einsatz", select(CONTEXTS, o[0], x => opt(0, x))), row("Theme", select(THEMES, o[1], x => opt(1, x))),
     row("Abstand", slider(o[2], 150, 1500, 10, x => fmt(x / 10) + " cm", x => opt(2, x))),
     row("Schriftgröße", slider(o[3], 0.3, 2, 0.05, x => fmt(x * 100) + " %", x => opt(3, x))),
@@ -406,6 +412,7 @@ function setupCode() {
   const def = [0, 0, 600, 1, 1, 30, 1, 4, 0, 3.75, 1.25], names = ["context", "theme", "viewing_mm", "text_scale", "mark_scale", "target_fps", "digit_hz", "gross_hz", "flash_alerts", "flash_fast_hz", "flash_slow_hz"];
   const lines = names.map((n, i) => i === 0 ? `    o.context = Context::${CONTEXT_CPP[o[0]]};` : i === 1 ? `    o.theme = &themes::${THEME_CPP[o[1]]};` : Math.abs(o[i] - def[i]) < 1e-3 ? null : `    o.${n} = ${i === 8 ? "true" : f(o[i])};`).filter(Boolean);
   if (state.roll) lines.push("    o.rolling_digits = true;");
+  if (W.options_get(12)) lines.push("    o.clear_black = true;   // Schwarz ist durchsichtig");
   return `PanelDesc panel_desc() {\n    PanelDesc p;\n    p.w = ${v[0]}; p.h = ${v[1]};\n    p.mm_w = ${f(v[2])}; p.mm_h = ${f(v[3])};\n    p.format = PixelFormat::${FORMAT_CPP[v[4]]};\n` +
     (v[5] ? "    p.round = true;\n" : "") + (v[6] ? "    p.page_layout = true;\n" : "") + `    p.bus = {BusKind::${BUS_CPP[v[7]]}, ${Math.round(v[8])}};\n    p.te = ${v[9] ? "true" : "false"};\n    return p;\n}\n\nOptions options() {\n    Options o;\n${lines.join("\n")}\n    return o;\n}`;
 }
@@ -448,7 +455,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function changeTag(a, b) {
   const props = (x, y) => { const text = q => JSON.stringify(q), p = (x || []).map(text), q = (y || []).map(text); return [...new Set([...p.filter(t => !q.includes(t)), ...q.filter(t => !p.includes(t))].map(t => JSON.parse(t).slice(0, 2).join("")))].join(); };
   if (a.items.length !== b.items.length) return "";
-  return ["panel", "options", "signals", "flags", "ints", "alerts"].filter(k => !same(a[k], b[k])).join() + "|" + b.items.map((e, i) => same(e, a.items[i]) ? "" : i + Object.keys(e).filter(k => !same(e[k], a.items[i][k])).map(k => k === "props" ? k + ":" + props(a.items[i].props, e.props) : k).join()).join("");
+  return ["panel", "options", "opaque", "signals", "flags", "ints", "alerts"].filter(k => !same(a[k], b[k])).join() + "|" + b.items.map((e, i) => same(e, a.items[i]) ? "" : i + Object.keys(e).filter(k => !same(e[k], a.items[i][k])).map(k => k === "props" ? k + ":" + props(a.items[i].props, e.props) : k).join()).join("");
 }
 function travel(from, to) {
   if (state.mode !== "kit" || !from.length) return;
@@ -527,7 +534,7 @@ function setProp(e, name, n, v) {   // undefined = as designed
   kitChanged(true);
 }
 function applyKit() {
-  slot(0); W.kit_clear();
+  slot(0); W.kit_clear(); W.options_set(12, +!state.kit.opaque);
   state.kit.items.forEach(addItem);
   if (state.pend?.on) addItem(state.pend.e, state.kit.items.length);
   if (state.draft) addItem(state.draft, state.kit.items.length);
@@ -572,7 +579,7 @@ function movePend(ev) {
   const p = state.pend, s = screens[0], r = s.d.getBoundingClientRect(), x = (ev.clientX - r.left) / s.k, y = (ev.clientY - r.top) / s.k, was = p.on;
   p.on = x >= 0 && y >= 0 && x < s.w && y < s.h;
   if (!p.on) { if (was) { applyKit(); decorate(); } return; }
-  p.e.x = clampN(Math.round(x - p.e.w / 2), 0, s.w - p.e.w); p.e.y = clampN(Math.round(y - p.e.h / 2), 0, s.h - p.e.h);
+  p.e.x = within(Math.round(x - p.e.w / 2), p.e.w, s.w); p.e.y = within(Math.round(y - p.e.h / 2), p.e.h, s.h);
   const g = ev.altKey ? [] : snap(p.e, []);
   applyKit(); decorate(g);
 }
@@ -602,12 +609,23 @@ function kitDown(ev) {
   else if (ev.target.tagName === "CANVAS") bandDown(ev);
 }
 function kitWheel(ev) {
-  const p = state.pend;
-  if (!p?.on) return;
+  const p = state.pend, step = ev.deltaY < 0 ? 1.08 : 1 / 1.08;
+  if (!p) { if (ev.ctrlKey && chosen().some(e => !e.lock)) { ev.preventDefault(); zoomSel(step, ev); } return; }
+  if (!p.on) return;
   ev.preventDefault();
-  const n = natural(state.kit.items.length), s = screens[0], z = clampN(p.e.w / n[0] * (ev.deltaY < 0 ? 1.08 : 1 / 1.08), 12 / Math.min(...n), Math.min(s.w / n[0], s.h / n[1]));
+  const n = natural(state.kit.items.length), z = clampN(p.e.w / n[0] * step, 12 / Math.min(...n), maxZoom(n));
   p.e.w = Math.round(n[0] * z); p.e.h = Math.round(n[1] * z);
   movePend(ev);
+}
+function zoomSel(step, ev) {   // the chosen elements, around the pointer
+  const s = screens[0], r = s.d.getBoundingClientRect(), x = (ev.clientX - r.left) / s.k, y = (ev.clientY - r.top) / s.k;
+  for (const e of chosen()) if (!e.lock) {
+    const i = state.kit.items.indexOf(e), w = e.w, h = e.h;
+    if (scaled(e)) setZoom(e, i, zoomOf(e, i) * step); else { const k = clampN(step, 8 / Math.min(w, h), BIG * Math.min(s.w / w, s.h / h)); e.w = Math.round(w * k); e.h = Math.round(h * k); }
+    e.x = Math.round(x + (e.x - x) * e.w / w); e.y = Math.round(y + (e.y - y) * e.h / h);
+    settle(e);
+  }
+  kitChanged(true);
 }
 const loose = e => GRAPHICS.includes(e.kind) || e.only !== undefined || !!e.hide;
 const hits = (e, own) => !loose(e) && state.kit.items.some(o => o !== own && !loose(o) && e.x < o.x + o.w && o.x < e.x + e.w && e.y < o.y + o.h && o.y < e.y + e.h);
@@ -615,13 +633,13 @@ const hits = (e, own) => !loose(e) && state.kit.items.some(o => o !== own && !lo
 function snap(b, skip) {
   const s = screens[0], out = [];
   for (const [p, l, full] of [["x", "w", s.w], ["y", "h", s.h]]) {
-    if (state.grid) { b[p] = clampN(toGrid(b[p]), 0, Math.max(0, full - b[l])); continue; }
+    if (state.grid) { b[p] = reach(toGrid(b[p]), b[l], full); continue; }
     let best = null;
     for (const line of [0, full / 2, full, ...state.kit.items.filter(o => !skip.includes(o) && !o.hide).flatMap(o => [o[p], o[p] + o[l] / 2, o[p] + o[l]])])
       for (const part of [0, .5, 1]) { const d = line - b[p] - b[l] * part; if (Math.abs(d) <= 6 / s.k && (!best || Math.abs(d) < Math.abs(best[0]))) best = [d, line]; }
     if (!best) continue;
     const at = Math.round(b[p] + best[0]);
-    if (at >= 0 && at + b[l] <= full) { b[p] = at; out.push([p, best[1]]); }
+    b[p] = at; out.push([p, best[1]]);
   }
   return out;
 }
@@ -672,7 +690,8 @@ function kitKeys(ev) {
 // Size of item i at zoom 1 (the size of the norm), and the zoom it has now.
 const natural = i => [Math.max(1, W.kit_natural(i, 0)), Math.max(1, W.kit_natural(i, 1))];
 const zoomOf = (e, i) => { const n = natural(i); return e.w === Math.round(n[0]) && e.h === Math.round(n[1]) ? 1 : Math.min(e.w / n[0], e.h / n[1]); };
-function setZoom(e, i, z) { const n = natural(i), s = screens[0]; z = clampN(z, 8 / Math.min(...n), Math.min((s.w - e.x) / n[0], (s.h - e.y) / n[1])); e.w = Math.round(n[0] * z); e.h = Math.round(n[1] * z); }
+const maxZoom = n => Math.min(20, BIG * Math.min(screens[0].w / n[0], screens[0].h / n[1]));   // 20: limit of place()
+function setZoom(e, i, z) { const n = natural(i); z = clampN(z, 8 / Math.min(...n), maxZoom(n)); e.w = Math.round(n[0] * z); e.h = Math.round(n[1] * z); }
 const scaled = e => e.z ? false : e.kind >= SINGLES ? !(e.opts & 4096) : !!(e.opts & 256);
 function kitChanged(rebuild, step) { applyKit(); saveKit(step); kitOverlay(); if (rebuild) renderPanel(); }
 function kitOverlay() {
@@ -683,7 +702,10 @@ function kitOverlay() {
     const corners = scaled(e) ? ["se"] : ["nw", "ne", "sw", "se"], name = nameOf(e);
     const b = el("div", { class: "box" + (e.lock ? " lock" : ""), "data-i": i, tabIndex: 0, title: name, "aria-label": name }, ...(e.lock ? [] : corners.map(c => el("i", { class: c }))),
       el("button", { class: "x", tabIndex: -1, title: "Entfernen (Entf)", "aria-label": "Entfernen", onpointerdown: ev => ev.stopPropagation(), onclick: () => removeSel() }, "✕"));
-    b.place = () => { b.style.left = e.x * s.k + "px"; b.style.top = e.y * s.k + "px"; b.style.width = e.w * s.k + "px"; b.style.height = e.h * s.k + "px"; };
+    b.place = () => {   // of a large element only the part around the display, so that its corners stay in reach
+      const span = (a, l, full) => { const u = Math.max(a * s.k, -6), v = Math.min((a + l) * s.k, full * s.k + 6); return [u + "px", Math.max(1, v - u) + "px"]; };
+      [b.style.left, b.style.width] = span(e.x, e.w, s.w); [b.style.top, b.style.height] = span(e.y, e.h, s.h);
+    };
     b.place();
     b.addEventListener("pointerdown", ev => {
       ev.preventDefault();
@@ -704,15 +726,16 @@ function kitOverlay() {
         else if (corner) {
           for (const [p, l, d, full, back] of [["x", "w", dx, s.w, corner.includes("w")], ["y", "h", dy, s.h, corner.includes("n")]]) {
             const end = o[p] + o[l];
-            if (back) { e[p] = clampN(m.altKey ? o[p] + d : toGrid(o[p] + d), 0, end - 8); e[l] = end - e[p]; } else e[l] = clampN((m.altKey ? end + d : toGrid(end + d)) - o[p], 8, full - o[p]);
+            if (back) { e[p] = clampN(m.altKey ? o[p] + d : toGrid(o[p] + d), end - BIG * full, end - 8); e[l] = end - e[p]; } else e[l] = clampN((m.altKey ? end + d : toGrid(end + d)) - o[p], 8, BIG * full);
           }
-          if (m.shiftKey) { const z = Math.max(e.w / o.w, e.h / o.h), w = Math.round(o.w * z), h = Math.round(o.h * z), x = corner.includes("w") ? o.x + o.w - w : o.x, y = corner.includes("n") ? o.y + o.h - h : o.y; if (x >= 0 && y >= 0 && x + w <= s.w && y + h <= s.h) Object.assign(e, { x, y, w, h }); }
+          if (m.shiftKey) { const z = Math.max(e.w / o.w, e.h / o.h), w = Math.round(o.w * z), h = Math.round(o.h * z), x = corner.includes("w") ? o.x + o.w - w : o.x, y = corner.includes("n") ? o.y + o.h - h : o.y; if (w <= BIG * s.w && h <= BIG * s.h) Object.assign(e, { x, y, w, h }); }
         } else if (frame) {
-          const f = { ...frame, x: clampN(frame.x + dx, 0, Math.max(0, s.w - frame.w)), y: clampN(frame.y + dy, 0, Math.max(0, s.h - frame.h)) };
+          const f = { ...frame, x: reach(frame.x + dx, frame.w, s.w), y: reach(frame.y + dy, frame.h, s.h) };
           if (m.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) f.y = frame.y; else f.x = frame.x; }
           if (!m.altKey) g = snap(f, list);
           list.forEach((q, k) => { q.x = from[k][0] + f.x - frame.x; q.y = from[k][1] + f.y - frame.y; });
         }
+        if (corner) settle(e);
         s.d.querySelectorAll(".box:not(.ghost)").forEach(q => q.place());
         applyKit(); decorate(g);
       };
@@ -728,8 +751,8 @@ function kitOverlay() {
       const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key], q = ev.altKey ? 10 : 1, list = chosen().filter(o => !o.lock);
       if (!d || !list.length) return;
       ev.preventDefault();
-      if (ev.shiftKey) for (const o of list) { const j = state.kit.items.indexOf(o); if (scaled(o)) setZoom(o, j, zoomOf(o, j) + (d[0] + d[1]) * q * .02); else { o.w = clampN(o.w + d[0] * q, 8, s.w - o.x); o.h = clampN(o.h + d[1] * q, 8, s.h - o.y); } }
-      else { const f = hull(list), dx = clampN(f.x + d[0] * q, 0, Math.max(0, s.w - f.w)) - f.x, dy = clampN(f.y + d[1] * q, 0, Math.max(0, s.h - f.h)) - f.y; for (const o of list) { o.x += dx; o.y += dy; } }
+      if (ev.shiftKey) for (const o of list) { const j = state.kit.items.indexOf(o); if (scaled(o)) setZoom(o, j, zoomOf(o, j) + (d[0] + d[1]) * q * .02); else { o.w = clampN(o.w + d[0] * q, 8, BIG * s.w); o.h = clampN(o.h + d[1] * q, 8, BIG * s.h); } settle(o); }
+      else { const f = hull(list), dx = reach(f.x + d[0] * q, f.w, s.w) - f.x, dy = reach(f.y + d[1] * q, f.h, s.h) - f.y; for (const o of list) { o.x += dx; o.y += dy; } }
       s.d.querySelectorAll(".box:not(.ghost)").forEach(o => o.place()); applyKit(); decorate(); saveKit();
     });
     b.addEventListener("focus", () => { if (!sels().includes(i)) selectKit(i); });
@@ -763,10 +786,10 @@ function kitTab() {
   if (splittable(i)) out.push(el("div", { class: "btns" }, el("button", { class: "main", title: "Jedes Teil wird ein eigenes Element, das du frei platzieren und ändern kannst", onclick: () => explode([i]) }, "In Einzelteile zerlegen")));
   if (e.hide) return [...out, el("p", { class: "hint" }, "Ausgeblendet: Das Element fehlt im Display und im Code. In der Liste links blendest du es wieder ein."), msg, io];
   if (f.includes("s") && !SOLO(e)) out.push(row("Signal", sigSel(e.s, v => set("s", v))));
-  const spot = () => { e.x = clampN(e.x, 0, screens[0].w - e.w); e.y = clampN(e.y, 0, screens[0].h - e.h); kitChanged(false); };
+  const spot = () => { settle(e); kitChanged(false); };
   out.push(row("X", number(e.x, v => { e.x = Math.round(v); spot(); })), row("Y", number(e.y, v => { e.y = Math.round(v); spot(); })));
-  if (scaled(e)) out.push(row("Zoom", number(+zoomOf(e, i).toFixed(2), v => { setZoom(e, i, v); kitChanged(false); }, { min: 0.05, step: 0.05 })), el("p", { class: "hint" }, "1 = Größe nach Norm. Schrift, Striche und Linien wachsen mit."));
-  else out.push(row("Breite", number(e.w, v => { e.w = clampN(Math.round(v), 8, screens[0].w - e.x); kitChanged(false); })), row("Höhe", number(e.h, v => { e.h = clampN(Math.round(v), 8, screens[0].h - e.y); kitChanged(false); })));
+  if (scaled(e)) out.push(row("Zoom", number(+zoomOf(e, i).toFixed(2), v => { setZoom(e, i, v); spot(); }, { min: 0.05, step: 0.05 })), el("p", { class: "hint" }, "1 = Größe nach Norm. Schrift, Striche und Linien wachsen mit. Größer als das Display geht auch: Strg und Mausrad über dem Element."));
+  else out.push(row("Breite", number(e.w, v => { e.w = clampN(Math.round(v), 8, BIG * screens[0].w); spot(); })), row("Höhe", number(e.h, v => { e.h = clampN(Math.round(v), 8, BIG * screens[0].h); spot(); })));
   if (e.z) out.push(row("Maßstab", number(e.z, v => { if (v > 0) { e.z = r3(clampN(v, .05, 20)); kitChanged(true); } }, { min: .05, step: .05, title: "Maß für Schrift und Strichstärken; 1 = Größe nach Norm" })));
   else out.push(el("label", { class: "check" }, el("input", { type: "checkbox", checked: scaled(e), onchange: x => { e.opts = e.kind >= SINGLES ? (x.target.checked ? e.opts & ~4096 : e.opts | 4096) : x.target.checked ? e.opts | 256 : e.opts & ~256; if (x.target.checked) setZoom(e, i, zoomOf(e, i)); kitChanged(true); } }), "Als Ganzes skalieren"));
   const order = orderButtons();

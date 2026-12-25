@@ -117,7 +117,7 @@ function changeKept(e, change) {   // changes an item whose natural size may fol
   if (e.hide) return;
   applyKit();
   if (whole && Math.abs(zoomOf(e, i) - zoom) > .002) { setZoom(e, i, zoom); applyKit(); }
-  if (before && textWidth(e.label) !== before) { const w = Math.max(12, Math.round(e.w * (textWidth(e.label) + .6) / (before + .6))); e.x = Math.max(0, Math.round(e.x + (e.w - w) / 2)); e.w = Math.min(w, screens[0].w - e.x); applyKit(); }
+  if (before && textWidth(e.label) !== before) { const w = Math.max(12, Math.round(e.w * (textWidth(e.label) + .6) / (before + .6))); e.x = Math.round(e.x + (e.w - w) / 2); e.w = w; settle(e); applyKit(); }
 }
 
 // ---- selection -----------------------------------------------------------------------------------------------
@@ -151,13 +151,13 @@ function distribute(p, l) {
   for (const e of list) { e[p] = Math.round(at); at += e[l] + gap; }
   kitChanged(true, true);
 }
-function sameSize() { const lead = state.kit.items[state.kitSel], s = screens[0]; for (const e of chosen()) if (e !== lead) { const i = state.kit.items.indexOf(e); if (scaled(e)) setZoom(e, i, Math.min(lead.w / natural(i)[0], lead.h / natural(i)[1])); else { e.w = Math.min(lead.w, s.w - e.x); e.h = Math.min(lead.h, s.h - e.y); } } kitChanged(true, true); }
+function sameSize() { const lead = state.kit.items[state.kitSel]; for (const e of chosen()) if (e !== lead) { const i = state.kit.items.indexOf(e); if (scaled(e)) setZoom(e, i, Math.min(lead.w / natural(i)[0], lead.h / natural(i)[1])); else { e.w = lead.w; e.h = lead.h; } settle(e); } kitChanged(true, true); }
 function groupSel(on) { const g = on ? 1 + Math.max(0, ...state.kit.items.map(e => e.group || 0)) : 0; for (const e of chosen()) if (g) e.group = g; else delete e.group; kitChanged(true, true); }
 function duplicate() { insertCopies(chosen()); }
 function insertCopies(list) {
   const s = screens[0], n = state.kit.items;
   if (!list.length || n.length + list.length > FULL) { if (list.length) $("#kithint").textContent = `Mehr als ${FULL} Elemente sind nicht möglich.`; return; }
-  const b = hull(list), dx = b.x + b.w + 10 <= s.w ? 10 : -Math.min(10, b.x), dy = b.y + b.h + 10 <= s.h ? 10 : -Math.min(10, b.y), groups = {}, top = Math.max(0, ...n.map(e => e.group || 0));
+  const b = hull(list), dx = b.x + b.w + 10 > s.w && b.x >= 10 ? -10 : 10, dy = b.y + b.h + 10 > s.h && b.y >= 10 ? -10 : 10, groups = {}, top = Math.max(0, ...n.map(e => e.group || 0));
   const copies = JSON.parse(JSON.stringify(list)).map(e => { e.x += dx; e.y += dy; if (e.group) e.group = groups[e.group] ??= top + 1 + Object.keys(groups).length; return e; });
   n.push(...copies);
   state.kitSel = n.length - 1; state.more = copies.map((_, k) => n.length - copies.length + k).slice(0, -1);
@@ -166,8 +166,8 @@ function insertCopies(list) {
 function copySel(cut) { const list = chosen(); if (!list.length) return; state.clip = JSON.stringify(list); if (cut) removeSel(); }
 function pasteClip() {
   if (!state.clip) return;
-  const list = JSON.parse(state.clip).filter(e => validItem(e) && [e.s, e.aux, ...(e.more || [])].every(id => !id || sigShown(sigIds.indexOf(id)))), s = screens[0];
-  for (const e of list) { e.x = clampN(e.x, 0, Math.max(0, s.w - e.w)); e.y = clampN(e.y, 0, Math.max(0, s.h - e.h)); }
+  const list = JSON.parse(state.clip).filter(e => validItem(e) && [e.s, e.aux, ...(e.more || [])].every(id => !id || sigShown(sigIds.indexOf(id))));
+  list.forEach(settle);
   insertCopies(list);
 }
 function removeSel(list = sels()) { if (!list.length) return; disarm(); state.kit.items = state.kit.items.filter((_, i) => !list.includes(i)); pickOnly(-1); kitChanged(true, true); }
@@ -182,7 +182,7 @@ function reorder(way) {   // -2 to the back, -1 one step back, 1 one step up, 2 
 function multiTab(io) {
   const list = chosen(), b = hull(list), btn = (t, f, title, off) => el("button", { onclick: f, title: title || "", disabled: !!off }, t), all = f => { list.forEach(f); kitChanged(true, true); };
   return [el("h2", {}, `${list.length} Elemente gewählt`),
-    row("X", number(b.x, v => { const d = clampN(Math.round(v), 0, screens[0].w - b.w) - b.x; all(e => { e.x += d; }); })), row("Y", number(b.y, v => { const d = clampN(Math.round(v), 0, screens[0].h - b.h) - b.y; all(e => { e.y += d; }); })),
+    row("X", number(b.x, v => { const d = reach(Math.round(v), b.w, screens[0].w) - b.x; all(e => { e.x += d; }); })), row("Y", number(b.y, v => { const d = reach(Math.round(v), b.h, screens[0].h) - b.y; all(e => { e.y += d; }); })),
     el("h2", {}, "Ausrichten"), el("div", { class: "btns" }, btn("Links", () => align("left")), btn("Mitte", () => align("center"), "waagerecht mittig"), btn("Rechts", () => align("right")), btn("Oben", () => align("top")), btn("Mitte senkrecht", () => align("middle")), btn("Unten", () => align("bottom"))),
     el("h2", {}, "Verteilen, Größe"), el("div", { class: "btns" }, btn("Waagerecht", () => distribute("x", "w"), "Gleiche Abstände", list.length < 3), btn("Senkrecht", () => distribute("y", "h"), "Gleiche Abstände", list.length < 3), btn("Gleiche Größe", sameSize, "Wie das zuletzt gewählte Element")),
     el("h2", {}, "Zusammen"), el("div", { class: "btns" }, btn("Gruppieren", () => groupSel(true), "Strg+G. Eine Gruppe wird zusammen gewählt und verschoben."), btn("Gruppe lösen", () => groupSel(false), "Strg+Umschalt+G", !list.some(e => e.group)), btn("Zerlegen", () => explode(sels()), "", !sels().some(splittable))),
@@ -239,7 +239,8 @@ function atoms(e, rows, r) {
   for (const q of rows) { if (sets.at(-1)?.no !== q.no) sets.push({ no: q.no, g: q.g, q: {}, raw: [] }); sets.at(-1).q[q.name] = q.type === T.Text ? q.t : q.v; sets.at(-1).raw.push(q); }
   const add = (kind, x, y, w, h, props = [], more = {}) => {
     const a = { kind, x: Math.round(x), y: Math.round(y), w: Math.max(8, Math.round(w)), h: Math.max(8, Math.round(h)), s: "rpm1", aux: "", lo: 0, hi: 0, step: 0, caution: null, warning: null, text: r.text, opts: 0, label: "", z: r.z, ...(e.roll ? { roll: e.roll } : {}), ...(e.group ? { group: e.group } : {}), ...more };
-    a.x = clampN(a.x, 0, Math.max(0, s.w - a.w)); a.y = clampN(a.y, 0, Math.max(0, s.h - a.h));
+    const L = Math.min(0, Math.round(r.x)), T0 = Math.min(0, Math.round(r.y));   // inside the display, unless the block itself reaches out of it
+    a.x = clampN(a.x, L, Math.max(L, Math.max(s.w, Math.round(r.x + r.w)) - a.w)); a.y = clampN(a.y, T0, Math.max(T0, Math.max(s.h, Math.round(r.y + r.h)) - a.h));
     for (const p of props) putProp(a, ...p);
     out.push(a);
     return a;
@@ -305,7 +306,7 @@ function dress(e) {   // colours and weight of the pen
 const lineWidth = e => Math.max(1, W.kit_unit() * (e.z || 1) / 12) * ((e.props || []).find(q => q[0] === "Size")?.[2] ?? 1);
 function setPath(e, P) {   // points in pixels; the frame leaves room for the width of the line
   const s = screens[0], arrow = (e.props || []).some(q => q[0] === "Head" && q[2]), pad = Math.ceil(lineWidth(e) / 2) + (arrow ? Math.ceil(W.kit_unit() * (e.z || 1) / 2.4 + lineWidth(e)) : 1), xs = P.map(p => p[0]), ys = P.map(p => p[1]);
-  const span = (a, b, full) => { let u = Math.floor(a) - pad, v = Math.ceil(b) + pad; if (v - u < 10) { const m = Math.round((a + b) / 2); u = m - 5; v = m + 5; } u = clampN(u, 0, full - 10); return [u, clampN(v, u + 10, full) - u]; };
+  const span = (a, b, full) => { let u = Math.floor(a) - pad, v = Math.ceil(b) + pad; if (v - u < 10) { const m = Math.round((a + b) / 2); u = m - 5; v = m + 5; } const lo = Math.min(0, Math.floor(a)), hi = Math.max(full, Math.ceil(b)); u = clampN(u, lo, hi - 10); return [u, clampN(v, u + 10, hi) - u]; };
   [e.x, e.w] = span(Math.min(...xs), Math.max(...xs), s.w); [e.y, e.h] = span(Math.min(...ys), Math.max(...ys), s.h);
   e.pts = P.flatMap(([x, y]) => [Math.round((x - e.x) / e.w * 1000), Math.round((y - e.y) / e.h * 1000)]);
 }

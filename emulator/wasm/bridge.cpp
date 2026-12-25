@@ -196,6 +196,7 @@ EXPORT(options_set) void options_set(int k, float v) {
         case 9: o.flash_fast_hz = clamp(v, 0.2f, 15.0f); break;
         case 10: o.flash_slow_hz = clamp(v, 0.2f, 15.0f); break;
         case 11: o.rolling_digits = v > 0; break;
+        case 12: o.clear_black = v > 0; break;
     }
     d().options(o);
     sync_tint();
@@ -204,8 +205,8 @@ EXPORT(options_get) float options_get(int k) {
     const Options& o = opt[cur];
     int th = 0;
     while (th < kThemeCount - 1 && kThemes[th] != o.theme) ++th;
-    const float v[] = {float(o.context), float(th), o.viewing_mm, o.text_scale, o.mark_scale, o.target_fps, o.digit_hz, o.gross_hz, float(o.flash_alerts), o.flash_fast_hz, o.flash_slow_hz, float(o.rolling_digits)};
-    return v[clamp(k, 0, 11)];
+    const float v[] = {float(o.context), float(th), o.viewing_mm, o.text_scale, o.mark_scale, o.target_fps, o.digit_hz, o.gross_hz, float(o.flash_alerts), o.flash_fast_hz, o.flash_slow_hz, float(o.rolling_digits), float(o.clear_black)};
+    return v[clamp(k, 0, 12)];
 }
 
 // ---- data -------------------------------------------------------------------------------
@@ -253,8 +254,8 @@ EXPORT(stat) float stat(int k) {
     const Stats& s = d().stats();
     const PanelDesc& p = panel[cur].desc();
     const float v[] = {bus_fps(p), float(s.bytes), float(s.strips), float(s.strips_sent), float(s.arena_used), float(d().strip_rows()),
-                       float((p.w * bits_per_pixel(p.format) + 7) / 8 * p.h), p.bus.bits_per_second(), d().style().ppa, d().style().text};
-    return v[clamp(k, 0, 9)];
+                       float((p.w * bits_per_pixel(p.format) + 7) / 8 * p.h), p.bus.bits_per_second(), d().style().ppa, d().style().text, float(s.behind)};
+    return v[clamp(k, 0, 10)];
 }
 EXPORT(finding_count) int finding_count() { return d().report().size(); }
 EXPORT(finding) float finding(int i, int k) {

@@ -55,6 +55,10 @@ void DrawCore::draw(Canvas& c, const Style& s) const {
     if (!moves) { w = W; h = H; }
     float cs = turned ? cos_deg(angle) : 1, sn = turned ? sin_deg(angle) : 0;
     Rect b{iround(float(bounds.x) + move.x), iround(float(bounds.y) + move.y), iround(w), iround(h)};
+    if (c.clear_black()) {   // a black shape is transparent as well
+        if (fill == Role::OnAlert) fill = Role::Background;
+        if (line == Role::OnAlert) line = Role::Background;
+    }
     c.clip(bounds);
     Canvas::Clip all = c.clip_state();
     auto level = [&] {   // only the part below the value is filled

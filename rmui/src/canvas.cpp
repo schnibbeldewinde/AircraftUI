@@ -39,7 +39,12 @@ Canvas::Canvas(void* buffer, int width, PixelFormat f, const Theme& t)
         lum_[i] = (ro == Role::Background || ro == Role::OnAlert || ro == Role::Sky) ? 0
                   : (ro == Role::Secondary || ro == Role::Ground || ro == Role::Shade)                   ? 85
                                                                                      : 255;
+        black_[i] = ro == Role::Background || (ro != Role::OnAlert && (color_ ? t.rgb[i] == t.rgb[0] : lum_[i] == 0));
     }
+}
+void Canvas::behind(void* copy) {
+    behind_ = copy;
+    if (copy) memcpy(copy, buf_, behind_size(w_, rows_, format_));
 }
 
 void Canvas::begin_strip(int y0, int rows) {
@@ -81,6 +86,11 @@ bool Canvas::row_span(int y, int& x0, int& x1) const {
 // Solid pixels [x0, x1), already clipped.
 void Canvas::span(int y, int x0, int x1, Role role) {
     if (x0 >= x1) return;
+    if (behind_ && black_[int(role)]) {
+        size_t px = color_ ? 2 : 1, at = (size_t(y - y0_) * size_t(w_) + size_t(x0)) * px;
+        memcpy(static_cast<uint8_t*>(buf_) + at, static_cast<const uint8_t*>(behind_) + at, size_t(x1 - x0) * px);
+        return;
+    }
     if (color_) {
         uint16_t* p = static_cast<uint16_t*>(buf_) + (y - y0_) * w_;
         uint16_t c = c565_[int(role)];
@@ -89,7 +99,8 @@ void Canvas::span(int y, int x0, int x1, Role role) {
     }
     uint8_t* p = static_cast<uint8_t*>(buf_) + (y - y0_) * w_;
     if (mono() && (role == Role::Ground || role == Role::Shade)) {  // 1 bit has no second level: sparse pattern instead
-        for (int x = x0; x < x1; ++x) p[x] = ((x + 2 * y) & 3) == 0 ? 255 : 0;
+        const uint8_t* q = behind_ ? static_cast<const uint8_t*>(behind_) + (y - y0_) * w_ : nullptr;
+        for (int x = x0; x < x1; ++x) p[x] = ((x + 2 * y) & 3) == 0 ? 255 : q ? q[x] : 0;
         return;
     }
     uint8_t v = lum_[int(role)];
@@ -102,16 +113,18 @@ void Canvas::blend(int x, int y, float cov, Role role) {
     if (cov <= 0) return;
     if (cov >= 1) { span(y, x, x + 1, role); return; }
     if (mono()) { if (cov >= 0.5f) span(y, x, x + 1, role); return; }
+    int at = (y - y0_) * w_ + x;
+    bool clear = behind_ && black_[int(role)];
     if (color_) {
-        uint16_t& d = static_cast<uint16_t*>(buf_)[(y - y0_) * w_ + x];
-        uint32_t a = uint32_t(cov * 32.0f + 0.5f), s = c565_[int(role)];
+        uint16_t& d = static_cast<uint16_t*>(buf_)[at];
+        uint32_t a = uint32_t(cov * 32.0f + 0.5f), s = clear ? static_cast<const uint16_t*>(behind_)[at] : c565_[int(role)];
         uint32_t sx = (s | s << 16) & 0x07E0F81F, dx = (d | uint32_t(d) << 16) & 0x07E0F81F;
         uint32_t o = ((sx * a + dx * (32 - a)) >> 5) & 0x07E0F81F;
         d = uint16_t(o | o >> 16);
     } else {
-        uint8_t& d = static_cast<uint8_t*>(buf_)[(y - y0_) * w_ + x];
-        int a = int(cov * 256.0f);
-        d = uint8_t((lum_[int(role)] * a + d * (256 - a)) >> 8);
+        uint8_t& d = static_cast<uint8_t*>(buf_)[at];
+        int a = int(cov * 256.0f), s = clear ? static_cast<const uint8_t*>(behind_)[at] : lum_[int(role)];
+        d = uint8_t((s * a + d * (256 - a)) >> 8);
     }
 }
 

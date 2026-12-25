@@ -53,6 +53,7 @@ protected:
     Instrument* next_ = nullptr;
     uint8_t sub_ = 0;                   // page inside the block
     Roll roll_ = Roll::Inherit;
+    bool over_ = false;                 // its block lies over something drawn earlier, see Options::clear_black
     ~Instrument() = default;
     void common_checks(const Style& s, Report& r) const;
 };
